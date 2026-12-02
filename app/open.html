@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000"><title>Atlas</title>
+<style>html,body{margin:0;height:100%;background:#000;color:#8e8e93;font:15px -apple-system,system-ui,sans-serif}body{display:grid;place-items:center}a{color:#4d7cff;text-decoration:none}</style>
+</head><body><p id="m">Opening…</p>
+<script>
+// Hop page: a site opened from here isn't a direct tap, so iOS keeps it in the browser
+// instead of handing it to the site's app (YouTube, TikTok, …).
+(function () {
+  var u = new URLSearchParams(location.search).get('u') || '';
+  if (!/^https:\/\//i.test(u)) { document.getElementById('m').textContent = 'Nothing to open.'; return; }
+  location.replace(u);
+  // In the Home Screen app the site opens in iOS's viewer on top of this page, so quietly
+  // go back to Atlas underneath: tapping Done lands on your tabs, not on this page.
+  setTimeout(function () { location.replace('./?tabs=1'); }, 900);
+})();
+</script></body></html>

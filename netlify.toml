@@ -1,0 +1,9 @@
+# The website can also be published on Netlify from the repo root.
+[build]
+  publish = "."
+  command = ""
+
+[[headers]]
+  for = "/*.mobileconfig"
+  [headers.values]
+    Content-Type = "application/x-apple-aspen-config"

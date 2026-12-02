@@ -1,0 +1,70 @@
+# Builds the Atlas browser as an unsigned .ipa on a GitHub macOS machine.
+# Install it with Sideloadly (Windows/Mac) using your own Apple ID.
+name: Build Atlas iOS app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/atlas-ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atlas-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.4.app 2>/dev/null || sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+          xcodebuild -version
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/Atlas.xcodeproj -scheme Atlas -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | grep -E "error:|warning: .*(deprecated|unavailable)|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/Build/Products/Release-iphoneos/Atlas.app
+
+      - name: Show compiler errors
+        if: failure()
+        run: grep -E "error:" -A3 build.log | head -150 || true
+
+      - name: Package Atlas.ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Atlas.app Payload/
+          zip -qry Atlas.ipa Payload
+          ls -lh Atlas.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Atlas-ipa
+          path: Atlas.ipa
+
+      - name: Publish to the "Atlas app" release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete atlas-latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create atlas-latest Atlas.ipa --title "Atlas app (latest build)" \
+            --notes "Unsigned build of the Atlas browser for iPhone and iPad. Install with Sideloadly using your Apple ID. Built from ${GITHUB_SHA::7}." \
+            --target "$GITHUB_SHA"

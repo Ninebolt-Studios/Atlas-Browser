@@ -1,0 +1,27 @@
+{
+  "name": "atlas-browser",
+  "productName": "Atlas",
+  "version": "1.0.0",
+  "description": "Atlas: a small, quiet browser by Ninebolt Studios.",
+  "author": "Ninebolt Studios",
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win portable --x64 --publish never",
+    "dist:mac": "electron-builder --mac zip --arm64 --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.ninebolt.atlas",
+    "productName": "Atlas",
+    "artifactName": "Atlas-${os}-${arch}.${ext}",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "preload.js", "ui/**"],
+    "win": { "target": "portable", "icon": "build/icon.png" },
+    "mac": { "target": "zip", "category": "public.app-category.productivity", "icon": "build/icon.png", "identity": null, "darkModeSupport": true }
+  }
+}

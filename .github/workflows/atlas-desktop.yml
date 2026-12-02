@@ -1,0 +1,76 @@
+# Builds Atlas for Windows and Mac (Apple Silicon + Intel) and publishes them as the
+# "atlas-desktop" release. Downloads are unsigned: see the website for how to open them.
+name: Build Atlas desktop
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/atlas-desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atlas-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: desktop, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund
+      - run: npx electron-builder --win portable --x64 --publish never
+      - run: |
+          ls dist
+          mv dist/*.exe dist/Atlas-Windows.exe
+      - uses: actions/upload-artifact@v4
+        with: { name: atlas-windows, path: desktop/dist/Atlas-Windows.exe }
+
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults: { run: { working-directory: desktop } }
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund
+      - run: npx electron-builder --mac zip --arm64 --x64 --publish never
+      - run: |
+          ls dist
+          mv dist/Atlas-mac-arm64.zip dist/Atlas-Mac-AppleSilicon.zip
+          mv dist/Atlas-mac-x64.zip dist/Atlas-Mac-Intel.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlas-mac
+          path: |
+            desktop/dist/Atlas-Mac-AppleSilicon.zip
+            desktop/dist/Atlas-Mac-Intel.zip
+
+  release:
+    needs: [windows, mac]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Publish the "Atlas for Windows and Mac" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -lh out
+          gh release delete atlas-desktop --yes --cleanup-tag 2>/dev/null || true
+          gh release create atlas-desktop out/Atlas-Windows.exe out/Atlas-Mac-AppleSilicon.zip out/Atlas-Mac-Intel.zip \
+            --title "Atlas for Windows and Mac" --target "$GITHUB_SHA" \
+            --notes "Atlas desktop browser. Windows: run Atlas-Windows.exe (no install needed). Mac: unzip and drag Atlas to Applications. Built from ${GITHUB_SHA::7}."

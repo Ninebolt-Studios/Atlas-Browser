@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Atlas</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Atlas">
+<meta name="theme-color" content="#000000">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="atlas-touch.png">
+<style>
+:root{--bg:#000;--fg:#f5f5f7;--dim:#8e8e93;--faint:#48484a;--line:rgba(255,255,255,.08);--edge:rgba(255,255,255,.14);--field:#1c1c1e;--hi:#4d7cff;--mono:ui-monospace,"SF Mono",Menlo,monospace;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);color-scheme:dark}
+body.p{--bg:#0b0816;--field:#1a1530;--hi:#a78bfa;--line:rgba(190,170,255,.1);--edge:rgba(190,170,255,.2)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg)}
+#wp{position:fixed;inset:0;z-index:-1;background:#000}
+#wp::after{content:'';position:absolute;inset:0;background:rgba(0,0,0,var(--dimw,0))}
+body.wp form,body.wp #tb{background:rgba(28,28,30,.62);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+body.wp{background:transparent}
+body.wp main,body.wp .top,body.wp .bar{text-shadow:0 1px 3px rgba(0,0,0,.55)}
+body.wp .favs button,body.wp .favs a,body.wp h2{color:var(--fg)}
+body.wp .dock{background:none}
+.wps{display:flex;gap:10px;flex-wrap:wrap;padding:8px 0 14px;border-bottom:1px solid var(--line)}
+.wps button{width:44px;height:44px;border-radius:12px;border:1px solid var(--edge)}
+.wps .on{outline:2px solid var(--hi);outline-offset:2px}
+.wps .ph{width:auto;padding:0 14px;font-size:14px;color:var(--fg);background:var(--field)}
+body{font:16px/1.4 -apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;min-height:100dvh}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.m{font-size:13px;color:var(--dim)}
+.app{max-width:620px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:calc(var(--st) + 16px) 18px 0}
+.top{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;letter-spacing:-.02em}
+.top img{width:24px;height:24px;border-radius:6px}
+.top .pv{margin-left:auto;color:var(--hi)}
+main{flex:1;padding-top:6vh}
+h2{font-size:13px;font-weight:600;color:var(--dim);margin:28px 0 4px;display:flex;justify-content:space-between}
+h2 button{color:var(--hi);font-weight:400}
+ul{list-style:none;margin:0;padding:0}
+.r{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.r>.lk{color:inherit;text-decoration:none;-webkit-touch-callout:none;flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 0;text-align:left}
+.r i{font:600 11px/20px inherit;font-style:normal;width:20px;height:20px;border-radius:5px;display:grid;place-items:center;background:var(--field);color:var(--dim);flex:none;overflow:hidden}
+.r i img,.favs img{width:100%;height:100%;object-fit:contain}
+.r i svg{width:11px;height:11px}
+.r b{font-weight:400;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r .x{width:40px;height:40px;color:var(--faint);font-size:19px}
+.r:active{background:rgba(255,255,255,.03)}
+.favs{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:14px 8px;padding-top:8px}
+.favs a{color:inherit;text-decoration:none;-webkit-touch-callout:none}
+.favs button,.favs a{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--dim);min-width:0}
+.favs a span,.favs button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.favs em{width:52px;height:52px;border-radius:13px;background:var(--field);display:grid;place-items:center;overflow:hidden;font:600 20px inherit;font-style:normal;color:var(--fg)}
+.favs em img{width:28px;height:28px}
+.favs a:active em,.favs button:active em{opacity:.6}
+.favs.ed em{outline:2px solid #ff453a;outline-offset:-2px}
+.empty{color:var(--faint);padding:10px 0}
+.dock{position:sticky;bottom:0;padding:16px 0 calc(var(--sb) + 10px);background:linear-gradient(transparent,var(--bg) 18px)}
+.row{display:flex;gap:8px}
+form{flex:1;min-width:0;display:flex;align-items:center;height:50px;padding:0 6px 0 16px;background:var(--field);border:1px solid var(--edge);border-radius:25px}
+form:focus-within{border-color:var(--hi)}
+#q{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;font-size:17px;-webkit-user-select:text;user-select:text}
+#q::placeholder{color:var(--faint)}
+#q::-webkit-search-cancel-button{display:none}
+#go{width:38px;height:38px;border-radius:19px;background:var(--fg);color:var(--bg);font-size:18px;display:none}
+.t #go{display:block}
+#tb{width:50px;height:50px;flex:none;border:1px solid var(--edge);border-radius:25px;background:var(--field);font-weight:600;font-size:14px}
+.bar{display:flex;gap:14px;padding:9px 6px 0}
+.bar .on{color:var(--hi)}
+#sg{position:absolute;left:0;right:0;bottom:100%;background:var(--field);border:1px solid var(--edge);border-radius:16px;padding:0 14px;max-height:45vh;overflow:auto;margin-bottom:8px}
+#sg .r:last-child{border:0}
+#sg mark{background:none;color:var(--hi)}
+@media(min-width:720px) and (min-height:600px){main{order:2}.dock{position:relative;order:1;background:none;padding:28px 0 0}#sg{bottom:auto;top:58px;margin:0}}
+.sh{position:fixed;inset:auto 0 0;z-index:9;max-width:560px;margin:0 auto;max-height:86vh;overflow:auto;background:#0b0b0c;border:1px solid var(--edge);border-bottom:0;border-radius:18px 18px 0 0;padding:16px 18px calc(var(--sb) + 20px);transform:translateY(105%);transition:transform .25s cubic-bezier(.2,.8,.3,1)}
+.sh.o{transform:none}
+@media(min-width:720px){.sh{inset:50% 0 auto;border:1px solid var(--edge);border-radius:18px;transform:translateY(-45%);opacity:0;pointer-events:none;transition:.2s}.sh.o{transform:translateY(-50%);opacity:1;pointer-events:auto}}
+#sc{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.6);display:none}
+#sc.o{display:block}
+.hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.hd b{font-size:20px}
+.hd button{color:var(--hi);font-weight:600}
+.o2{display:flex;justify-content:space-between;width:100%;padding:13px 0;border-bottom:1px solid var(--line);text-align:left}
+.o2 .m{color:var(--faint)}
+.o2[data-k] .m{width:44px;height:26px;border-radius:13px;background:#39393d;position:relative;font-size:0;flex:none;transition:background .2s}
+.o2[data-k] .m::after{content:'';position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:11px;background:#fff;transition:transform .2s}
+.o2[data-k][aria-checked=true] .m{background:#34c759}
+.o2[data-k][aria-checked=true] .m::after{transform:translateX(18px)}
+.o2[data-e][aria-checked=true] .m{color:var(--hi)}
+.ft{display:flex;gap:10px;margin-top:16px}
+.ft button{flex:1;height:46px;border-radius:23px;border:1px solid var(--edge);font-weight:600}
+.ft .w{background:var(--fg);color:var(--bg);border:0}
+.ft .w:disabled{opacity:.35}
+.f{width:100%;padding:13px 0;border:0;border-bottom:1px solid var(--line);background:none;outline:0;font-size:17px;-webkit-user-select:text;user-select:text}
+p.n{color:var(--dim);font-size:13.5px;margin:12px 0 0}
+</style>
+</head>
+<body>
+<div id="wp"></div>
+<div class="app">
+  <div class="top"><img src="atlas-192.png" alt="">Atlas<span class="pv m" id="pv" hidden>Private</span></div>
+  <main>
+    <div id="tw"><h2>Tabs<button id="all"></button></h2><ul id="tp"></ul></div>
+    <h2>Favorites<button id="ed">Edit</button></h2>
+    <div class="favs" id="fv"></div>
+  </main>
+  <div class="dock">
+    <div style="position:relative"><ul id="sg" hidden></ul>
+    <div class="row">
+      <form id="f" autocomplete="off" role="search"><input id="q" type="search" enterkeyhint="go" placeholder="Search or type a URL" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Search or type a URL"><button id="go" aria-label="Go">→</button></form>
+      <button id="tb" aria-label="Tabs">0</button>
+    </div></div>
+    <div class="bar m"><button id="eb"></button><button id="pb">Private</button><button id="stb">Settings</button></div>
+  </div>
+</div>
+<div id="sc"></div>
+<div class="sh" id="tabs"><div class="hd"><b id="tt">Tabs</b><button data-c>Done</button></div><ul id="tl"></ul>
+  <div class="ft"><button id="ca">Close all</button><button class="w" id="nt">New tab</button></div></div>
+<div class="sh" id="set"><div class="hd"><b>Settings</b><button data-c>Done</button></div>
+  <div id="en"></div>
+  <p class="n" style="margin:18px 0 0;color:var(--fg)">Wallpaper</p>
+  <div class="wps" id="wps"></div><input type="file" id="wpf" accept="image/*" hidden>
+  <button class="o2" data-k="tabsOnReturn"><span>Show tabs when you come back</span><span class="m"></span></button>
+  <button class="o2" data-k="live"><span>Live suggestions</span><span class="m"></span></button>
+  <button class="o2" data-k="safari"><span>Open sites in Safari</span><span class="m"></span></button>
+  <button class="o2" id="ch"><span>Clear history</span><span class="m">→</span></button>
+  <p class="n">Shortcuts: type <b>yt</b>, <b>w</b>, <b>gh</b>, <b>r</b>, <b>a</b>, <b>m</b> or <b>g</b>, a space, then your search to go straight to YouTube, Wikipedia, GitHub, Reddit, Amazon, Maps or Google.</p>
+  <p class="n">Get the app: Share → Add to Home Screen, or install <a href="../Atlas.mobileconfig" style="color:var(--hi)">the profile</a> in Safari. Everything stays on this device.</p></div>
+<div class="sh" id="add"><div class="hd"><b>Add favorite</b><button data-c>Cancel</button></div>
+  <form id="af" style="all:unset;display:block"><input class="f" id="an" placeholder="Name"><input class="f" id="au" placeholder="example.com" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <div class="ft"><button class="w" id="as" disabled>Add</button></div></form></div>
+<script>
+(()=>{'use strict';
+const E={ddg:['DuckDuckGo','https://duckduckgo.com/?q='],google:['Google','https://www.google.com/search?q='],bing:['Bing','https://www.bing.com/search?q='],brave:['Brave','https://search.brave.com/search?q='],startpage:['Startpage','https://www.startpage.com/do/search?query='],ecosia:['Ecosia','https://www.ecosia.org/search?q=']};
+const SC={w:'https://en.wikipedia.org/w/index.php?search=',yt:'https://www.youtube.com/results?search_query=',gh:'https://github.com/search?q=',r:'https://www.reddit.com/search/?q=',a:'https://www.amazon.com/s?k=',m:'https://maps.apple.com/?q=',img:'https://duckduckgo.com/?ia=images&iax=images&q=',g:'https://www.google.com/search?q='};
+const FAV=[['Wikipedia','https://en.m.wikipedia.org'],['YouTube','https://m.youtube.com'],['GitHub','https://github.com'],['Ninebolt','https://ninebolt-studios.github.io/Ninebolt-Studios-Website/']];
+const ls={g(k,d){try{const v=localStorage.getItem('kite.'+k);return v==null?d:JSON.parse(v)}catch{return d}},s(k,v){try{localStorage.setItem('kite.'+k,JSON.stringify(v))}catch{}}};
+const $=id=>document.getElementById(id),q=$('q');
+const oldFav=ls.g('favs',null);
+const S={e:E[ls.g('engine')]?ls.g('engine'):'ddg',fav:oldFav?oldFav.map(f=>[f.name,f.url]):FAV,tabs:ls.g('tabs',[]),pt:[],hist:ls.g('recent',[]),p:ls.g('private',false),
+  wp:ls.g('wp','black'),tabsOnReturn:ls.g('tabsOnReturn',true),live:ls.g('live',false),safari:ls.g('newTab',false),ed:false,open:null,sg:[]};
+const QI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg>';
+const ico=u=>{const h=host(u);let hn='';try{hn=new URL(u).hostname}catch{}const L=(h[0]||'•').toUpperCase().replace(/[^A-Z0-9]/,'•');
+  return`<img alt="" loading="lazy" src="https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(hn)}" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='https://icons.duckduckgo.com/ip3/${encodeURIComponent(hn)}.ico'}else this.replaceWith(document.createTextNode('${L}'))">`};
+const WP={black:'#000',dusk:'linear-gradient(165deg,#2a2350 0%,#0d0b1c 55%,#000 100%)',ember:'radial-gradient(120% 80% at 20% 0%,#5a2410 0%,#1a0a05 45%,#000 80%)',ocean:'linear-gradient(170deg,#0e3550 0%,#06131d 55%,#000 100%)',forest:'linear-gradient(170deg,#163d27 0%,#08140d 55%,#000 100%)',aurora:'linear-gradient(160deg,#103b3a 0%,#1f1946 45%,#000 100%)'};
+function applyWp(){const el=$('wp');if(S.wp==='photo'){const img=ls.g('wpimg','');el.style.background=img?`#000 url(${img}) center/cover no-repeat`:'#000';el.style.setProperty('--dimw','.38')}else{el.style.background=WP[S.wp]||'#000';el.style.setProperty('--dimw','0')}document.body.classList.toggle('wp',S.wp!=='black')}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const host=u=>{try{return new URL(u).hostname.replace(/^(www|m|en\.m)\./,'')}catch{return u}};
+const isUrl=t=>!/\s/.test(t)&&(/^https?:\/\//i.test(t)||/^[^\s/]+\.[a-z]{2,}(:\d+)?([/?#].*)?$/i.test(t)||/^localhost(:\d+)?/i.test(t));
+function resolve(t){t=t.trim();if(!t)return null;const m=t.match(/^(\S+)\s+(.+)$/);
+  if(m&&SC[m[1].toLowerCase()])return{k:'s',l:m[2],u:SC[m[1].toLowerCase()]+encodeURIComponent(m[2])};
+  if(isUrl(t)){const u=/^https?:/i.test(t)?t:'https://'+t;return{k:'u',l:host(u),u}}
+  return{k:'s',l:t,u:E[S.e][1]+encodeURIComponent(t)}}
+const tabs=()=>S.p?S.pt:S.tabs;
+function saveTabs(){if(!S.p)ls.s('tabs',S.tabs)}
+let rt;
+// iOS opens a tapped link reliably in its viewer; a script-set location can come up black.
+// So every site opens through a real <a> link.
+const APPS=/(^|\.)(youtube\.com|youtu\.be|tiktok\.com|instagram\.com|reddit\.com|x\.com|twitter\.com|pinterest\.com|spotify\.com)$/i;
+const via=u=>{try{return APPS.test(new URL(u).hostname)&&!S.safari?'open.html?u='+encodeURIComponent(u):u}catch{return u}};
+function nav(u){u=via(u);const a=document.createElement('a');a.href=u;if(S.safari){a.target='_blank';a.rel='noopener'}document.body.append(a);a.click();a.remove()}
+function go(t,viaLink){if(!t)return;
+  const list=tabs().filter(x=>x.url!==t.u);list.unshift({id:Date.now().toString(36),kind:t.k==='u'?'site':'search',label:t.l,url:t.u,t:Date.now()});list.length=Math.min(list.length,40);
+  if(S.p)S.pt=list;else{S.tabs=list;S.hist=[{kind:list[0].kind,label:t.l,url:t.u}].concat(S.hist.filter(h=>h.url!==t.u)).slice(0,80);ls.s('recent',S.hist)}
+  saveTabs();q.blur();q.value='';typed();
+  // A link that is clicked must still be on the page for iOS to follow it, so redraw a moment later.
+  if(viaLink)setTimeout(render,400);else{render();nav(t.u)}
+  // Tapping Done on the site brings you back to your tab list.
+  if(S.tabsOnReturn){clearTimeout(rt);rt=setTimeout(()=>{if(!S.open)sheet('tabs')},700)}}
+const tgt=()=>S.safari?' target="_blank" rel="noopener"':'';
+const row=t=>`<li class="r"><a class="lk" href="${esc(via(t.url))}"${tgt()} data-o="${t.id}"><i>${t.kind==='search'?QI:ico(t.url)}</i><b>${esc(t.label)}</b></a><button class="x" data-x="${t.id}" aria-label="Close">×</button></li>`;
+function render(){const l=tabs();
+  $('tb').textContent=l.length;$('tw').hidden=!l.length;$('all').textContent=l.length>3?'Show all '+l.length:'';
+  $('tp').innerHTML=l.slice(0,3).map(row).join('');
+  $('tl').innerHTML=l.length?l.map(row).join(''):'<li class="empty">No tabs. Search or tap a favorite.</li>';
+  $('tt').textContent=S.p?'Private tabs':'Tabs';
+  $('fv').className='favs'+(S.ed?' ed':'');
+  $('fv').innerHTML=S.fav.map((f,i)=>S.ed?`<button data-f="${i}"><em>${ico(f[1])}</em><span>Remove</span></button>`:`<a href="${esc(via(f[1]))}"${tgt()} data-f="${i}"><em>${ico(f[1])}</em><span>${esc(f[0])}</span></a>`).join('')+'<button class="add" data-f="+"><em>+</em><span>Add</span></button>';
+  $('ed').textContent=S.ed?'Done':'Edit';
+  document.body.classList.toggle('p',S.p);$('pv').hidden=!S.p;$('pb').className=S.p?'on':'';
+  $('eb').textContent=E[S.e][0];q.placeholder=S.p?'Search privately':'Search or type a URL'}
+function tabClick(e){const x=e.target.closest('[data-x]'),o=e.target.closest('[data-o]');
+  if(x){const id=x.dataset.x;if(S.p)S.pt=S.pt.filter(t=>t.id!==id);else S.tabs=S.tabs.filter(t=>t.id!==id);saveTabs();render()}
+  else if(o){const t=tabs().find(t=>t.id===o.dataset.o);if(t){close_();go({k:t.kind==='site'?'u':'s',l:t.label,u:t.url},true)}else e.preventDefault()}}
+$('tp').onclick=tabClick;$('tl').onclick=tabClick;
+$('fv').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const i=b.dataset.f;
+  if(i==='+')return sheet('add');
+  if(S.ed){S.fav.splice(+i,1);ls.s('favs',S.fav.map(f=>({name:f[0],url:f[1]})));if(!S.fav.length)S.ed=false;return render()}
+  go({k:'u',l:host(S.fav[i][1]),u:S.fav[i][1]},true)};
+$('ed').onclick=()=>{S.ed=!S.ed;render()};
+// Typing: suggestions from history and favorites (and DuckDuckGo only if turned on).
+let live=[],seq=0,lt;
+function typed(){const t=q.value.trim();$('f').classList.toggle('t',!!t);
+  if(!t){S.sg=[];live=[];$('sg').hidden=true;return}
+  const top=resolve(t),lo=t.toLowerCase(),seen=new Set([top.u]),out=[{k:top.k,l:top.l,u:top.u}];
+  const add=(k,l,u)=>{if(out.length<7&&!seen.has(u)){seen.add(u);out.push({k,l,u})}};
+  S.fav.forEach(f=>(f[0]+f[1]).toLowerCase().includes(lo)&&add('u',f[0],f[1]));
+  if(!S.p)S.hist.forEach(h=>h.label.toLowerCase().includes(lo)&&add(h.kind==='site'?'u':'s',h.label,h.url));
+  live.forEach(s=>add('s',s,E[S.e][1]+encodeURIComponent(s)));
+  S.sg=out;
+  $('sg').innerHTML=out.map((s,n)=>{const j=s.l.toLowerCase().indexOf(lo),lab=j<0?esc(s.l):esc(s.l.slice(0,j))+'<mark>'+esc(s.l.slice(j,j+lo.length))+'</mark>'+esc(s.l.slice(j+lo.length));
+    return`<li class="r"><button data-s="${n}"><i>${s.k==='s'?QI:'↗'}</i><b>${lab}</b></button></li>`}).join('');
+  $('sg').hidden=document.activeElement!==q;
+  clearTimeout(lt);
+  if(S.live&&!S.p&&t.length>1&&!isUrl(t))lt=setTimeout(()=>{const n=++seq,cb='_nx'+n,sc=document.createElement('script'),done=()=>{delete window[cb];sc.remove()};
+    window[cb]=d=>{done();if(n===seq&&q.value.trim()===t){live=(d||[]).map(x=>x.phrase).filter(Boolean).slice(0,4);typed()}};
+    sc.src='https://duckduckgo.com/ac/?type=list&callback='+cb+'&q='+encodeURIComponent(t);sc.onerror=done;document.head.append(sc)},150)}
+q.oninput=()=>{live=[];typed()};q.onfocus=typed;q.onblur=()=>setTimeout(()=>$('sg').hidden=true,150);
+$('sg').onpointerdown=e=>e.preventDefault();
+$('sg').onclick=e=>{const b=e.target.closest('[data-s]');if(b){const s=S.sg[+b.dataset.s];go({k:s.k,l:s.k==='u'?host(s.u):s.l,u:s.u})}};
+$('f').onsubmit=e=>{e.preventDefault();go(resolve(q.value))};
+// Sheets
+function sheet(id){close_();S.open=id;if(id==='set')settings();if(id==='add'){$('an').value=$('au').value='';$('as').disabled=true}$('sc').className='o';$(id).classList.add('o')}
+function close_(){if(!S.open)return;$(S.open).classList.remove('o');$('sc').className='';S.open=null;document.activeElement?.blur()}
+$('sc').onclick=close_;document.querySelectorAll('[data-c]').forEach(b=>b.onclick=e=>{e.preventDefault();close_()});
+$('tb').onclick=$('all').onclick=()=>sheet('tabs');
+$('ca').onclick=()=>{if(S.p)S.pt=[];else S.tabs=[];saveTabs();render()};
+$('nt').onclick=()=>{close_();setTimeout(()=>q.focus(),300)};
+function settings(){$('wps').innerHTML=Object.keys(WP).map(k=>`<button data-w="${k}" aria-label="${k}" class="${S.wp===k?'on':''}" style="background:${WP[k]}"></button>`).join('')+`<button data-w="photo" class="ph ${S.wp==='photo'?'on':''}">Your photo</button>`;$('en').innerHTML=Object.keys(E).map(k=>`<button class="o2" data-e="${k}" aria-checked="${k===S.e}"><span>${E[k][0]}</span><span class="m">${k===S.e?'✓':''}</span></button>`).join('');
+  document.querySelectorAll('[data-k]').forEach(b=>{const on=S[b.dataset.k];b.setAttribute('aria-checked',on);b.lastChild.textContent=''})}
+$('set').onclick=e=>{const w=e.target.closest('[data-w]');
+  if(w){if(w.dataset.w==='photo')$('wpf').click();else{S.wp=w.dataset.w;ls.s('wp',S.wp);applyWp();settings()}return}
+  const en=e.target.closest('[data-e]'),k=e.target.closest('[data-k]');
+  if(en){S.e=en.dataset.e;ls.s('engine',S.e)}
+  if(k){const key=k.dataset.k;S[key]=!S[key];ls.s(key==='safari'?'newTab':key,S[key])}
+  if(en||k){settings();render()}};
+$('ch').onclick=()=>{S.hist=[];ls.s('recent',[]);$('ch').lastChild.textContent='Cleared'};
+$('stb').onclick=$('eb').onclick=()=>sheet('set');
+$('pb').onclick=()=>{S.p=!S.p;ls.s('private',S.p);if(!S.p)S.pt=[];render()};
+const norm=v=>{v=v.trim();if(!v||/\s/.test(v))return null;try{const u=new URL(/^https?:/i.test(v)?v:'https://'+v);return u.hostname.includes('.')?u.href:null}catch{return null}};
+$('au').oninput=()=>$('as').disabled=!norm($('au').value);
+$('af').onsubmit=e=>{e.preventDefault();const u=norm($('au').value);if(!u)return;S.fav.push([$('an').value.trim()||host(u).split('.')[0],u]);ls.s('favs',S.fav.map(f=>({name:f[0],url:f[1]})));close_();render()};
+document.onkeydown=e=>{if(e.key==='Escape'){close_();q.blur()}else if(document.activeElement.tagName!=='INPUT'&&!S.open&&(e.key==='/'||(e.metaKey&&/^[lt]$/i.test(e.key)))){e.preventDefault();q.focus()}};
+if(/[?&]tabs=1/.test(location.search)){history.replaceState(null,'','./');if(S.tabsOnReturn&&tabs().length)setTimeout(()=>sheet('tabs'),50)}
+addEventListener('pageshow',e=>{if(e.persisted&&S.tabsOnReturn&&tabs().length&&!S.open)sheet('tabs')});
+// Your own photo: shrunk to screen size and saved on this device only.
+$('wpf').onchange=()=>{const f=$('wpf').files[0];if(!f)return;const img=new Image(),url=URL.createObjectURL(f);
+  img.onload=()=>{const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);let d=c.toDataURL('image/jpeg',.8);
+    ls.s('wpimg',d);if(ls.g('wpimg','')!==d){d=c.toDataURL('image/jpeg',.55);ls.s('wpimg',d)}
+    if(ls.g('wpimg','')===d){S.wp='photo';ls.s('wp','photo');applyWp();settings()}$('wpf').value=''};img.src=url};
+applyWp();
+render();
+if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+})();
+</script>
+</body>
+</html>
