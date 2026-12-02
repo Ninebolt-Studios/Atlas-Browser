@@ -15,7 +15,9 @@ targets:
     type: application
     platform: iOS
     sources:
+      # A ".swiftpm" folder looks like a single file to Xcode, so list it as a group of sources.
       - path: Atlas.swiftpm
+        type: group
         excludes:
           - Package.swift
           - .swiftpm
