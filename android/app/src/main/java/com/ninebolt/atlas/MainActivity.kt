@@ -1,0 +1,427 @@
+package com.ninebolt.atlas
+
+import android.annotation.SuppressLint
+import android.app.AlertDialog
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Bundle
+import android.os.Message
+import android.text.InputType
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.net.URLEncoder
+
+/**
+ * Atlas for Android: a small tabbed browser on black.
+ * Each tab is a WebView; the new-tab page is assets/home.html.
+ */
+class MainActivity : ComponentActivity() {
+
+    private class Tab(val view: WebView) {
+        var title: String = ""
+    }
+
+    private val tabs = mutableListOf<Tab>()
+    private var current = -1
+    private val closed = ArrayDeque<String>()
+
+    private lateinit var container: FrameLayout
+    private lateinit var address: EditText
+    private lateinit var tabCount: TextView
+    private lateinit var progress: ProgressBar
+    private val prefs by lazy { getSharedPreferences("atlas", Context.MODE_PRIVATE) }
+
+    private val home = "file:///android_asset/home.html"
+    private val accent = Color.parseColor("#4D7CFF")
+
+    private val engines = linkedMapOf(
+        "DuckDuckGo" to "https://duckduckgo.com/?q=",
+        "Google" to "https://www.google.com/search?q=",
+        "Bing" to "https://www.bing.com/search?q=",
+        "Brave" to "https://search.brave.com/search?q=",
+        "Ecosia" to "https://www.ecosia.org/search?q="
+    )
+    private val shortcuts = mapOf(
+        "w" to "https://en.wikipedia.org/w/index.php?search=",
+        "yt" to "https://www.youtube.com/results?search_query=",
+        "gh" to "https://github.com/search?q=",
+        "r" to "https://www.reddit.com/search/?q=",
+        "a" to "https://www.amazon.com/s?k=",
+        "m" to "https://www.google.com/maps/search/",
+        "g" to "https://www.google.com/search?q="
+    )
+    private val blocked = listOf(
+        "doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com",
+        "googletagmanager.com", "googletagservices.com", "adservice.google.com", "amazon-adsystem.com",
+        "adnxs.com", "adsrvr.org", "criteo.com", "criteo.net", "taboola.com", "outbrain.com",
+        "scorecardresearch.com", "quantserve.com", "rubiconproject.com", "pubmatic.com", "openx.net",
+        "casalemedia.com", "moatads.com", "hotjar.com", "chartbeat.com", "ads-twitter.com",
+        "yieldmo.com", "smartadserver.com", "33across.com", "media.net", "adform.net", "popads.net",
+        "propellerads.com", "mgid.com", "revcontent.com", "teads.tv", "indexww.com", "bidswitch.net",
+        "mathtag.com", "demdex.net", "omtrdc.net", "adsafeprotected.com", "clarity.ms"
+    )
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WebView.setWebContentsDebuggingEnabled(false)
+        CookieManager.getInstance().setAcceptCookie(true)
+        setContentView(buildLayout())
+
+        val saved = runCatching { JSONArray(prefs.getString("session", "[]")) }.getOrNull()
+        if (saved != null) for (i in 0 until saved.length()) newTab(saved.getString(i), select = false)
+        val launchUrl = intent?.data?.toString()
+        when {
+            launchUrl != null -> newTab(launchUrl)
+            tabs.isEmpty() -> newTab(home)
+            else -> select(tabs.lastIndex)
+        }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val v = currentView()
+                when {
+                    address.hasFocus() -> address.clearFocus()
+                    v != null && v.canGoBack() -> v.goBack()
+                    else -> { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true }
+                }
+            }
+        })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.data?.toString()?.let { newTab(it) }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        saveSession()
+        CookieManager.getInstance().flush()
+    }
+
+    // ---------- Layout (built in code: no XML needed) ----------
+
+    private fun pill(color: Int, radius: Int) = GradientDrawable().apply {
+        setColor(color); cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun iconButton(label: String, onClick: () -> Unit) = TextView(this).apply {
+        text = label
+        textSize = 22f
+        setTextColor(Color.parseColor("#E5E5EA"))
+        gravity = Gravity.CENTER
+        layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+        setOnClickListener { onClick() }
+    }
+
+    private fun buildLayout(): View {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
+            fitsSystemWindows = true
+        }
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progressTintList = android.content.res.ColorStateList.valueOf(accent)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(2))
+            visibility = View.INVISIBLE
+        }
+        container = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            setBackgroundColor(Color.BLACK)
+        }
+        address = EditText(this).apply {
+            hint = "Search or type a URL"
+            setHintTextColor(Color.parseColor("#6E6E73"))
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            imeOptions = EditorInfo.IME_ACTION_GO
+            setSelectAllOnFocus(true)
+            background = pill(Color.parseColor("#1C1C1E"), 22)
+            setPadding(dp(18), 0, dp(18), 0)
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(6); marginEnd = dp(6) }
+            setOnEditorActionListener { _, actionId, event ->
+                if (actionId == EditorInfo.IME_ACTION_GO || event?.keyCode == KeyEvent.KEYCODE_ENTER) {
+                    go(text.toString()); true
+                } else false
+            }
+            setOnFocusChangeListener { _, has -> if (!has) showUrl() }
+        }
+        tabCount = TextView(this).apply {
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setStroke(dp(2), Color.parseColor("#E5E5EA")); cornerRadius = dp(7).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginStart = dp(8); marginEnd = dp(8) }
+            setOnClickListener { showTabs() }
+        }
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(8), dp(6), dp(8))
+            setBackgroundColor(Color.BLACK)
+            addView(iconButton("‹") { currentView()?.let { if (it.canGoBack()) it.goBack() } })
+            addView(address)
+            addView(tabCount)
+            addView(iconButton("⋯") { showMenu() })
+        }
+        root.addView(progress)
+        root.addView(container)
+        root.addView(bar)
+        return root
+    }
+
+    // ---------- Tabs ----------
+
+    private fun currentView(): WebView? = tabs.getOrNull(current)?.view
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun makeWebView(): WebView {
+        val view = WebView(this)
+        view.setBackgroundColor(Color.BLACK)
+        with(view.settings) {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            loadWithOverviewMode = true
+            useWideViewPort = true
+            setSupportZoom(true)
+            builtInZoomControls = true
+            displayZoomControls = false
+            setSupportMultipleWindows(true)
+            javaScriptCanOpenWindowsAutomatically = false
+            mediaPlaybackRequiresUserGesture = true
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            allowFileAccess = false
+            // Look like regular Chrome so sites (Google sign-in, YouTube) treat Atlas as a normal browser.
+            userAgentString = userAgentString.replace("; wv", "").replace(Regex(" Version/\\S+"), "")
+        }
+        CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
+        view.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
+                val uri = request.url
+                val scheme = uri.scheme?.lowercase() ?: return false
+                if (scheme == "http" || scheme == "https" || scheme == "file" || scheme == "about" || scheme == "data" || scheme == "javascript") {
+                    return false // stays in Atlas (YouTube and friends don't jump to their apps)
+                }
+                if (scheme == "intent") {
+                    runCatching { Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME) }.getOrNull()?.let { intent ->
+                        val fallback = intent.getStringExtra("browser_fallback_url")
+                        if (fallback != null) { v.loadUrl(fallback); return true }
+                        tryStart(intent)
+                    }
+                    return true
+                }
+                tryStart(Intent(Intent.ACTION_VIEW, uri)) // tel:, mailto:, maps:, market: …
+                return true
+            }
+
+            override fun shouldInterceptRequest(v: WebView, request: WebResourceRequest): WebResourceResponse? {
+                val host = request.url.host ?: return null
+                if (!request.isForMainFrame && blocked.any { host == it || host.endsWith(".$it") }) {
+                    return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                }
+                return null
+            }
+
+            override fun onPageFinished(v: WebView, url: String) {
+                if (v == currentView()) { showUrl(); progress.visibility = View.INVISIBLE }
+                saveSession()
+            }
+        }
+        view.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(v: WebView, newProgress: Int) {
+                if (v != currentView()) return
+                progress.progress = newProgress
+                progress.visibility = if (newProgress in 1..99) View.VISIBLE else View.INVISIBLE
+            }
+
+            override fun onReceivedTitle(v: WebView, title: String?) {
+                tabs.firstOrNull { it.view == v }?.title = title ?: ""
+            }
+
+            // Links that open a new window become a new tab.
+            override fun onCreateWindow(v: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+                val tab = newTab(null)
+                (resultMsg.obj as WebView.WebViewTransport).webView = tab.view
+                resultMsg.sendToTarget()
+                return true
+            }
+
+            override fun onCloseWindow(window: WebView) {
+                val i = tabs.indexOfFirst { it.view == window }
+                if (i >= 0) closeTab(i)
+            }
+        }
+        return view
+    }
+
+    private fun newTab(url: String?, select: Boolean = true): Tab {
+        val tab = Tab(makeWebView())
+        tabs.add(if (current in tabs.indices) current + 1 else tabs.size, tab)
+        if (url != null) tab.view.loadUrl(url)
+        if (select) select(tabs.indexOf(tab)) else updateCount()
+        return tab
+    }
+
+    private fun select(index: Int) {
+        current = index
+        container.removeAllViews()
+        currentView()?.let { container.addView(it, FrameLayout.LayoutParams(-1, -1)) }
+        updateCount()
+        showUrl()
+    }
+
+    private fun closeTab(index: Int) {
+        if (index !in tabs.indices) return
+        val tab = tabs.removeAt(index)
+        tab.view.url?.takeIf { it.startsWith("http") }?.let { closed.addLast(it) }
+        container.removeView(tab.view)
+        tab.view.destroy()
+        if (tabs.isEmpty()) { current = -1; newTab(home); return }
+        select(index.coerceAtMost(tabs.lastIndex))
+        saveSession()
+    }
+
+    private fun updateCount() { tabCount.text = tabs.size.toString() }
+
+    private fun showUrl() {
+        if (address.hasFocus()) return
+        val url = currentView()?.url
+        address.setText(if (url == null || url.startsWith("file:")) "" else url)
+    }
+
+    private fun saveSession() {
+        val urls = JSONArray()
+        tabs.mapNotNull { it.view.url }.filter { it.startsWith("http") }.forEach { urls.put(it) }
+        prefs.edit().putString("session", urls.toString()).apply()
+    }
+
+    // ---------- Address bar ----------
+
+    private fun resolve(text: String): String? {
+        val t = text.trim()
+        if (t.isEmpty()) return null
+        Regex("^(\\S+)\\s+(.+)$").find(t)?.let { m ->
+            shortcuts[m.groupValues[1].lowercase()]?.let { return it + URLEncoder.encode(m.groupValues[2], "UTF-8") }
+        }
+        if (Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://").containsMatchIn(t)) return t
+        if (!t.contains(' ') && Regex("^[^\\s/]+\\.[a-zA-Z]{2,}(:\\d+)?([/?#].*)?$").matches(t)) return "https://$t"
+        val engine = engines[prefs.getString("engine", "DuckDuckGo")] ?: engines.values.first()
+        return engine + URLEncoder.encode(t, "UTF-8")
+    }
+
+    private fun go(text: String) {
+        val url = resolve(text) ?: return
+        currentView()?.loadUrl(url) ?: newTab(url)
+        address.clearFocus()
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(address.windowToken, 0)
+    }
+
+    // ---------- Sheets ----------
+
+    private fun dark() = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+
+    private fun showTabs() {
+        val titles = tabs.mapIndexed { i, t ->
+            val url = t.view.url ?: ""
+            val label = t.title.ifBlank { if (url.startsWith("file:") || url.isEmpty()) "New Tab" else Uri.parse(url).host ?: url }
+            (if (i == current) "●  " else "     ") + label
+        }
+        val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, titles)
+        val dialog = dark()
+            .setTitle("Tabs (${tabs.size}) · hold to close")
+            .setAdapter(adapter) { _, which -> select(which) }
+            .setPositiveButton("New tab") { _, _ -> newTab(home) }
+            .setNeutralButton("Close all") { _, _ ->
+                while (tabs.isNotEmpty()) { val t = tabs.removeAt(0); container.removeView(t.view); t.view.destroy() }
+                current = -1; newTab(home); saveSession()
+            }
+            .create()
+        dialog.show()
+        dialog.listView?.setOnItemLongClickListener { _, _, position, _ ->
+            closeTab(position); dialog.dismiss(); showTabs(); true
+        }
+    }
+
+    private fun showMenu() {
+        val items = arrayOf("New tab", "Reopen closed tab", "Reload", "Forward", "Share", "Add to favorites", "Search engine", "Clear browsing data")
+        dark().setItems(items) { _, which ->
+            val v = currentView()
+            when (which) {
+                0 -> newTab(home)
+                1 -> closed.removeLastOrNull()?.let { newTab(it) }
+                2 -> v?.reload()
+                3 -> if (v?.canGoForward() == true) v.goForward()
+                4 -> v?.url?.takeIf { it.startsWith("http") }?.let {
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), "Share"))
+                }
+                5 -> v?.url?.takeIf { it.startsWith("http") }?.let { addFavorite(tabs[current].title.ifBlank { Uri.parse(it).host ?: it }, it) }
+                6 -> pickEngine()
+                7 -> {
+                    CookieManager.getInstance().removeAllCookies(null)
+                    tabs.forEach { it.view.clearCache(true); it.view.clearHistory() }
+                    android.webkit.WebStorage.getInstance().deleteAllData()
+                }
+            }
+        }.show()
+    }
+
+    private fun pickEngine() {
+        val names = engines.keys.toTypedArray()
+        val cur = names.indexOf(prefs.getString("engine", "DuckDuckGo")).coerceAtLeast(0)
+        dark().setTitle("Search with").setSingleChoiceItems(names, cur) { d, which ->
+            prefs.edit().putString("engine", names[which]).apply(); d.dismiss()
+        }.show()
+    }
+
+    /** Favorites live in the home page's own storage; this adds one from the current site. */
+    private fun addFavorite(name: String, url: String) {
+        val js = "(function(){try{var f=JSON.parse(localStorage.getItem('atlas.favs')||'null')||window.DEFAULT_FAVS.slice();" +
+            "f.push([" + JSONObject.quote(name) + "," + JSONObject.quote(url) + "]);" +
+            "localStorage.setItem('atlas.favs',JSON.stringify(f));}catch(e){}})()"
+        val home = makeWebView()
+        home.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(v: WebView, u: String) { v.evaluateJavascript(js) { v.destroy() } }
+        }
+        home.loadUrl(this.home)
+    }
+
+    private fun tryStart(intent: Intent) {
+        try { startActivity(intent) } catch (_: ActivityNotFoundException) {}
+    }
+}

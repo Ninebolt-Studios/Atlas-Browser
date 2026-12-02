@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>New Tab</title>
+<style>
+:root{--fg:#f5f5f7;--dim:#8e8e93;--field:#1c1c1e;--hi:#4d7cff;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#000;color:var(--fg);font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif}
+.w{max-width:620px;margin:0 auto;padding:44px 20px 30px}
+.top{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;letter-spacing:-.02em}
+.top i{width:30px;height:30px;border-radius:8px;background:#0c0c0c;border:1px solid #222;display:grid;place-items:center;font-style:normal;font-size:17px}
+.top i b{color:var(--hi)}
+h2{font-size:13px;font-weight:600;color:var(--dim);margin:36px 0 12px;display:flex;justify-content:space-between}
+h2 button{background:none;border:0;color:var(--hi);font:inherit;font-weight:400}
+#f{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:16px 8px}
+#f a,#f button{display:flex;flex-direction:column;align-items:center;gap:7px;color:var(--dim);font-size:12px;text-decoration:none;background:none;border:0;font-family:inherit;min-width:0}
+#f em{width:54px;height:54px;border-radius:14px;background:var(--field);display:grid;place-items:center;overflow:hidden;font-style:normal;font-size:20px;font-weight:600;color:var(--fg)}
+#f em img{width:28px;height:28px}
+#f span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed em{outline:2px solid #ff453a;outline-offset:-2px}
+#add{display:none;margin-top:16px;gap:8px}
+#add.on{display:flex}
+#add input{flex:1;min-width:0;height:40px;border-radius:10px;border:1px solid #2c2c2e;background:var(--field);color:var(--fg);padding:0 12px;font:inherit;font-size:15px}
+#add button{height:40px;padding:0 14px;border-radius:10px;border:0;background:var(--fg);color:#000;font-weight:600}
+p{color:#636366;font-size:13.5px;margin-top:34px}
+p b{color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="w">
+  <div class="top"><i>a<b>.</b></i>Atlas</div>
+  <h2>Favorites<button id="ed">Edit</button></h2>
+  <div id="f"></div>
+  <div id="add"><input id="an" placeholder="Name"><input id="au" placeholder="example.com" inputmode="url" autocapitalize="off"><button id="as">Add</button></div>
+  <p>Tip: type <b>yt</b>, <b>w</b>, <b>gh</b>, <b>r</b> or <b>g</b>, a space, then your search to go straight to YouTube, Wikipedia, GitHub, Reddit or Google.</p>
+</div>
+<script>
+window.DEFAULT_FAVS=[['Wikipedia','https://en.m.wikipedia.org'],['YouTube','https://m.youtube.com'],['GitHub','https://github.com'],['Ninebolt','https://ninebolt-studios.github.io/Ninebolt-Studios-Website/']];
+(function(){
+  var favs; try{favs=JSON.parse(localStorage.getItem('atlas.favs')||'null')}catch(e){}
+  favs=favs||DEFAULT_FAVS.slice(); var editing=false;
+  var $=function(id){return document.getElementById(id)};
+  function host(u){try{return new URL(u).hostname}catch(e){return ''}}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+  function save(){try{localStorage.setItem('atlas.favs',JSON.stringify(favs))}catch(e){}}
+  function draw(){
+    $('f').className=editing?'ed':'';
+    $('f').innerHTML=favs.map(function(f,i){var L=esc((f[0][0]||'•').toUpperCase()),ic='<em><img alt="" src="https://www.google.com/s2/favicons?sz=64&domain='+encodeURIComponent(host(f[1]))+'" onerror="this.outerHTML=\''+L+'\'"></em>';
+      return editing?'<button data-i="'+i+'">'+ic+'<span>Remove</span></button>':'<a href="'+esc(f[1])+'">'+ic+'<span>'+esc(f[0])+'</span></a>'}).join('')
+      +'<button data-i="+"><em>+</em><span>Add</span></button>';
+    $('ed').textContent=editing?'Done':'Edit';
+  }
+  $('f').onclick=function(e){var b=e.target.closest('button');if(!b)return;var i=b.getAttribute('data-i');
+    if(i==='+'){$('add').classList.toggle('on');$('an').focus();return}
+    favs.splice(+i,1);save();if(!favs.length)editing=false;draw()};
+  $('ed').onclick=function(){editing=!editing;draw()};
+  $('as').onclick=function(){var u=$('au').value.trim();if(!u)return;if(!/^https?:/i.test(u))u='https://'+u;
+    favs.push([$('an').value.trim()||host(u).replace(/^www\./,''),u]);save();$('an').value=$('au').value='';$('add').classList.remove('on');draw()};
+  draw();
+})();
+</script>
+</body>
+</html>
