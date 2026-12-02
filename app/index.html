@@ -143,6 +143,8 @@ textarea.f{height:96px;resize:none;font-size:13px;font-family:var(--mono)}
   <button class="o2" data-k="live"><span>Live suggestions</span><span class="m"></span></button>
   <button class="o2" data-k="safari"><span>Open sites in Safari</span><span class="m"></span></button>
   <button class="o2" id="ch"><span>Clear history</span><span class="m">→</span></button>
+  <p class="sec">Cloud sync</p>
+  <div id="sy"></div>
   <p class="sec">Backup</p>
   <button class="o2" data-k="autoBackup"><span>Remind me to back up</span><span class="m"></span></button>
   <button class="o2" id="bSave"><span>Save backup to Files</span><span class="m">→</span></button>
@@ -157,6 +159,7 @@ textarea.f{height:96px;resize:none;font-size:13px;font-family:var(--mono)}
   <div class="ft"><button class="w" id="rFile">Choose backup file</button></div><input type="file" id="rf" accept=".json,application/json,text/plain" hidden>
   <textarea class="f" id="rc" placeholder="…or paste a backup code (starts with ATLAS1:)" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
   <div class="ft"><button id="rGo">Restore from code</button></div>
+  <div class="ft" id="rSyncWrap" hidden><button id="rSync">Use my sync code</button></div>
   <p class="n" id="rMsg"></p></div>
 <div id="setup"><div class="st" id="stp"></div></div>
 <div class="sh" id="add"><div class="hd"><b>Add favorite</b><button data-c>Cancel</button></div>
@@ -171,7 +174,7 @@ const ls={g(k,d){try{const v=localStorage.getItem('kite.'+k);return v==null?d:JS
 const $=id=>document.getElementById(id),q=$('q');
 const oldFav=ls.g('favs',null);
 const S={e:E[ls.g('engine')]?ls.g('engine'):'ddg',fav:oldFav?oldFav.map(f=>[f.name,f.url]):FAV,tabs:ls.g('tabs',[]),pt:[],hist:ls.g('recent',[]),p:ls.g('private',false),
-  wp:ls.g('wp','black'),autoBackup:ls.g('autoBackup',true),tabsOnReturn:ls.g('tabsOnReturn',true),live:ls.g('live',false),safari:ls.g('newTab',false),ed:false,open:null,sg:[]};
+  wp:ls.g('wp','black'),cloud:true,autoBackup:ls.g('autoBackup',true),tabsOnReturn:ls.g('tabsOnReturn',true),live:ls.g('live',false),safari:ls.g('newTab',false),ed:false,open:null,sg:[]};
 const QI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg>';
 const ico=u=>{const h=host(u);let hn='';try{hn=new URL(u).hostname}catch{}const L=(h[0]||'•').toUpperCase().replace(/[^A-Z0-9]/,'•');
   return`<img alt="" loading="lazy" src="https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(hn)}" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='https://icons.duckduckgo.com/ip3/${encodeURIComponent(hn)}.ico'}else this.replaceWith(document.createTextNode('${L}'))">`};
@@ -186,7 +189,7 @@ function resolve(t){t=t.trim();if(!t)return null;const m=t.match(/^(\S+)\s+(.+)$
   return{k:'s',l:t,u:E[S.e][1]+encodeURIComponent(t)}}
 const tabs=()=>S.p?S.pt:S.tabs;
 function saveTabs(){if(!S.p){ls.s('tabs',S.tabs);changed()}}
-function changed(){ls.s('changedAt',Date.now())}
+function changed(){ls.s('changedAt',Date.now());schedulePush()}
 let rt;
 // iOS opens a tapped link reliably in its viewer; a script-set location can come up black.
 // So every site opens through a real <a> link.
@@ -250,14 +253,14 @@ $('sc').onclick=close_;document.querySelectorAll('[data-c]').forEach(b=>b.onclic
 $('tb').onclick=$('all').onclick=()=>sheet('tabs');
 $('ca').onclick=()=>{if(S.p)S.pt=[];else S.tabs=[];saveTabs();render()};
 $('nt').onclick=()=>{close_();setTimeout(()=>q.focus(),300)};
-function settings(){$('wps').innerHTML=Object.keys(WP).map(k=>`<button data-w="${k}" aria-label="${k}" class="${S.wp===k?'on':''}" style="background:${WP[k]}"></button>`).join('')+`<button data-w="photo" class="ph ${S.wp==='photo'?'on':''}">Your photo</button>`;$('en').innerHTML=Object.keys(E).map(k=>`<button class="o2" data-e="${k}" aria-checked="${k===S.e}"><span>${E[k][0]}</span><span class="m">${k===S.e?'✓':''}</span></button>`).join('');
+function settings(){syncUI();$('wps').innerHTML=Object.keys(WP).map(k=>`<button data-w="${k}" aria-label="${k}" class="${S.wp===k?'on':''}" style="background:${WP[k]}"></button>`).join('')+`<button data-w="photo" class="ph ${S.wp==='photo'?'on':''}">Your photo</button>`;$('en').innerHTML=Object.keys(E).map(k=>`<button class="o2" data-e="${k}" aria-checked="${k===S.e}"><span>${E[k][0]}</span><span class="m">${k===S.e?'✓':''}</span></button>`).join('');
   document.querySelectorAll('[data-k]').forEach(b=>{const on=S[b.dataset.k];b.setAttribute('aria-checked',on);b.lastChild.textContent=''})}
 $('set').onclick=e=>{const w=e.target.closest('[data-w]');
   if(w){if(w.dataset.w==='photo')$('wpf').click();else{S.wp=w.dataset.w;ls.s('wp',S.wp);applyWp();settings()}return}
   const en=e.target.closest('[data-e]'),k=e.target.closest('[data-k]');
   if(en){S.e=en.dataset.e;ls.s('engine',S.e)}
   if(k){const key=k.dataset.k;S[key]=!S[key];ls.s(key==='safari'?'newTab':key,S[key])}
-  if(en||k){settings();render()}};
+  if(en||k){settings();render();changed()}};
 $('ch').onclick=()=>{S.hist=[];ls.s('recent',[]);$('ch').lastChild.textContent='Cleared'};
 $('stb').onclick=$('eb').onclick=()=>sheet('set');
 $('pb').onclick=()=>{S.p=!S.p;ls.s('private',S.p);if(!S.p)S.pt=[];render()};
@@ -307,6 +310,56 @@ $('bkX').onclick=()=>{ls.s('lastBackup',Date.now());$('bk').hidden=true};
 function maybeRemind(){const last=ls.g('lastBackup',0),ch=ls.g('changedAt',0);
   $('bk').hidden=!(S.autoBackup&&!S.p&&ch>last&&Date.now()-last>864e5&&(S.tabs.length||S.fav.length))}
 
+// ---------- Cloud sync: end-to-end encrypted with your sync code ----------
+// The code never leaves this device: the server only gets a hash of it (the vault id) and
+// data encrypted with a key made from it, so nobody else can read your tabs or history.
+let SYNC=null,pushT=0,KC=null;const sy={code:ls.g('syncCode','')};
+const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789',ncode=c=>String(c).toUpperCase().replace(/[^A-Z0-9]/g,'');
+function newCode(){const a=crypto.getRandomValues(new Uint8Array(16));let r='';a.forEach((v,i)=>{r+=ALPH[v%ALPH.length];if(i%4===3&&i<15)r+='-'});return r}
+async function K(){if(KC&&KC.code===sy.code)return KC;const c=ncode(sy.code),en=new TextEncoder();
+  const id=[...new Uint8Array(await crypto.subtle.digest('SHA-256',en.encode('atlas-vault:'+c)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+  const base=await crypto.subtle.importKey('raw',en.encode(c),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:en.encode('atlas-sync-v1'),iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  return KC={code:sy.code,id,key}}
+async function seal(o){const{key}=await K(),iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(o))));const a=new Uint8Array(12+ct.length);a.set(iv);a.set(ct,12);return b64(a)}
+async function unseal(d){const{key}=await K(),u=unb64(d);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},key,u.slice(12))))}
+const vault=async()=>SYNC+'/v1/vault/'+(await K()).id;
+function applyRemote(d,updated){
+  if(!d||d.app!=='atlas')return;ls.s('favs',d.favs||[]);ls.s('tabs',d.tabs||[]);ls.s('recent',d.recent||[]);
+  if(E[d.engine])ls.s('engine',d.engine);if(d.wp)ls.s('wp',d.wp);if(d.wpimg)ls.s('wpimg',d.wpimg);
+  ['tabsOnReturn','live','newTab','autoBackup'].forEach(k=>{if(typeof d[k]==='boolean')ls.s(k,d[k])});
+  ls.s('setupDone',true);ls.s('changedAt',updated);ls.s('syncAt',updated);location.replace('./')}
+async function pull(){if(!SYNC||!sy.code||S.p)return;try{
+  const r=await fetch(await vault(),{cache:'no-store'});
+  if(r.status===404)return push();if(!r.ok)return;const v=await r.json(),local=ls.g('changedAt',0);
+  if(v.updated>local&&v.updated!==ls.g('syncAt',0))return applyRemote(await unseal(v.data),v.updated);
+  if(local>v.updated)push();else{ls.s('syncAt',v.updated);syncUI()}}catch{}}
+async function push(){if(!SYNC||!sy.code)return;try{
+  const updated=ls.g('changedAt',0)||Date.now(),r=await fetch(await vault(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:await seal(snapshot()),updated})});
+  if(r.status===409){const v=await r.json();return applyRemote(await unseal(v.data),v.updated)}
+  if(r.ok){ls.s('syncAt',updated);ls.s('lastBackup',Date.now());$('bk').hidden=true;syncUI()}}catch{}}
+function schedulePush(){if(!SYNC||!sy.code||S.p)return;clearTimeout(pushT);pushT=setTimeout(push,2500)}
+function enableSync(code){sy.code=code||newCode();ls.s('syncCode',sy.code);KC=null;
+  // Joining with an existing code: what's in the cloud wins. Starting fresh: this device's data goes up.
+  if(code){ls.s('changedAt',0);ls.s('syncAt',0);pull()}else{if(!ls.g('changedAt',0))ls.s('changedAt',Date.now());push()}syncUI()}
+function syncUI(){const el=$('sy');if(!el)return;$('rSyncWrap').hidden=!SYNC;
+  if(!SYNC){el.innerHTML='<p class="n" style="margin-top:4px">Cloud sync is being switched on. Check back soon.</p>';return}
+  if(!sy.code){el.innerHTML='<button class="o2" id="syOn"><span>Turn on cloud sync</span><span class="m">→</span></button><button class="o2" id="syHave"><span>I have a sync code</span><span class="m">→</span></button><p class="n">Your tabs, favorites, history and settings save to the cloud automatically, encrypted so only your sync code can unlock them. Delete Atlas, reinstall, enter the code: everything comes back.</p>';return}
+  const at=ls.g('syncAt',0);
+  el.innerHTML=`<button class="o2" id="syCode"><span>Sync code<small style="display:block;color:var(--fg);font:15px var(--mono);margin-top:2px">${esc(sy.code)}</small></span><span class="m" style="color:var(--hi)">Copy</span></button>
+    <button class="o2" id="syNow"><span>Sync now</span><span class="m">${at?'Synced '+new Date(at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Not synced yet'}</span></button>
+    <button class="o2" id="syOff"><span>Turn off on this device</span><span class="m">→</span></button>
+    <p class="n">Write your sync code down (or save it in Notes). It's the only way to get your stuff back after deleting Atlas, and it also works on your other devices.</p>`}
+$('sy').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='syOn')enableSync();
+  if(b.id==='syHave'||b.id==='rSync'){const c=prompt('Enter your sync code:');if(c&&ncode(c).length>=16){close_();enableSync(c.trim().toUpperCase())}}
+  if(b.id==='syCode'){try{await navigator.clipboard.writeText(sy.code);b.lastChild.textContent='Copied'}catch{prompt('Your sync code:',sy.code)}}
+  if(b.id==='syNow'){b.lastChild.textContent='Syncing…';await pull();syncUI()}
+  if(b.id==='syOff'&&confirm('Stop syncing on this device? Your data stays here and in the cloud.')){sy.code='';ls.s('syncCode','');syncUI()}};
+$('rSync').onclick=e=>{$('sy').onclick({target:e.target})};
+fetch('sync.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&/^https:\/\//.test(j.url)){SYNC=j.url.replace(/\/$/,'');syncUI();if(sy.code)pull()}}).catch(()=>{});
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
+
 // ---------- First-run setup ----------
 let step=0;
 function setupPage(){const dots='<div class="dots">'+[0,1,2,3].map(i=>`<i class="${i===step?'on':''}"></i>`).join('')+'</div>';let h='';
@@ -314,6 +367,7 @@ function setupPage(){const dots='<div class="dots">'+[0,1,2,3].map(i=>`<i class=
   if(step===1)h=`${dots}<h1>Search with</h1><p>You can change this any time in Settings.</p>${Object.keys(E).map(k=>`<button class="o2" data-se="${k}" aria-checked="${k===S.e}"><span>${E[k][0]}</span><span class="m">${k===S.e?'✓':''}</span></button>`).join('')}</div><div class="ft"><button data-go="0">Back</button><button class="w" data-go="2">Next</button></div>`;
   if(step===2)h=`${dots}<h1>Pick a wallpaper</h1><p>Pure black, a dark gradient, or one of your photos.</p><div class="wps" id="swps"></div></div><div class="ft"><button data-go="1">Back</button><button class="w" data-go="3">Next</button></div>`;
   if(step===3)h=`${dots}<h1>Keep your stuff safe</h1><p>Deleting Atlas or its profile erases everything inside it. Atlas can keep a backup in your Files app (or iCloud Drive) so you can always restore your tabs, favorites and history.</p>
+    ${SYNC?`<button class="o2" data-sk="cloud" aria-checked="${S.cloud}"><span>Cloud sync (encrypted)</span><span class="m"></span></button>`:''}
     <button class="o2" data-sk="autoBackup" aria-checked="${S.autoBackup}"><span>Remind me to back up</span><span class="m"></span></button>
     <p class="n">When something changes, Atlas asks once a day with one tap: <b>Save</b>. To restore later: Settings → Restore from backup.</p></div>
     <div class="ft"><button data-go="2">Back</button><button class="w" data-go="done">Start browsing</button></div>`;
@@ -324,10 +378,10 @@ function openSetup(){step=0;settings();setupPage();$('setup').className='o'}
 $('setup').onclick=e=>{const g=e.target.closest('[data-go]'),se=e.target.closest('[data-se]'),w=e.target.closest('[data-w]'),k=e.target.closest('[data-sk]');
   if(se){S.e=se.dataset.se;ls.s('engine',S.e);render();return setupPage()}
   if(w){if(w.dataset.w==='photo')$('wpf').click();else{S.wp=w.dataset.w;ls.s('wp',S.wp);applyWp()}settings();return setupPage()}
-  if(k){S.autoBackup=!S.autoBackup;ls.s('autoBackup',S.autoBackup);return setupPage()}
+  if(k){const key=k.dataset.sk;S[key]=!S[key];if(key==='autoBackup')ls.s('autoBackup',S.autoBackup);return setupPage()}
   if(!g)return;const to=g.dataset.go;
   if(to==='restore'){$('setup').className='';ls.s('setupDone',true);$('rMsg').textContent='';return sheet('restore')}
-  if(to==='done'){$('setup').className='';ls.s('setupDone',true);if(S.autoBackup&&!ls.g('lastBackup',0))ls.s('lastBackup',Date.now());return}
+  if(to==='done'){$('setup').className='';ls.s('setupDone',true);if(S.autoBackup&&!ls.g('lastBackup',0))ls.s('lastBackup',Date.now());if(S.cloud&&SYNC&&!sy.code)enableSync();return}
   step=+to;setupPage()};
 $('bSetup').onclick=()=>{close_();openSetup()};
 const _wpchange=$('wpf').onchange;$('wpf').onchange=function(){_wpchange.call(this);setTimeout(()=>{settings();if($('setup').className==='o')setupPage()},900)};

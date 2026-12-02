@@ -45,9 +45,14 @@ jobs:
             echo "BUILD FAILED"; exit 1
           fi
           grep -E "warning: .*(deprecated|unavailable)" build.log | head -20 || true
+          tail -5 build.log
           # The app must contain its compiled program, not just resources.
-          test -f build/Build/Products/Release-iphoneos/Atlas.app/Atlas
-          ls -lh build/Build/Products/Release-iphoneos/Atlas.app/Atlas
+          APP=build/Build/Products/Release-iphoneos/Atlas.app
+          ls -la "$APP"
+          EXE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP/Info.plist")
+          echo "Executable: $EXE"
+          test -f "$APP/$EXE"
+          file "$APP/$EXE"
 
       - name: Package Atlas.ipa
         run: |

@@ -1,0 +1,42 @@
+# Deploys the Atlas Sync server (sync/) to Cloudflare Workers, then tells the web app where it is.
+# Needs one repo secret: CLOUDFLARE_API_TOKEN (Cloudflare → My Profile → API Tokens → "Edit Cloudflare Workers").
+name: Deploy Atlas sync
+
+on:
+  push:
+    branches: [main]
+    paths: ["sync/**", ".github/workflows/atlas-sync.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for the Cloudflare key
+        env: { TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}" }
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Add the CLOUDFLARE_API_TOKEN secret first (Settings → Secrets and variables → Actions)."; exit 1
+          fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Deploy
+        working-directory: sync
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@3 deploy 2>&1 | tee deploy.log
+      - name: Tell the web app where sync lives
+        run: |
+          url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' sync/deploy.log | head -1)
+          test -n "$url"
+          echo "Sync server: $url"
+          printf '{"url":"%s"}\n' "$url" > app/sync.json
+          if ! git diff --quiet -- app/sync.json || [ -n "$(git status --porcelain app/sync.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+            git add app/sync.json && git commit -m "Point Atlas at its sync server" && git push
+          fi

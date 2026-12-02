@@ -35,7 +35,7 @@ jobs:
         with: { name: atlas-windows, path: desktop/dist/Atlas-Windows.exe }
 
   mac:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 45
     defaults: { run: { working-directory: desktop } }
     env:
@@ -59,10 +59,12 @@ jobs:
 
   release:
     needs: [windows, mac]
-    if: github.ref == 'refs/heads/main'
+    # Publish whatever built, so a slow or failed Mac build never holds back Windows.
+    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.windows.result == 'success' || needs.mac.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with: { path: out, merge-multiple: true }
       - name: Publish the "Atlas for Windows and Mac" release
         env:
@@ -71,6 +73,7 @@ jobs:
         run: |
           ls -lh out
           gh release delete atlas-desktop --yes --cleanup-tag 2>/dev/null || true
-          gh release create atlas-desktop out/Atlas-Windows.exe out/Atlas-Mac-AppleSilicon.zip out/Atlas-Mac-Intel.zip \
+          files=$(ls out/Atlas-Windows.exe out/Atlas-Mac-AppleSilicon.zip out/Atlas-Mac-Intel.zip 2>/dev/null || true)
+          gh release create atlas-desktop $files \
             --title "Atlas for Windows and Mac" --target "$GITHUB_SHA" \
             --notes "Atlas desktop browser. Windows: run Atlas-Windows.exe (no install needed). Mac: unzip and drag Atlas to Applications. Built from ${GITHUB_SHA::7}."

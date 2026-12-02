@@ -1,0 +1,9 @@
+name = "atlas-sync"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "atlas-sync"
+database_id = "000f4baf-1116-4754-a22f-734a12a57a5c"
