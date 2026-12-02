@@ -84,17 +84,33 @@ form:focus-within{border-color:var(--hi)}
 .hd button{color:var(--hi);font-weight:600}
 .o2{display:flex;justify-content:space-between;width:100%;padding:13px 0;border-bottom:1px solid var(--line);text-align:left}
 .o2 .m{color:var(--faint)}
-.o2[data-k] .m{width:44px;height:26px;border-radius:13px;background:#39393d;position:relative;font-size:0;flex:none;transition:background .2s}
-.o2[data-k] .m::after{content:'';position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:11px;background:#fff;transition:transform .2s}
-.o2[data-k][aria-checked=true] .m{background:#34c759}
-.o2[data-k][aria-checked=true] .m::after{transform:translateX(18px)}
-.o2[data-e][aria-checked=true] .m{color:var(--hi)}
+.o2[data-sk] .m,.o2[data-k] .m{width:44px;height:26px;border-radius:13px;background:#39393d;position:relative;font-size:0;flex:none;transition:background .2s}
+.o2[data-sk] .m::after,.o2[data-k] .m::after{content:'';position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:11px;background:#fff;transition:transform .2s}
+.o2[data-sk][aria-checked=true] .m,.o2[data-k][aria-checked=true] .m{background:#34c759}
+.o2[data-sk][aria-checked=true] .m::after,.o2[data-k][aria-checked=true] .m::after{transform:translateX(18px)}
+.o2[data-e][aria-checked=true] .m,.o2[data-se][aria-checked=true] .m{color:var(--hi)}
 .ft{display:flex;gap:10px;margin-top:16px}
 .ft button{flex:1;height:46px;border-radius:23px;border:1px solid var(--edge);font-weight:600}
 .ft .w{background:var(--fg);color:var(--bg);border:0}
 .ft .w:disabled{opacity:.35}
 .f{width:100%;padding:13px 0;border:0;border-bottom:1px solid var(--line);background:none;outline:0;font-size:17px;-webkit-user-select:text;user-select:text}
 p.n{color:var(--dim);font-size:13.5px;margin:12px 0 0}
+.sec{margin:22px 0 2px;font-size:13px;font-weight:600;color:var(--dim)}
+#setup{position:fixed;inset:0;z-index:20;background:#000;display:none;overflow:auto}
+#setup.o{display:block}
+.st{max-width:460px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:calc(var(--st) + 40px) 24px calc(var(--sb) + 24px)}
+.st .pg{flex:1}
+.st img.lg{width:84px;height:84px;border-radius:19px;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 16px 50px rgba(77,124,255,.25)}
+.st h1{font-size:30px;line-height:1.15;letter-spacing:-.02em;margin:22px 0 8px}
+.st p{color:var(--dim);margin:0 0 18px;font-size:16px}
+.st .dots{display:flex;gap:6px;margin-bottom:26px}.st .dots i{width:7px;height:7px;border-radius:4px;background:#2c2c2e}.st .dots i.on{background:var(--hi);width:20px}
+.st .ft{margin-top:22px}
+.st .lnk{display:block;width:100%;margin-top:14px;color:var(--dim);font-size:15px;text-align:center}
+#bk{position:relative;display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:10px 12px 10px 14px;border-radius:16px;background:var(--field);border:1px solid var(--edge);font-size:14px}
+#bk span{flex:1;color:var(--fg)}
+#bk button.s{background:var(--fg);color:#000;font-weight:600;border-radius:14px;padding:6px 12px}
+#bk button.x{color:var(--dim);font-size:18px;padding:0 4px}
+textarea.f{height:96px;resize:none;font-size:13px;font-family:var(--mono)}
 </style>
 </head>
 <body>
@@ -107,6 +123,7 @@ p.n{color:var(--dim);font-size:13.5px;margin:12px 0 0}
     <div class="favs" id="fv"></div>
   </main>
   <div class="dock">
+    <div id="bk" hidden><span>Back up your tabs &amp; favorites?</span><button class="s" id="bkS">Save</button><button class="x" id="bkX" aria-label="Not now">×</button></div>
     <div style="position:relative"><ul id="sg" hidden></ul>
     <div class="row">
       <form id="f" autocomplete="off" role="search"><input id="q" type="search" enterkeyhint="go" placeholder="Search or type a URL" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Search or type a URL"><button id="go" aria-label="Go">→</button></form>
@@ -126,8 +143,22 @@ p.n{color:var(--dim);font-size:13.5px;margin:12px 0 0}
   <button class="o2" data-k="live"><span>Live suggestions</span><span class="m"></span></button>
   <button class="o2" data-k="safari"><span>Open sites in Safari</span><span class="m"></span></button>
   <button class="o2" id="ch"><span>Clear history</span><span class="m">→</span></button>
+  <p class="sec">Backup</p>
+  <button class="o2" data-k="autoBackup"><span>Remind me to back up</span><span class="m"></span></button>
+  <button class="o2" id="bSave"><span>Save backup to Files</span><span class="m">→</span></button>
+  <button class="o2" id="bCode"><span>Copy backup code</span><span class="m">→</span></button>
+  <button class="o2" id="bRestore"><span>Restore from backup</span><span class="m">→</span></button>
+  <button class="o2" id="bSetup"><span>Run setup again</span><span class="m">→</span></button>
+  <p class="n">If you delete Atlas or its profile, iOS erases everything inside it. A backup lives outside Atlas (in Files or iCloud Drive), so you can always bring your tabs, favorites, history and settings back.</p>
   <p class="n">Shortcuts: type <b>yt</b>, <b>w</b>, <b>gh</b>, <b>r</b>, <b>a</b>, <b>m</b> or <b>g</b>, a space, then your search to go straight to YouTube, Wikipedia, GitHub, Reddit, Amazon, Maps or Google.</p>
   <p class="n">Get the app: Share → Add to Home Screen, or install <a href="../Atlas.mobileconfig" style="color:var(--hi)">the profile</a> in Safari. Everything stays on this device.</p></div>
+<div class="sh" id="restore"><div class="hd"><b>Restore</b><button data-c>Cancel</button></div>
+  <p class="n" style="margin-top:4px">Pick your <b>Atlas Backup</b> file, or paste a backup code.</p>
+  <div class="ft"><button class="w" id="rFile">Choose backup file</button></div><input type="file" id="rf" accept=".json,application/json,text/plain" hidden>
+  <textarea class="f" id="rc" placeholder="…or paste a backup code (starts with ATLAS1:)" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+  <div class="ft"><button id="rGo">Restore from code</button></div>
+  <p class="n" id="rMsg"></p></div>
+<div id="setup"><div class="st" id="stp"></div></div>
 <div class="sh" id="add"><div class="hd"><b>Add favorite</b><button data-c>Cancel</button></div>
   <form id="af" style="all:unset;display:block"><input class="f" id="an" placeholder="Name"><input class="f" id="au" placeholder="example.com" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">
   <div class="ft"><button class="w" id="as" disabled>Add</button></div></form></div>
@@ -140,7 +171,7 @@ const ls={g(k,d){try{const v=localStorage.getItem('kite.'+k);return v==null?d:JS
 const $=id=>document.getElementById(id),q=$('q');
 const oldFav=ls.g('favs',null);
 const S={e:E[ls.g('engine')]?ls.g('engine'):'ddg',fav:oldFav?oldFav.map(f=>[f.name,f.url]):FAV,tabs:ls.g('tabs',[]),pt:[],hist:ls.g('recent',[]),p:ls.g('private',false),
-  wp:ls.g('wp','black'),tabsOnReturn:ls.g('tabsOnReturn',true),live:ls.g('live',false),safari:ls.g('newTab',false),ed:false,open:null,sg:[]};
+  wp:ls.g('wp','black'),autoBackup:ls.g('autoBackup',true),tabsOnReturn:ls.g('tabsOnReturn',true),live:ls.g('live',false),safari:ls.g('newTab',false),ed:false,open:null,sg:[]};
 const QI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg>';
 const ico=u=>{const h=host(u);let hn='';try{hn=new URL(u).hostname}catch{}const L=(h[0]||'•').toUpperCase().replace(/[^A-Z0-9]/,'•');
   return`<img alt="" loading="lazy" src="https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(hn)}" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='https://icons.duckduckgo.com/ip3/${encodeURIComponent(hn)}.ico'}else this.replaceWith(document.createTextNode('${L}'))">`};
@@ -154,7 +185,8 @@ function resolve(t){t=t.trim();if(!t)return null;const m=t.match(/^(\S+)\s+(.+)$
   if(isUrl(t)){const u=/^https?:/i.test(t)?t:'https://'+t;return{k:'u',l:host(u),u}}
   return{k:'s',l:t,u:E[S.e][1]+encodeURIComponent(t)}}
 const tabs=()=>S.p?S.pt:S.tabs;
-function saveTabs(){if(!S.p)ls.s('tabs',S.tabs)}
+function saveTabs(){if(!S.p){ls.s('tabs',S.tabs);changed()}}
+function changed(){ls.s('changedAt',Date.now())}
 let rt;
 // iOS opens a tapped link reliably in its viewer; a script-set location can come up black.
 // So every site opens through a real <a> link.
@@ -187,7 +219,7 @@ function tabClick(e){const x=e.target.closest('[data-x]'),o=e.target.closest('[d
 $('tp').onclick=tabClick;$('tl').onclick=tabClick;
 $('fv').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const i=b.dataset.f;
   if(i==='+')return sheet('add');
-  if(S.ed){S.fav.splice(+i,1);ls.s('favs',S.fav.map(f=>({name:f[0],url:f[1]})));if(!S.fav.length)S.ed=false;return render()}
+  if(S.ed){S.fav.splice(+i,1);ls.s('favs',S.fav.map(f=>({name:f[0],url:f[1]})));changed();if(!S.fav.length)S.ed=false;return render()}
   go({k:'u',l:host(S.fav[i][1]),u:S.fav[i][1]},true)};
 $('ed').onclick=()=>{S.ed=!S.ed;render()};
 // Typing: suggestions from history and favorites (and DuckDuckGo only if turned on).
@@ -231,7 +263,7 @@ $('stb').onclick=$('eb').onclick=()=>sheet('set');
 $('pb').onclick=()=>{S.p=!S.p;ls.s('private',S.p);if(!S.p)S.pt=[];render()};
 const norm=v=>{v=v.trim();if(!v||/\s/.test(v))return null;try{const u=new URL(/^https?:/i.test(v)?v:'https://'+v);return u.hostname.includes('.')?u.href:null}catch{return null}};
 $('au').oninput=()=>$('as').disabled=!norm($('au').value);
-$('af').onsubmit=e=>{e.preventDefault();const u=norm($('au').value);if(!u)return;S.fav.push([$('an').value.trim()||host(u).split('.')[0],u]);ls.s('favs',S.fav.map(f=>({name:f[0],url:f[1]})));close_();render()};
+$('af').onsubmit=e=>{e.preventDefault();const u=norm($('au').value);if(!u)return;S.fav.push([$('an').value.trim()||host(u).split('.')[0],u]);ls.s('favs',S.fav.map(f=>({name:f[0],url:f[1]})));changed();close_();render()};
 document.onkeydown=e=>{if(e.key==='Escape'){close_();q.blur()}else if(document.activeElement.tagName!=='INPUT'&&!S.open&&(e.key==='/'||(e.metaKey&&/^[lt]$/i.test(e.key)))){e.preventDefault();q.focus()}};
 if(/[?&]tabs=1/.test(location.search)){history.replaceState(null,'','./');if(S.tabsOnReturn&&tabs().length)setTimeout(()=>sheet('tabs'),50)}
 addEventListener('pageshow',e=>{if(e.persisted&&S.tabsOnReturn&&tabs().length&&!S.open)sheet('tabs')});
@@ -241,8 +273,69 @@ $('wpf').onchange=()=>{const f=$('wpf').files[0];if(!f)return;const img=new Imag
     c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);let d=c.toDataURL('image/jpeg',.8);
     ls.s('wpimg',d);if(ls.g('wpimg','')!==d){d=c.toDataURL('image/jpeg',.55);ls.s('wpimg',d)}
     if(ls.g('wpimg','')===d){S.wp='photo';ls.s('wp','photo');applyWp();settings()}$('wpf').value=''};img.src=url};
+// ---------- Backup & restore: a copy that lives outside Atlas, so deleting Atlas loses nothing ----------
+function snapshot(){return{app:'atlas',v:1,at:Date.now(),favs:S.fav.map(f=>({name:f[0],url:f[1]})),tabs:S.tabs,recent:S.hist,engine:S.e,wp:S.wp,
+  wpimg:S.wp==='photo'?ls.g('wpimg',''):'',tabsOnReturn:S.tabsOnReturn,live:S.live,newTab:S.safari,autoBackup:S.autoBackup}}
+function backedUp(){ls.s('lastBackup',Date.now());$('bk').hidden=true}
+async function saveBackup(){
+  const name='Atlas Backup '+new Date().toISOString().slice(0,10)+'.json',json=JSON.stringify(snapshot());
+  const file=new File([json],name,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Atlas backup'});return backedUp()}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);backedUp()}
+const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const unb64=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');const s=atob(t+'==='.slice((t.length+3)%4));return Uint8Array.from(s,c=>c.charCodeAt(0))};
+async function pipe(u8,Stream){return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new Stream('deflate-raw'))).arrayBuffer())}
+async function makeCode(){const d=snapshot();d.wpimg='';let u8=new TextEncoder().encode(JSON.stringify(d));
+  if(window.CompressionStream){try{return'ATLAS1:z'+b64(await pipe(u8,CompressionStream))}catch{}}return'ATLAS1:j'+b64(u8)}
+async function readCode(code){const m=code.trim().match(/^ATLAS1:([zj])([\w-]+)$/);if(!m)throw new Error('That doesn\'t look like an Atlas backup code.');
+  let u8=unb64(m[2]);if(m[1]==='z')u8=await pipe(u8,DecompressionStream);return JSON.parse(new TextDecoder().decode(u8))}
+function restore(d){
+  if(!d||d.app!=='atlas'||!Array.isArray(d.favs))throw new Error('That isn\'t an Atlas backup.');
+  ls.s('favs',d.favs);ls.s('tabs',Array.isArray(d.tabs)?d.tabs:[]);ls.s('recent',Array.isArray(d.recent)?d.recent:[]);
+  if(E[d.engine])ls.s('engine',d.engine);if(d.wp)ls.s('wp',d.wp);if(d.wpimg)ls.s('wpimg',d.wpimg);
+  ['tabsOnReturn','live','newTab','autoBackup'].forEach(k=>{if(typeof d[k]==='boolean')ls.s(k,d[k])});
+  ls.s('setupDone',true);ls.s('lastBackup',Date.now());ls.s('changedAt',0);location.replace('./')}
+$('bSave').onclick=saveBackup;
+$('bCode').onclick=async()=>{const c=await makeCode();try{await navigator.clipboard.writeText(c);$('bCode').lastChild.textContent='Copied'}catch{prompt('Copy this backup code and keep it somewhere safe (like Notes):',c)}backedUp()};
+$('bRestore').onclick=()=>{$('rMsg').textContent='';sheet('restore')};
+$('rFile').onclick=()=>$('rf').click();
+$('rf').onchange=async()=>{const f=$('rf').files[0];if(!f)return;try{const t=await f.text();restore(t.trim().startsWith('ATLAS1:')?await readCode(t):JSON.parse(t))}catch(e){$('rMsg').textContent=e.message||'Couldn\'t read that file.'}$('rf').value=''};
+$('rGo').onclick=async()=>{try{restore(await readCode($('rc').value))}catch(e){$('rMsg').textContent=e.message||'That code didn\'t work.'}};
+$('bkS').onclick=saveBackup;
+$('bkX').onclick=()=>{ls.s('lastBackup',Date.now());$('bk').hidden=true};
+// Gentle reminder: at most once a day, and only when something changed since the last backup.
+function maybeRemind(){const last=ls.g('lastBackup',0),ch=ls.g('changedAt',0);
+  $('bk').hidden=!(S.autoBackup&&!S.p&&ch>last&&Date.now()-last>864e5&&(S.tabs.length||S.fav.length))}
+
+// ---------- First-run setup ----------
+let step=0;
+function setupPage(){const dots='<div class="dots">'+[0,1,2,3].map(i=>`<i class="${i===step?'on':''}"></i>`).join('')+'</div>';let h='';
+  if(step===0)h=`<img class="lg" src="atlas-512.png" alt=""><h1>Welcome to Atlas</h1><p>A small, quiet browser. Let's set it up. It takes 20 seconds.</p></div><div class="ft"><button class="w" data-go="1">Get started</button></div><button class="lnk" data-go="restore">I have a backup: restore it</button>`;
+  if(step===1)h=`${dots}<h1>Search with</h1><p>You can change this any time in Settings.</p>${Object.keys(E).map(k=>`<button class="o2" data-se="${k}" aria-checked="${k===S.e}"><span>${E[k][0]}</span><span class="m">${k===S.e?'✓':''}</span></button>`).join('')}</div><div class="ft"><button data-go="0">Back</button><button class="w" data-go="2">Next</button></div>`;
+  if(step===2)h=`${dots}<h1>Pick a wallpaper</h1><p>Pure black, a dark gradient, or one of your photos.</p><div class="wps" id="swps"></div></div><div class="ft"><button data-go="1">Back</button><button class="w" data-go="3">Next</button></div>`;
+  if(step===3)h=`${dots}<h1>Keep your stuff safe</h1><p>Deleting Atlas or its profile erases everything inside it. Atlas can keep a backup in your Files app (or iCloud Drive) so you can always restore your tabs, favorites and history.</p>
+    <button class="o2" data-sk="autoBackup" aria-checked="${S.autoBackup}"><span>Remind me to back up</span><span class="m"></span></button>
+    <p class="n">When something changes, Atlas asks once a day with one tap: <b>Save</b>. To restore later: Settings → Restore from backup.</p></div>
+    <div class="ft"><button data-go="2">Back</button><button class="w" data-go="done">Start browsing</button></div>`;
+  $('stp').innerHTML=`<div class="pg">${h}`;
+  if(step===2)$('swps').innerHTML=$('wps').innerHTML||'';
+}
+function openSetup(){step=0;settings();setupPage();$('setup').className='o'}
+$('setup').onclick=e=>{const g=e.target.closest('[data-go]'),se=e.target.closest('[data-se]'),w=e.target.closest('[data-w]'),k=e.target.closest('[data-sk]');
+  if(se){S.e=se.dataset.se;ls.s('engine',S.e);render();return setupPage()}
+  if(w){if(w.dataset.w==='photo')$('wpf').click();else{S.wp=w.dataset.w;ls.s('wp',S.wp);applyWp()}settings();return setupPage()}
+  if(k){S.autoBackup=!S.autoBackup;ls.s('autoBackup',S.autoBackup);return setupPage()}
+  if(!g)return;const to=g.dataset.go;
+  if(to==='restore'){$('setup').className='';ls.s('setupDone',true);$('rMsg').textContent='';return sheet('restore')}
+  if(to==='done'){$('setup').className='';ls.s('setupDone',true);if(S.autoBackup&&!ls.g('lastBackup',0))ls.s('lastBackup',Date.now());return}
+  step=+to;setupPage()};
+$('bSetup').onclick=()=>{close_();openSetup()};
+const _wpchange=$('wpf').onchange;$('wpf').onchange=function(){_wpchange.call(this);setTimeout(()=>{settings();if($('setup').className==='o')setupPage()},900)};
+
 applyWp();
 render();
+maybeRemind();
+if(!ls.g('setupDone',false))openSetup();
 if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 })();
 </script>

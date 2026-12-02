@@ -36,16 +36,18 @@ jobs:
 
       - name: Build
         run: |
-          set -o pipefail
-          xcodebuild -project ios/Atlas.xcodeproj -scheme Atlas -configuration Release \
-            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tee build.log | grep -E "error:|warning: .*(deprecated|unavailable)|BUILD (SUCCEEDED|FAILED)" || true
-          test -d build/Build/Products/Release-iphoneos/Atlas.app
-
-      - name: Show compiler errors
-        if: failure()
-        run: grep -E "error:" -A3 build.log | head -150 || true
+          # Fail loudly: a failed compile must never produce a release.
+          if ! xcodebuild -project ios/Atlas.xcodeproj -scheme Atlas -configuration Release \
+              -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+              build > build.log 2>&1; then
+            grep -E "error:" -A3 build.log | head -150
+            echo "BUILD FAILED"; exit 1
+          fi
+          grep -E "warning: .*(deprecated|unavailable)" build.log | head -20 || true
+          # The app must contain its compiled program, not just resources.
+          test -f build/Build/Products/Release-iphoneos/Atlas.app/Atlas
+          ls -lh build/Build/Products/Release-iphoneos/Atlas.app/Atlas
 
       - name: Package Atlas.ipa
         run: |
@@ -53,6 +55,7 @@ jobs:
           cp -R build/Build/Products/Release-iphoneos/Atlas.app Payload/
           zip -qry Atlas.ipa Payload
           ls -lh Atlas.ipa
+          test "$(stat -f%z Atlas.ipa)" -gt 100000
 
       - uses: actions/upload-artifact@v4
         with:

@@ -190,3 +190,75 @@ struct AtlasMark: View {
             )
     }
 }
+
+/// Live matches from bookmarks and history while typing in the address bar.
+struct SuggestionsView: View {
+    @EnvironmentObject private var store: BrowserStore
+    let text: String
+    let onPick: (URL) -> Void
+    let onSearch: () -> Void
+
+    private struct Suggestion: Identifiable {
+        var id: String { url.absoluteString }
+        let title: String
+        let url: URL
+        let isBookmark: Bool
+    }
+
+    private var matches: [Suggestion] {
+        let query = text.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !query.isEmpty else { return [] }
+        var seen = Set<String>()
+        var result: [Suggestion] = []
+        let candidates = store.bookmarks.map { Suggestion(title: $0.title, url: $0.url, isBookmark: true) }
+            + store.history.map { Suggestion(title: $0.title, url: $0.url, isBookmark: false) }
+        for item in candidates where result.count < 6 {
+            guard item.title.lowercased().contains(query) || item.url.absoluteString.lowercased().contains(query),
+                  seen.insert(item.id).inserted else { continue }
+            result.append(item)
+        }
+        return result
+    }
+
+    var body: some View {
+        List {
+            Button(action: onSearch) {
+                HStack(spacing: 12) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 28)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(text).lineLimit(1)
+                        Text(store.shortcutDescription(for: text) ?? "Search \(store.engine.name)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if !matches.isEmpty {
+                Section {
+                    ForEach(matches) { item in
+                        Button { onPick(item.url) } label: {
+                            HStack(spacing: 12) {
+                                LetterIcon(title: item.title.isEmpty ? item.url.displayHost : item.title, size: 28)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.title.isEmpty ? item.url.displayHost : item.title).lineLimit(1)
+                                    Text(item.url.displayHost).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer()
+                                if item.isBookmark {
+                                    Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Color.black)
+        .scrollDismissesKeyboard(.immediately)
+        .foregroundStyle(.primary)
+    }
+}
