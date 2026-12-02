@@ -24,6 +24,16 @@ jobs:
           fi
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
+      - name: Set up the database (in whichever Cloudflare account the token belongs to)
+        working-directory: sync
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npx --yes wrangler@3 d1 create atlas-sync >/dev/null 2>&1 || true   # already exists → fine
+          id=$(npx --yes wrangler@3 d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const db=JSON.parse(s).find(d=>d.name==="atlas-sync");if(!db)process.exit(1);console.log(db.uuid)})')
+          echo "Database id: $id"
+          sed -i "s/^database_id = .*/database_id = \"$id\"/" wrangler.toml
+          npx --yes wrangler@3 d1 execute atlas-sync --remote --command "CREATE TABLE IF NOT EXISTS vaults (id TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL, created INTEGER NOT NULL)"
       - name: Deploy
         working-directory: sync
         env:
