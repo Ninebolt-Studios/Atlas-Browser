@@ -189,6 +189,7 @@ function setUpBlocking(ses) {
 ipcMain.handle('private-partition', () => 'atlas-private-' + Date.now());
 ipcMain.on('set-block-ads', (_e, on) => { blockAds = !!on; });
 ipcMain.handle('clear-data', () => session.fromPartition('persist:atlas').clearStorageData());
+ipcMain.on('copy', (_e, t) => { if (typeof t === 'string') clipboard.writeText(t); });
 ipcMain.on('show-file', (_e, p) => { if (typeof p === 'string') shell.showItemInFolder(p); });
 
 // Search suggestions (fetched here so the page needs no network access of its own).
@@ -199,6 +200,33 @@ ipcMain.handle('suggest', async (_e, q) => {
     const list = Array.isArray(j) && Array.isArray(j[1]) ? j[1] : Array.isArray(j) ? j.map((x) => x && x.phrase).filter(Boolean) : [];
     return list.slice(0, 6);
   } catch { return []; }
+});
+
+// Auto-save: the window encrypts everything itself; this only carries the sealed data to the save server.
+const SYNC_FALLBACK = 'https://atlas-sync.browser-atlas.workers.dev';
+let syncBase = null;
+async function syncURL() {
+  if (syncBase) return syncBase;
+  try {
+    const r = await net.fetch('https://ninebolt-studios.github.io/Atlas-Browser/app/sync.json', { cache: 'no-store' });
+    const j = await r.json();
+    if (j && /^https:\/\//.test(j.url)) syncBase = j.url.replace(/\/$/, '');
+  } catch {}
+  return syncBase || SYNC_FALLBACK;
+}
+ipcMain.handle('vault', async (_e, req) => {
+  try {
+    const { method, id, body } = req || {};
+    if (!/^[0-9a-f]{64}$/.test(id || '')) return { status: 400 };
+    const put = method === 'PUT';
+    const r = await net.fetch(`${await syncURL()}/v1/vault/${id}`, {
+      method: put ? 'PUT' : 'GET', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: put ? JSON.stringify(body) : undefined
+    });
+    let json = null; try { json = await r.json(); } catch {}
+    return { status: r.status, json };
+  } catch { return { status: 0 }; }
 });
 
 // Tell the window when a newer build is out.

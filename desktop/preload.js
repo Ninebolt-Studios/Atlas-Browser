@@ -12,5 +12,7 @@ contextBridge.exposeInMainWorld('atlas', {
   onDownload: (fn) => ipcRenderer.on('download', (_e, d) => fn(d)),
   showFile: (p) => ipcRenderer.send('show-file', p),
   suggest: (q) => ipcRenderer.invoke('suggest', q),
-  checkUpdate: () => ipcRenderer.invoke('check-update')
+  checkUpdate: () => ipcRenderer.invoke('check-update'),
+  vault: (req) => ipcRenderer.invoke('vault', req),
+  copy: (text) => ipcRenderer.send('copy', text)
 });

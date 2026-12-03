@@ -213,7 +213,7 @@ textarea.f{height:96px;resize:none;font-size:13px;font-family:var(--mono)}
   <div class="ft"><button class="w" id="rFile">Choose backup file</button></div><input type="file" id="rf" accept=".json,application/json,text/plain" hidden>
   <textarea class="f" id="rc" placeholder="…or paste a backup code (starts with ATLAS1:)" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
   <div class="ft"><button id="rGo">Restore from code</button></div>
-  <div class="ft" id="rSyncWrap" hidden><button id="rSync">Use my save code</button></div>
+  <div class="ft" id="rSyncWrap" hidden><button id="rSync">Continue from a save</button></div>
   <p class="n" id="rMsg"></p></div>
 <div id="setup"><div class="st" id="stp"></div></div>
 <div class="sh" id="fm"><div class="hd"><b>Favorite</b><button data-c>Done</button></div>
@@ -391,8 +391,11 @@ function maybeRemind(){const last=ls.g('lastBackup',0),ch=ls.g('changedAt',0);
 // data encrypted with a key made from it, so nobody else can read your tabs or history.
 let SYNC=null,pushT=0,KC=null;const sy={code:ls.g('syncCode','')};
 const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789',ncode=c=>String(c).toUpperCase().replace(/[^A-Z0-9]/g,'');
+// A save is unlocked by a save name + password (or, for older saves, a code).
+const secret=(name,pass)=>'u:'+String(name).trim().toLowerCase()+'\n'+pass,sec=c=>String(c).startsWith('u:')?c:ncode(c);
+const saveName=()=>ls.g('saveName','')||'';
 function newCode(){const a=crypto.getRandomValues(new Uint8Array(16));let r='';a.forEach((v,i)=>{r+=ALPH[v%ALPH.length];if(i%4===3&&i<15)r+='-'});return r}
-async function K(){if(KC&&KC.code===sy.code)return KC;const c=ncode(sy.code),en=new TextEncoder();
+async function K(){if(KC&&KC.code===sy.code)return KC;const c=sec(sy.code),en=new TextEncoder();
   const id=[...new Uint8Array(await crypto.subtle.digest('SHA-256',en.encode('atlas-vault:'+c)))].map(b=>b.toString(16).padStart(2,'0')).join('');
   const base=await crypto.subtle.importKey('raw',en.encode(c),'PBKDF2',false,['deriveKey']);
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:en.encode('atlas-sync-v1'),iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
@@ -415,34 +418,44 @@ async function push(){if(!SYNC||!sy.code)return;try{
   if(r.status===409){const v=await r.json();return applyRemote(await unseal(v.data),v.updated)}
   if(r.ok){ls.s('syncAt',updated);ls.s('lastBackup',Date.now());$('bk').hidden=true;syncUI()}}catch{}}
 function schedulePush(){if(!SYNC||!sy.code||S.p)return;clearTimeout(pushT);pushT=setTimeout(push,2500)}
-function enableSync(code){sy.code=code||newCode();ls.s('syncCode',sy.code);KC=null;
+function enableSync(code,fresh){sy.code=code||newCode();ls.s('syncCode',sy.code);KC=null;if(fresh)code=null;
   // Joining with an existing code: what's in the cloud wins. Starting fresh: this device's data goes up.
   if(code){ls.s('changedAt',0);ls.s('syncAt',0);pull()}else{if(!ls.g('changedAt',0))ls.s('changedAt',Date.now());push()}syncUI()}
 function syncUI(){const el=$('sy');if(!el)return;$('rSyncWrap').hidden=!SYNC;
   if(!SYNC){el.innerHTML='<p class="n" style="margin-top:4px">Auto-save is starting up. Check back in a moment.</p>';return}
-  if(!sy.code){el.innerHTML='<button class="o2" id="syOn"><span>Turn on auto-save</span><span class="m">→</span></button><button class="o2" id="syHave"><span>I have a save code</span><span class="m">→</span></button><p class="n">Your tabs, favorites, history and settings save automatically, encrypted so only your save code can unlock them. Use the code on your iPhone, iPad, Mac, Windows PC or Android, or after reinstalling Atlas.</p>';return}
-  const at=ls.g('syncAt',0);
-  el.innerHTML=`<button class="o2" id="syCode"><span>Save code<small style="display:block;color:var(--fg);font:15px var(--mono);margin-top:2px">${esc(sy.code)}</small></span><span class="m" style="color:var(--hi)">Copy</span></button>
-    <button class="o2" id="syNow"><span>Save now</span><span class="m">${at?'Saved '+new Date(at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Not saved yet'}</span></button>
+  if(!sy.code){el.innerHTML='<button class="o2" id="syOn"><span>Make a save</span><span class="m">→</span></button><button class="o2" id="syHave"><span>Continue from a save</span><span class="m">→</span></button><p class="n">Pick a save name and a password. Atlas saves your tabs, favorites, history and settings by itself, encrypted so only your password opens them. Type the same name and password on your iPhone, iPad, Mac, Windows PC or Android to continue there.</p>';return}
+  const at=ls.g('syncAt',0),nm=saveName();
+  el.innerHTML=`<div class="o2"><span>${nm?'Saved as <b>'+esc(nm)+'</b>':'Save code <b style="font-family:var(--mono)">'+esc(sy.code)+'</b>'}</span><span class="m">${at?'Saved '+new Date(at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Not saved yet'}</span></div>
+    <button class="o2" id="syNow"><span>Save now</span><span class="m">→</span></button>
     <button class="o2" id="syOff"><span>Turn off on this device</span><span class="m">→</span></button>
-    <p class="n">Everything saves by itself. Keep this code somewhere safe (like Notes): enter it on any device when Atlas asks to <b>continue from a save</b>.</p>`}
+    <p class="n">Everything saves by itself. On another device, choose <b>Continue from a save</b> and type ${nm?'<b>'+esc(nm)+'</b> and your password':'this code'}.</p>`}
+function askSave(){const n=(prompt('Save name (like your first name):')||'').trim();if(!n)return null;if(n.length<3){alert('Use at least 3 letters for the save name.');return null}
+  const p=prompt('Password (at least 6 characters):')||'';if(p.length<6){if(p)alert('Use at least 6 characters for the password.');return null}return{n,p}}
 $('sy').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.id==='syOn')enableSync();
-  if(b.id==='syHave'||b.id==='rSync'){const c=prompt('Enter your save code:');if(c&&ncode(c).length>=16){close_();enableSync(c.trim().toUpperCase())}}
-  if(b.id==='syCode'){try{await navigator.clipboard.writeText(sy.code);b.lastChild.textContent='Copied'}catch{prompt('Your sync code:',sy.code)}}
+  if(b.id==='syOn'){const a=askSave();if(!a)return;try{await makeSave(a.n,a.p)}catch(err){alert(err.message)}syncUI()}
+  if(b.id==='syHave'||b.id==='rSync'){const n=(prompt('Save name:')||'').trim();if(!n)return;const p=prompt('Password:')||'';try{close_();await loadSave(n,p)}catch(err){alert(err.message)}}
   if(b.id==='syNow'){b.lastChild.textContent='Saving…';await pull();syncUI()}
-  if(b.id==='syOff'&&confirm('Turn off auto-save on this device? Your stuff stays here and in your save.')){sy.code='';ls.s('syncCode','');syncUI()}};
+  if(b.id==='syOff'&&confirm('Turn off auto-save on this device? Your stuff stays here and in your save.')){sy.code='';ls.s('syncCode','');ls.s('saveName','');syncUI()}};
 $('rSync').onclick=e=>{$('sy').onclick({target:e.target})};
 const syncReady=fetch('sync.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&/^(https:\/\/|http:\/\/localhost[:/])/.test(j.url)){SYNC=j.url.replace(/\/$/,'');syncUI();if(sy.code)pull()}}).catch(()=>{});
 // "Continue from a save": fetch the save for a code and load it (the page reloads with your stuff).
-async function loadSave(code){await syncReady;if(!SYNC)throw new Error('Saves aren\'t reachable right now. Check your internet and try again.');
-  const c=ncode(code);if(c.length<16)throw new Error('Save codes look like ABCD-EFGH-JKLM-NPQR.');
-  const prev=sy.code;sy.code=code.trim().toUpperCase();KC=null;
+async function loadSave(name,pass){await syncReady;if(!SYNC)throw new Error('Saves aren\'t reachable right now. Check your internet and try again.');
+  name=String(name||'').trim();const isCode=!pass&&ncode(name).length>=16;
+  if(!isCode&&(!name||!pass))throw new Error('Type your save name and password.');
+  const prev=sy.code;sy.code=isCode?name.toUpperCase():secret(name,pass);KC=null;
   try{const r=await fetch(await vault(),{cache:'no-store'});
-    if(r.status===404)throw new Error('No save found for that code. Check it and try again.');
+    if(r.status===404)throw new Error('No save with that name and password. Check them and try again.');
     if(!r.ok)throw new Error('Couldn\'t reach your save. Try again in a moment.');
-    const v=await r.json(),d=await unseal(v.data);ls.s('syncCode',sy.code);applyRemote(d,v.updated)}
-  catch(e){sy.code=prev;KC=null;if(e&&e.name==='OperationError')throw new Error('That code didn\'t unlock the save. Check it and try again.');throw e}}
+    const v=await r.json(),d=await unseal(v.data);ls.s('syncCode',sy.code);ls.s('saveName',isCode?'':name);applyRemote(d,v.updated)}
+  catch(e){sy.code=prev;KC=null;if(e&&e.name==='OperationError')throw new Error('That didn\'t unlock the save. Check your password.');throw e}}
+// Make a new save. If one already exists with this name and password, load it instead.
+async function makeSave(name,pass){await syncReady;if(!SYNC)throw new Error('Saves aren\'t reachable right now. Check your internet and try again.');
+  name=String(name||'').trim();if(name.length<3)throw new Error('Use at least 3 letters for the save name.');if(String(pass||'').length<6)throw new Error('Use at least 6 characters for the password.');
+  const prev=sy.code;sy.code=secret(name,pass);KC=null;
+  try{const r=await fetch(await vault(),{cache:'no-store'});
+    if(r.ok){if(confirm('You already have a save called "'+name+'". Load it on this device?'))return loadSave(name,pass);sy.code=prev;KC=null;throw new Error('Pick a different save name or password.')}}
+  catch(e){if(e&&e.message&&/Pick a different/.test(e.message))throw e}
+  ls.s('saveName',name);enableSync(sy.code,true)}
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
 
 // ---------- First-run setup ----------
@@ -450,38 +463,37 @@ let step=0;
 function setupPage(){const dots='<div class="dots">'+[1,2,3].map(i=>`<i class="${i===step?'on':''}"></i>`).join('')+'</div>';let h='';
   if(step===0)h=`<img class="lg" src="atlas-512.png" alt=""><h1>Welcome to Atlas</h1><p>A small, quiet browser. Start fresh, or pick up where you left off on any of your devices.</p></div>
     <div class="ft" style="flex-direction:column"><button class="w" data-go="1">Start fresh</button><button data-go="load">Continue from a save</button></div><button class="lnk" data-go="restore">Use a backup file instead</button>`;
-  if(step==='load')h=`<h1>Continue from a save</h1><p>Enter the save code from Atlas on your other device (Settings → Auto-save).</p>
-    <input class="f" id="svc" placeholder="ABCD-EFGH-JKLM-NPQR" autocapitalize="characters" autocorrect="off" spellcheck="false" style="font:19px var(--mono);letter-spacing:.04em;text-transform:uppercase">
+  if(step==='load')h=`<h1>Continue from a save</h1><p>Type the save name and password you picked on your other device.</p>
+    <input class="f" id="svn" placeholder="Save name" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username">
+    <input class="f" id="svp" type="password" placeholder="Password" autocomplete="current-password">
     <p class="n" id="svm"></p></div><div class="ft"><button data-go="0">Back</button><button class="w" data-go="loadgo">Continue</button></div>`;
   if(step===1)h=`${dots}<h1>Search with</h1><p>You can change this any time in Settings.</p>${Object.keys(E).map(k=>`<button class="o2" data-se="${k}" aria-checked="${k===S.e}"><span>${E[k][0]}</span><span class="m">${k===S.e?'✓':''}</span></button>`).join('')}</div><div class="ft"><button data-go="0">Back</button><button class="w" data-go="2">Next</button></div>`;
   if(step===2)h=`${dots}<h1>Pick a wallpaper</h1><p>Pure black, a dark gradient, or one of your photos.</p><div class="wps" id="swps"></div></div><div class="ft"><button data-go="1">Back</button><button class="w" data-go="3">Next</button></div>`;
-  if(step===3)h=`${dots}<h1>Auto-save</h1><p>Atlas saves your tabs, favorites, history and settings by itself, encrypted so only you can open them. Your save works on your iPhone, iPad, Mac, Windows PC and Android, and comes back if you ever delete Atlas.</p>
+  if(step===3)h=`${dots}<h1>Auto-save</h1><p>Atlas saves your tabs, favorites, history and settings by itself, encrypted so only your password opens them. Use the same name and password on your iPhone, iPad, Mac, Windows PC or Android.</p>
     <button class="o2" data-sk="cloud" aria-checked="${S.cloud}"><span>Auto-save (recommended)</span><span class="m"></span></button>
+    ${S.cloud?`<input class="f" id="svn" placeholder="Save name (like your first name)" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username" value="${esc(S.svn||'')}">
+    <input class="f" id="svp" type="password" placeholder="Password (6+ characters)" autocomplete="new-password">
+    <p class="n">Don't forget your password: nobody (not even us) can open your save without it.</p><p class="n" id="svm"></p>`:''}
     <button class="o2" data-sk="autoBackup" aria-checked="${S.autoBackup}"><span>Also remind me to save a backup file</span><span class="m"></span></button></div>
-    <div class="ft"><button data-go="2">Back</button><button class="w" data-go="done">${S.cloud?'Next':'Start browsing'}</button></div>`;
-  if(step===4)h=`<h1>Your save code</h1><p>Enter this on any device when Atlas asks to <b>continue from a save</b>. Keep it somewhere safe, like Notes.</p>
-    <div style="font:600 22px var(--mono);letter-spacing:.05em;padding:18px 16px;border-radius:16px;background:var(--field);border:1px solid var(--edge);text-align:center;-webkit-user-select:all;user-select:all">${esc(sy.code)}</div>
-    <div class="ft"><button data-go="copy" id="svCopy">Copy</button><button data-go="share">Save to Notes…</button></div>
-    <p class="n">You can see it again any time in Settings → Auto-save.</p></div><div class="ft"><button class="w" data-go="finish">Start browsing</button></div>`;
+    <div class="ft"><button data-go="2">Back</button><button class="w" data-go="done">Start browsing</button></div>`;
   $('stp').innerHTML=`<div class="pg">${h}`;
   if(step===2)$('swps').innerHTML=$('wps').innerHTML||'';
-  if(step==='load')setTimeout(()=>$('svc')&&$('svc').focus(),60);
+  if(step==='load')setTimeout(()=>$('svn')&&$('svn').focus(),60);
 }
 function openSetup(){step=0;settings();setupPage();$('setup').className='o'}
-$('setup').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='svc'){e.preventDefault();$('setup').querySelector('[data-go="loadgo"]').click()}});
+$('setup').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='svn'||e.target.id==='svp')){e.preventDefault();const b=$('setup').querySelector('[data-go="loadgo"],[data-go="done"]');b&&b.click()}});
 $('setup').onclick=async e=>{const g=e.target.closest('[data-go]'),se=e.target.closest('[data-se]'),w=e.target.closest('[data-w]'),k=e.target.closest('[data-sk]');
   if(se){S.e=se.dataset.se;ls.s('engine',S.e);render();return setupPage()}
   if(w){if(w.dataset.w==='photo')$('wpf').click();else{S.wp=w.dataset.w;ls.s('wp',S.wp);applyWp()}settings();return setupPage()}
-  if(k){const key=k.dataset.sk;S[key]=!S[key];if(key==='autoBackup')ls.s('autoBackup',S.autoBackup);return setupPage()}
+  if(k){if($('svn'))S.svn=$('svn').value;const key=k.dataset.sk;S[key]=!S[key];if(key==='autoBackup')ls.s('autoBackup',S.autoBackup);return setupPage()}
   if(!g)return;const to=g.dataset.go;
   if(to==='load'){step='load';return setupPage()}
   if(to==='loadgo'){const m=$('svm');g.disabled=true;g.textContent='Loading…';m.textContent='';
-    try{await loadSave($('svc').value)}catch(err){m.style.color='#ff453a';m.textContent=err.message||'That didn\'t work.';g.disabled=false;g.textContent='Continue'}return}
+    try{await loadSave($('svn').value,$('svp').value)}catch(err){m.style.color='#ff453a';m.textContent=err.message||'That didn\'t work.';g.disabled=false;g.textContent='Continue'}return}
   if(to==='restore'){$('setup').className='';ls.s('setupDone',true);$('rMsg').textContent='';return sheet('restore')}
-  if(to==='copy'){try{await navigator.clipboard.writeText(sy.code);g.textContent='Copied'}catch{prompt('Your save code:',sy.code)}return}
-  if(to==='share'){try{await navigator.share({title:'Atlas save code',text:'My Atlas save code: '+sy.code})}catch{}return}
   if(to==='done'){if(S.autoBackup&&!ls.g('lastBackup',0))ls.s('lastBackup',Date.now());
-    if(S.cloud){await syncReady;if(SYNC){if(!sy.code)enableSync();step=4;return setupPage()}}
+    if(S.cloud){const m=$('svm');g.disabled=true;g.textContent='Saving…';m.textContent='';
+      try{await makeSave($('svn').value,$('svp').value)}catch(err){m.style.color='#ff453a';m.textContent=err.message||'That didn\'t work.';g.disabled=false;g.textContent='Start browsing';return}}
     $('setup').className='';ls.s('setupDone',true);return}
   if(to==='finish'){$('setup').className='';ls.s('setupDone',true);return}
   step=+to;setupPage()};

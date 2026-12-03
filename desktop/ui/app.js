@@ -224,6 +224,12 @@
       `<div class="row"><div>Page zoom<small>For newly opened tabs.</small></div>${seg('zoom', [[0.8, '80%'], [0.9, '90%'], [1, '100%'], [1.1, '110%'], [1.25, '125%']], S.zoom)}</div>` +
       `<div class="row"><div>Tab width</div>${seg('tabWidth', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']], S.tabWidth)}</div>` +
       `<div class="row"><div>Search engine</div><div>${ENGINES[S.engine][0]}</div></div>` +
+      (SV.code
+        ? `<div class="row"><div>Auto-save<small>Save code: <b class="mono">${esc(SV.code)}</b> · ${store.get('syncAt', 0) ? 'saved ' + new Date(store.get('syncAt', 0)).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'not saved yet'}</small></div><div class="seg"><button id="svCopy">Copy code</button><button id="svNow">Save now</button><button id="svOff">Turn off</button></div></div>`
+        : svHave
+          ? `<div class="row"><div>Continue from a save<small id="svErr">Enter the save code from your other device.</small></div><div class="seg"><input id="svIn" class="code sm" placeholder="ABCD-EFGH-JKLM-NPQR" spellcheck="false"><button id="svGo">Load</button></div></div>`
+          : `<div class="row"><div>Auto-save<small>Encrypted save of your favorites, tabs and settings that works on all your devices.</small></div><div class="seg"><button id="svOn">Turn on</button><button id="svHave">I have a code</button></div></div>`) +
+      `<div class="row"><div>Setup<small>Run the welcome steps again.</small></div><button class="warn" style="color:var(--hi)" id="svSetup">Run setup</button></div>` +
       `<div class="row"><div>Clear cookies & site data<small>Signs you out of websites.</small></div><button class="warn" id="clr">Clear</button></div>` +
       `<div class="row"><div>Reset Atlas<small>Favorites and settings go back to default.</small></div><button class="warn" id="rst">Reset</button></div>`;
   }
@@ -372,6 +378,13 @@
     if (t) { const k = t.dataset.t; S[k] = !S[k]; store.set(k, S[k]); if (k === 'blockAds' && A.setBlockAds) A.setBlockAds(S.blockAds); }
     else if (s) { const k = s.dataset.s; S[k] = k === 'zoom' ? +s.dataset.v : s.dataset.v; store.set(k, S[k]); applyLook(); applyWp(); }
     else if (e.target.id === 'wpp') { $('wpf').click(); return; }
+    else if (e.target.id === 'svOn') { enableSave(); }
+    else if (e.target.id === 'svHave') { svHave = true; renderSettings(); setTimeout(() => $('svIn') && $('svIn').focus(), 30); return; }
+    else if (e.target.id === 'svGo') { const b = e.target; b.textContent = 'Loading…'; try { await loadSave($('svIn').value); svHave = false; } catch (err) { $('svErr').textContent = err.message; b.textContent = 'Load'; return; } }
+    else if (e.target.id === 'svCopy') { if (A.copy) A.copy(SV.code); e.target.textContent = 'Copied'; return; }
+    else if (e.target.id === 'svNow') { e.target.textContent = 'Saving…'; await pull(); }
+    else if (e.target.id === 'svOff') { if (!confirm('Turn off auto-save on this computer? Your stuff stays here and in your save.')) return; SV.code = ''; store.set('saveCode', ''); }
+    else if (e.target.id === 'svSetup') { openSetup(); return; }
     else if (e.target.id === 'clr') { if (!confirm('Clear cookies and website data? You will be signed out of websites.')) return; if (A.clearData) await A.clearData(); e.target.textContent = 'Cleared'; return; }
     else if (e.target.id === 'rst') { if (!confirm('Reset Atlas favorites and settings?')) return; Object.keys(localStorage).filter((k) => k.startsWith('atlas.')).forEach((k) => localStorage.removeItem(k)); location.reload(); return; }
     else return;
@@ -421,6 +434,140 @@
   A.onOpenTab((url) => newTab(url, { priv: !!(current() && current().priv) }));
   if (A.onSearchTab) A.onSearchTab((text) => newTab(ENGINES[S.engine][1] + encodeURIComponent(text), { priv: !!(current() && current().priv) }));
 
+
+  // ---------- Auto-save: the same encrypted saves and save codes as Atlas on iPhone, iPad, Android and the web ----------
+  const SV = { code: store.get('saveCode', ''), key: null };
+  const TRACK = new Set(['favs', 'engine', 'wp', 'wpimg', 'accent', 'session']);
+  let applying = false, pushT = 0;
+  { const raw = store.set.bind(store); store.set = (k, v) => { raw(k, v); if (TRACK.has(k) && !applying) markChanged(); }; }
+  function markChanged() { localStorage.setItem('atlas.changedAt', JSON.stringify(Date.now())); schedulePush(); }
+  function schedulePush() { if (!SV.code) return; clearTimeout(pushT); pushT = setTimeout(push, 6000); }
+  const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ncode = (c) => String(c).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  function newCode() { const a = crypto.getRandomValues(new Uint8Array(16)); let r = ''; a.forEach((v, i) => { r += ALPH[v % ALPH.length]; if (i % 4 === 3 && i < 15) r += '-'; }); return r; }
+  const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const unb64 = (t) => { t = t.replace(/-/g, '+').replace(/_/g, '/'); const s = atob(t + '==='.slice((t.length + 3) % 4)); return Uint8Array.from(s, (c) => c.charCodeAt(0)); };
+  async function keyFor(code) {
+    const c = ncode(code), en = new TextEncoder();
+    const id = [...new Uint8Array(await crypto.subtle.digest('SHA-256', en.encode('atlas-vault:' + c)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const base = await crypto.subtle.importKey('raw', en.encode(c), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: en.encode('atlas-sync-v1'), iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    return { code, id, key };
+  }
+  async function K() { if (!SV.key || SV.key.code !== SV.code) SV.key = await keyFor(SV.code); return SV.key; }
+  async function seal(o, k) { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k.key, new TextEncoder().encode(JSON.stringify(o)))); const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return b64(out); }
+  async function unseal(d, k) { const u = unb64(d); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, k.key, u.slice(12)))); }
+  // What goes in the save: everything Atlas on other devices saved, with this computer's favorites, tabs and look on top.
+  function snapshotFor() {
+    const base = store.get('remote', null) || {};
+    const now = Date.now();
+    const mine = S.tabs.filter((t) => !t.priv && /^https?:/.test(t.url)).map((t, i) => ({ id: 'd' + now.toString(36) + i, kind: 'site', label: t.title || host(t.url), url: t.url, t: now }));
+    const tabs = [...mine, ...(Array.isArray(base.tabs) ? base.tabs : []).filter((t) => t && !mine.some((m) => m.url === t.url))].slice(0, 40);
+    const recent = [...S.hist.slice(0, 40).map((h) => ({ kind: 'site', label: h.t || host(h.u), url: h.u })), ...(Array.isArray(base.recent) ? base.recent : [])]
+      .filter((r, i, a) => r && r.url && a.findIndex((x) => x.url === r.url) === i).slice(0, 80);
+    const d = { ...base, app: 'atlas', v: 1, at: now, favs: S.favs.map((f) => ({ name: f[0], url: f[1] })), tabs, recent, engine: S.engine, wp: S.wp, accent: S.accent };
+    const img = S.wp === 'photo' ? store.get('wpimg', '') : '';
+    if (img && img.length < 900000) d.wpimg = img; else if (S.wp !== 'photo') d.wpimg = '';
+    return d;
+  }
+  function applyRemote(d, updated, { tabs = false } = {}) {
+    if (!d || d.app !== 'atlas') return;
+    applying = true;
+    try {
+      store.set('remote', d);
+      if (Array.isArray(d.favs)) { S.favs = d.favs.filter((f) => f && /^https?:/.test(f.url)).map((f) => [f.name || host(f.url), f.url]); store.set('favs', S.favs); }
+      if (ENGINES[d.engine]) { S.engine = d.engine; store.set('engine', S.engine); }
+      if (d.wp === 'photo' && d.wpimg) { store.set('wpimg', d.wpimg); S.wp = 'photo'; store.set('wp', 'photo'); }
+      else if (d.wp && d.wp !== 'photo' && WP[d.wp]) { S.wp = d.wp; store.set('wp', S.wp); }
+      if (ACC[d.accent]) { S.accent = d.accent; store.set('accent', S.accent); }
+      if (Array.isArray(d.recent)) for (const r of d.recent) if (r && /^https?:/.test(r.url) && !S.hist.some((h) => h.u === r.url)) S.hist.push({ u: r.url, t: r.label || '' });
+      if (S.hist.length > 400) S.hist.length = 400;
+      store.set('hist', S.hist);
+      if (tabs && Array.isArray(d.tabs)) for (const t of d.tabs) if (t && /^https?:/.test(t.url) && !S.tabs.some((x) => x.url === t.url)) newTab(t.url, { focus: false, title: t.label || '' });
+      store.set('changedAt', updated); store.set('syncAt', updated);
+    } finally { applying = false; }
+    applyLook(); applyWp(); homeSig = ''; render();
+  }
+  async function pull() {
+    if (!SV.code || !A.vault) return;
+    try {
+      const k = await K(), r = await A.vault({ method: 'GET', id: k.id });
+      if (r.status === 404) return push();
+      if (r.status !== 200 || !r.json) return;
+      const v = r.json, local = store.get('changedAt', 0);
+      if (v.updated > local && v.updated !== store.get('syncAt', 0)) return applyRemote(await unseal(v.data, k), v.updated);
+      if (local > v.updated) return push();
+      store.set('syncAt', v.updated);
+    } catch {} finally { if ($('set').classList.contains('on')) renderSettings(); }
+  }
+  async function push() {
+    if (!SV.code || !A.vault) return;
+    try {
+      const k = await K(), updated = store.get('changedAt', 0) || Date.now(), snap = snapshotFor();
+      const r = await A.vault({ method: 'PUT', id: k.id, body: { data: await seal(snap, k), updated } });
+      if (r.status === 409 && r.json) return applyRemote(await unseal(r.json.data, k), r.json.updated);
+      if (r.status === 200) { store.set('syncAt', updated); store.set('remote', snap); }
+    } catch {} finally { if ($('set').classList.contains('on')) renderSettings(); }
+  }
+  function enableSave() { SV.code = newCode(); SV.key = null; store.set('saveCode', SV.code); localStorage.setItem('atlas.changedAt', JSON.stringify(Date.now())); push(); }
+  async function loadSave(code) {
+    if (!A.vault) throw new Error('Saves only work in the Atlas app.');
+    if (ncode(code).length < 16) throw new Error('Save codes look like ABCD-EFGH-JKLM-NPQR.');
+    const k = await keyFor(code.trim().toUpperCase());
+    const r = await A.vault({ method: 'GET', id: k.id });
+    if (r.status === 404) throw new Error('No save found for that code. Check it and try again.');
+    if (r.status !== 200 || !r.json) throw new Error('Couldn’t reach your save. Check your internet and try again.');
+    let d; try { d = await unseal(r.json.data, k); } catch { throw new Error('That code didn’t unlock the save. Check it and try again.'); }
+    SV.code = k.code; SV.key = k; store.set('saveCode', SV.code);
+    applyRemote(d, r.json.updated, { tabs: true });
+  }
+  let lastPull = 0;
+  window.addEventListener('focus', () => { if (Date.now() - lastPull > 30e3) { lastPull = Date.now(); pull(); } });
+
+  // ---------- First-run setup ----------
+  let step = 0, svHave = false;
+  function setupPage() {
+    const dots = `<div class="dots">${[1, 2, 3].map((i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div>`;
+    let h = '';
+    if (step === 0) h = `<img class="lg" src="icon.png" alt=""><h1>Welcome to Atlas</h1><p>A small, quiet browser. Start fresh, or pick up where you left off on your phone, iPad or another computer.</p>
+      <div class="ft col"><button class="w" data-go="1">Start fresh</button><button data-go="load">Continue from a save</button></div>`;
+    if (step === 'load') h = `<h1>Continue from a save</h1><p>Enter the save code from Atlas on your other device (Settings → Auto-save).</p>
+      <input class="code" id="svc" placeholder="ABCD-EFGH-JKLM-NPQR" spellcheck="false" autocomplete="off"><p class="msg" id="svm"></p>
+      <div class="ft"><button data-go="0">Back</button><button class="w" data-go="loadgo">Continue</button></div>`;
+    if (step === 1) h = `${dots}<h1>Search with</h1><p>You can change this any time.</p><div class="opts">${Object.keys(ENGINES).map((k) => `<button class="opt${k === S.engine ? ' on' : ''}" data-se="${k}">${ENGINES[k][0]}<span>${k === S.engine ? '✓' : ''}</span></button>`).join('')}</div>
+      <div class="ft"><button data-go="0">Back</button><button class="w" data-go="2">Next</button></div>`;
+    if (step === 2) h = `${dots}<h1>Pick a wallpaper</h1><p>It sits behind your new-tab page.</p><div class="wpg">${Object.keys(WP).map((k) => `<button class="${k === S.wp ? 'on' : ''}" data-sw="${k}" style="background:${WP[k]}" title="${k}"></button>`).join('')}<button class="ph${S.wp === 'photo' ? ' on' : ''}" data-sw="photo">Your photo</button></div>
+      <div class="ft"><button data-go="1">Back</button><button class="w" data-go="3">Next</button></div>`;
+    if (step === 3) h = `${dots}<h1>Auto-save</h1><p>Atlas saves your favorites, tabs and settings by itself, encrypted so only you can open them. Your save works on your iPhone, iPad, Mac, Windows PC and Android.</p>
+      <button class="opt${S.autoSave ? ' on' : ''}" data-go="toggle">Auto-save (recommended)<span class="sw${S.autoSave ? ' on' : ''}"></span></button>
+      <div class="ft"><button data-go="2">Back</button><button class="w" data-go="done">${S.autoSave ? 'Next' : 'Start browsing'}</button></div>`;
+    if (step === 4) h = `<h1>Your save code</h1><p>Enter this on any device when Atlas asks to <b>continue from a save</b>. Keep it somewhere safe, like Notes.</p>
+      <div class="code big">${esc(SV.code)}</div><div class="ft"><button data-go="copy">Copy code</button></div>
+      <p class="msg">You can see it again any time in Settings → Auto-save.</p><div class="ft"><button class="w" data-go="finish">Start browsing</button></div>`;
+    $('stp').innerHTML = h;
+    if (step === 'load') setTimeout(() => $('svc') && $('svc').focus(), 50);
+  }
+  function openSetup() { step = 0; S.autoSave = true; setupPage(); $('setup').classList.add('on'); }
+  function finishSetup() { $('setup').classList.remove('on'); store.set('setupDone', true); }
+  $('setup').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'svc') $('setup').querySelector('[data-go="loadgo"]').click(); });
+  $('setup').addEventListener('click', async (e) => {
+    const g = e.target.closest('[data-go]'), se = e.target.closest('[data-se]'), w = e.target.closest('[data-sw]');
+    if (se) { S.engine = se.dataset.se; store.set('engine', S.engine); renderHome(); return setupPage(); }
+    if (w) { if (w.dataset.sw === 'photo') { $('wpf').click(); return; } S.wp = w.dataset.sw; store.set('wp', S.wp); applyWp(); return setupPage(); }
+    if (!g) return;
+    const to = g.dataset.go;
+    if (to === 'load') { step = 'load'; return setupPage(); }
+    if (to === 'toggle') { S.autoSave = !S.autoSave; return setupPage(); }
+    if (to === 'loadgo') {
+      g.disabled = true; g.textContent = 'Loading…'; $('svm').textContent = '';
+      try { await loadSave($('svc').value); finishSetup(); } catch (err) { $('svm').textContent = err.message || 'That didn’t work.'; g.disabled = false; g.textContent = 'Continue'; }
+      return;
+    }
+    if (to === 'done') { if (S.autoSave && A.vault) { if (!SV.code) enableSave(); step = 4; return setupPage(); } return finishSetup(); }
+    if (to === 'copy') { if (A.copy) A.copy(SV.code); g.textContent = 'Copied'; return; }
+    if (to === 'finish') return finishSetup();
+    step = +to; setupPage();
+  });
+
   // ---------- Start: bring back last session's tabs ----------
   (async () => {
     const saved = S.restore ? store.get('session', []) : [];
@@ -428,5 +575,6 @@
     if (S.tabs.length) select(S.tabs[S.tabs.length - 1].id); else await newTab();
     render();
     setTimeout(async () => { if (A.checkUpdate && await A.checkUpdate()) $('upd').hidden = false; }, 4000);
+    if (!store.get('setupDone', false)) openSetup(); else if (SV.code) { lastPull = Date.now(); pull(); }
   })();
 })();
