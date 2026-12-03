@@ -225,10 +225,10 @@
       `<div class="row"><div>Tab width</div>${seg('tabWidth', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']], S.tabWidth)}</div>` +
       `<div class="row"><div>Search engine</div><div>${ENGINES[S.engine][0]}</div></div>` +
       (SV.code
-        ? `<div class="row"><div>Auto-save<small>Save code: <b class="mono">${esc(SV.code)}</b> · ${store.get('syncAt', 0) ? 'saved ' + new Date(store.get('syncAt', 0)).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'not saved yet'}</small></div><div class="seg"><button id="svCopy">Copy code</button><button id="svNow">Save now</button><button id="svOff">Turn off</button></div></div>`
-        : svHave
-          ? `<div class="row"><div>Continue from a save<small id="svErr">Enter the save code from your other device.</small></div><div class="seg"><input id="svIn" class="code sm" placeholder="ABCD-EFGH-JKLM-NPQR" spellcheck="false"><button id="svGo">Load</button></div></div>`
-          : `<div class="row"><div>Auto-save<small>Encrypted save of your favorites, tabs and settings that works on all your devices.</small></div><div class="seg"><button id="svOn">Turn on</button><button id="svHave">I have a code</button></div></div>`) +
+        ? `<div class="row"><div>Auto-save<small>${store.get('saveName', '') ? 'Saved as <b class="mono">' + esc(store.get('saveName', '')) + '</b>' : 'Save code <b class="mono">' + esc(SV.code) + '</b>'} · ${store.get('syncAt', 0) ? 'saved ' + new Date(store.get('syncAt', 0)).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'not saved yet'}</small></div><div class="seg"><button id="svNow">Save now</button><button id="svOff">Turn off</button></div></div>`
+        : svMode
+          ? `<div class="row"><div>${svMode === 'make' ? 'Make a save' : 'Continue from a save'}<small id="svErr">${svMode === 'make' ? 'Pick a save name and a password (6+ characters).' : 'Type the save name and password from your other device.'}</small></div><div class="seg"><input id="svIn" class="code sm" placeholder="Save name" spellcheck="false"><input id="svPw" class="code sm" type="password" placeholder="Password"><button id="svGo">${svMode === 'make' ? 'Save' : 'Load'}</button></div></div>`
+          : `<div class="row"><div>Auto-save<small>Encrypted save of your favorites, tabs and settings that works on all your devices.</small></div><div class="seg"><button id="svOn">Make a save</button><button id="svHave">Continue from a save</button></div></div>`) +
       `<div class="row"><div>Setup<small>Run the welcome steps again.</small></div><button class="warn" style="color:var(--hi)" id="svSetup">Run setup</button></div>` +
       `<div class="row"><div>Clear cookies & site data<small>Signs you out of websites.</small></div><button class="warn" id="clr">Clear</button></div>` +
       `<div class="row"><div>Reset Atlas<small>Favorites and settings go back to default.</small></div><button class="warn" id="rst">Reset</button></div>`;
@@ -378,12 +378,14 @@
     if (t) { const k = t.dataset.t; S[k] = !S[k]; store.set(k, S[k]); if (k === 'blockAds' && A.setBlockAds) A.setBlockAds(S.blockAds); }
     else if (s) { const k = s.dataset.s; S[k] = k === 'zoom' ? +s.dataset.v : s.dataset.v; store.set(k, S[k]); applyLook(); applyWp(); }
     else if (e.target.id === 'wpp') { $('wpf').click(); return; }
-    else if (e.target.id === 'svOn') { enableSave(); }
-    else if (e.target.id === 'svHave') { svHave = true; renderSettings(); setTimeout(() => $('svIn') && $('svIn').focus(), 30); return; }
-    else if (e.target.id === 'svGo') { const b = e.target; b.textContent = 'Loading…'; try { await loadSave($('svIn').value); svHave = false; } catch (err) { $('svErr').textContent = err.message; b.textContent = 'Load'; return; } }
-    else if (e.target.id === 'svCopy') { if (A.copy) A.copy(SV.code); e.target.textContent = 'Copied'; return; }
+    else if (e.target.id === 'svOn' || e.target.id === 'svHave') { svMode = e.target.id === 'svOn' ? 'make' : 'have'; renderSettings(); setTimeout(() => $('svIn') && $('svIn').focus(), 30); return; }
+    else if (e.target.id === 'svGo') {
+      const b = e.target; b.textContent = svMode === 'make' ? 'Saving…' : 'Loading…';
+      try { if (svMode === 'make') await makeSave($('svIn').value, $('svPw').value); else await loadSave($('svIn').value, $('svPw').value); svMode = null; }
+      catch (err) { $('svErr').textContent = err.message; $('svErr').style.color = '#ff6b6b'; b.textContent = svMode === 'make' ? 'Save' : 'Load'; return; }
+    }
     else if (e.target.id === 'svNow') { e.target.textContent = 'Saving…'; await pull(); }
-    else if (e.target.id === 'svOff') { if (!confirm('Turn off auto-save on this computer? Your stuff stays here and in your save.')) return; SV.code = ''; store.set('saveCode', ''); }
+    else if (e.target.id === 'svOff') { if (!confirm('Turn off auto-save on this computer? Your stuff stays here and in your save.')) return; SV.code = ''; store.set('saveCode', ''); store.set('saveName', ''); }
     else if (e.target.id === 'svSetup') { openSetup(); return; }
     else if (e.target.id === 'clr') { if (!confirm('Clear cookies and website data? You will be signed out of websites.')) return; if (A.clearData) await A.clearData(); e.target.textContent = 'Cleared'; return; }
     else if (e.target.id === 'rst') { if (!confirm('Reset Atlas favorites and settings?')) return; Object.keys(localStorage).filter((k) => k.startsWith('atlas.')).forEach((k) => localStorage.removeItem(k)); location.reload(); return; }
@@ -442,12 +444,14 @@
   { const raw = store.set.bind(store); store.set = (k, v) => { raw(k, v); if (TRACK.has(k) && !applying) markChanged(); }; }
   function markChanged() { localStorage.setItem('atlas.changedAt', JSON.stringify(Date.now())); schedulePush(); }
   function schedulePush() { if (!SV.code) return; clearTimeout(pushT); pushT = setTimeout(push, 6000); }
-  const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ncode = (c) => String(c).toUpperCase().replace(/[^A-Z0-9]/g, '');
-  function newCode() { const a = crypto.getRandomValues(new Uint8Array(16)); let r = ''; a.forEach((v, i) => { r += ALPH[v % ALPH.length]; if (i % 4 === 3 && i < 15) r += '-'; }); return r; }
+  // A save is unlocked by a save name + password (older saves used a code).
+  const ncode = (c) => String(c).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const secret = (name, pass) => 'u:' + String(name).trim().toLowerCase() + '\n' + pass;
+  const sec = (c) => String(c).startsWith('u:') ? c : ncode(c);
   const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64 = (t) => { t = t.replace(/-/g, '+').replace(/_/g, '/'); const s = atob(t + '==='.slice((t.length + 3) % 4)); return Uint8Array.from(s, (c) => c.charCodeAt(0)); };
   async function keyFor(code) {
-    const c = ncode(code), en = new TextEncoder();
+    const c = sec(code), en = new TextEncoder();
     const id = [...new Uint8Array(await crypto.subtle.digest('SHA-256', en.encode('atlas-vault:' + c)))].map((b) => b.toString(16).padStart(2, '0')).join('');
     const base = await crypto.subtle.importKey('raw', en.encode(c), 'PBKDF2', false, ['deriveKey']);
     const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: en.encode('atlas-sync-v1'), iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
@@ -508,47 +512,67 @@
       if (r.status === 200) { store.set('syncAt', updated); store.set('remote', snap); }
     } catch {} finally { if ($('set').classList.contains('on')) renderSettings(); }
   }
-  function enableSave() { SV.code = newCode(); SV.key = null; store.set('saveCode', SV.code); localStorage.setItem('atlas.changedAt', JSON.stringify(Date.now())); push(); }
-  async function loadSave(code) {
+  async function getVault(k) {
     if (!A.vault) throw new Error('Saves only work in the Atlas app.');
-    if (ncode(code).length < 16) throw new Error('Save codes look like ABCD-EFGH-JKLM-NPQR.');
-    const k = await keyFor(code.trim().toUpperCase());
     const r = await A.vault({ method: 'GET', id: k.id });
-    if (r.status === 404) throw new Error('No save found for that code. Check it and try again.');
-    if (r.status !== 200 || !r.json) throw new Error('Couldn’t reach your save. Check your internet and try again.');
-    let d; try { d = await unseal(r.json.data, k); } catch { throw new Error('That code didn’t unlock the save. Check it and try again.'); }
-    SV.code = k.code; SV.key = k; store.set('saveCode', SV.code);
+    if (r.status === 0) throw new Error('Couldn’t reach your save. Check your internet and try again.');
+    return r;
+  }
+  async function loadSave(name, pass) {
+    name = String(name || '').trim();
+    const isCode = !pass && ncode(name).length >= 16;
+    if (!isCode && (!name || !pass)) throw new Error('Type your save name and password.');
+    const k = await keyFor(isCode ? name.toUpperCase() : secret(name, pass));
+    const r = await getVault(k);
+    if (r.status === 404) throw new Error('No save with that name and password. Check them and try again.');
+    if (r.status !== 200 || !r.json) throw new Error('Couldn’t reach your save. Try again in a moment.');
+    let d; try { d = await unseal(r.json.data, k); } catch { throw new Error('That didn’t unlock the save. Check your password.'); }
+    SV.code = k.code; SV.key = k; store.set('saveCode', SV.code); store.set('saveName', isCode ? '' : name);
     applyRemote(d, r.json.updated, { tabs: true });
+  }
+  // Make a new save; if one already exists with this name and password, offer to load it.
+  async function makeSave(name, pass) {
+    name = String(name || '').trim();
+    if (name.length < 3) throw new Error('Use at least 3 letters for the save name.');
+    if (String(pass || '').length < 6) throw new Error('Use at least 6 characters for the password.');
+    const k = await keyFor(secret(name, pass));
+    const r = await getVault(k);
+    if (r.status === 200) {
+      if (confirm(`You already have a save called “${name}”. Load it on this computer?`)) return loadSave(name, pass);
+      throw new Error('Pick a different save name or password.');
+    }
+    SV.code = k.code; SV.key = k; store.set('saveCode', SV.code); store.set('saveName', name);
+    localStorage.setItem('atlas.changedAt', JSON.stringify(Date.now()));
+    await push();
   }
   let lastPull = 0;
   window.addEventListener('focus', () => { if (Date.now() - lastPull > 30e3) { lastPull = Date.now(); pull(); } });
 
   // ---------- First-run setup ----------
-  let step = 0, svHave = false;
+  let step = 0, svMode = null;
   function setupPage() {
     const dots = `<div class="dots">${[1, 2, 3].map((i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div>`;
     let h = '';
     if (step === 0) h = `<img class="lg" src="icon.png" alt=""><h1>Welcome to Atlas</h1><p>A small, quiet browser. Start fresh, or pick up where you left off on your phone, iPad or another computer.</p>
       <div class="ft col"><button class="w" data-go="1">Start fresh</button><button data-go="load">Continue from a save</button></div>`;
-    if (step === 'load') h = `<h1>Continue from a save</h1><p>Enter the save code from Atlas on your other device (Settings → Auto-save).</p>
-      <input class="code" id="svc" placeholder="ABCD-EFGH-JKLM-NPQR" spellcheck="false" autocomplete="off"><p class="msg" id="svm"></p>
+    if (step === 'load') h = `<h1>Continue from a save</h1><p>Type the save name and password you picked on your other device.</p>
+      <input class="code" id="svn" placeholder="Save name" spellcheck="false" autocomplete="off"><input class="code" id="svp" type="password" placeholder="Password"><p class="msg" id="svm"></p>
       <div class="ft"><button data-go="0">Back</button><button class="w" data-go="loadgo">Continue</button></div>`;
     if (step === 1) h = `${dots}<h1>Search with</h1><p>You can change this any time.</p><div class="opts">${Object.keys(ENGINES).map((k) => `<button class="opt${k === S.engine ? ' on' : ''}" data-se="${k}">${ENGINES[k][0]}<span>${k === S.engine ? '✓' : ''}</span></button>`).join('')}</div>
       <div class="ft"><button data-go="0">Back</button><button class="w" data-go="2">Next</button></div>`;
     if (step === 2) h = `${dots}<h1>Pick a wallpaper</h1><p>It sits behind your new-tab page.</p><div class="wpg">${Object.keys(WP).map((k) => `<button class="${k === S.wp ? 'on' : ''}" data-sw="${k}" style="background:${WP[k]}" title="${k}"></button>`).join('')}<button class="ph${S.wp === 'photo' ? ' on' : ''}" data-sw="photo">Your photo</button></div>
       <div class="ft"><button data-go="1">Back</button><button class="w" data-go="3">Next</button></div>`;
-    if (step === 3) h = `${dots}<h1>Auto-save</h1><p>Atlas saves your favorites, tabs and settings by itself, encrypted so only you can open them. Your save works on your iPhone, iPad, Mac, Windows PC and Android.</p>
+    if (step === 3) h = `${dots}<h1>Auto-save</h1><p>Atlas saves your favorites, tabs and settings by itself, encrypted so only your password opens them. Use the same name and password on your iPhone, iPad, Mac, Windows PC and Android.</p>
       <button class="opt${S.autoSave ? ' on' : ''}" data-go="toggle">Auto-save (recommended)<span class="sw${S.autoSave ? ' on' : ''}"></span></button>
-      <div class="ft"><button data-go="2">Back</button><button class="w" data-go="done">${S.autoSave ? 'Next' : 'Start browsing'}</button></div>`;
-    if (step === 4) h = `<h1>Your save code</h1><p>Enter this on any device when Atlas asks to <b>continue from a save</b>. Keep it somewhere safe, like Notes.</p>
-      <div class="code big">${esc(SV.code)}</div><div class="ft"><button data-go="copy">Copy code</button></div>
-      <p class="msg">You can see it again any time in Settings → Auto-save.</p><div class="ft"><button class="w" data-go="finish">Start browsing</button></div>`;
+      ${S.autoSave ? `<input class="code" id="svn" placeholder="Save name (like your first name)" spellcheck="false" autocomplete="off" value="${esc(S.svn || '')}"><input class="code" id="svp" type="password" placeholder="Password (6+ characters)">
+      <p class="hint">Don’t forget your password: nobody (not even us) can open your save without it.</p><p class="msg" id="svm"></p>` : ''}
+      <div class="ft"><button data-go="2">Back</button><button class="w" data-go="done">Start browsing</button></div>`;
     $('stp').innerHTML = h;
-    if (step === 'load') setTimeout(() => $('svc') && $('svc').focus(), 50);
+    if (step === 'load' || step === 3) setTimeout(() => $('svn') && $('svn').focus(), 50);
   }
   function openSetup() { step = 0; S.autoSave = true; setupPage(); $('setup').classList.add('on'); }
   function finishSetup() { $('setup').classList.remove('on'); store.set('setupDone', true); }
-  $('setup').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'svc') $('setup').querySelector('[data-go="loadgo"]').click(); });
+  $('setup').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.target.id === 'svn' || e.target.id === 'svp')) { const b = $('setup').querySelector('[data-go="loadgo"],[data-go="done"]'); if (b) b.click(); } });
   $('setup').addEventListener('click', async (e) => {
     const g = e.target.closest('[data-go]'), se = e.target.closest('[data-se]'), w = e.target.closest('[data-sw]');
     if (se) { S.engine = se.dataset.se; store.set('engine', S.engine); renderHome(); return setupPage(); }
@@ -556,14 +580,19 @@
     if (!g) return;
     const to = g.dataset.go;
     if (to === 'load') { step = 'load'; return setupPage(); }
-    if (to === 'toggle') { S.autoSave = !S.autoSave; return setupPage(); }
+    if (to === 'toggle') { if ($('svn')) S.svn = $('svn').value; S.autoSave = !S.autoSave; return setupPage(); }
     if (to === 'loadgo') {
       g.disabled = true; g.textContent = 'Loading…'; $('svm').textContent = '';
-      try { await loadSave($('svc').value); finishSetup(); } catch (err) { $('svm').textContent = err.message || 'That didn’t work.'; g.disabled = false; g.textContent = 'Continue'; }
+      try { await loadSave($('svn').value, $('svp').value); finishSetup(); } catch (err) { $('svm').textContent = err.message || 'That didn’t work.'; g.disabled = false; g.textContent = 'Continue'; }
       return;
     }
-    if (to === 'done') { if (S.autoSave && A.vault) { if (!SV.code) enableSave(); step = 4; return setupPage(); } return finishSetup(); }
-    if (to === 'copy') { if (A.copy) A.copy(SV.code); g.textContent = 'Copied'; return; }
+    if (to === 'done') {
+      if (S.autoSave && A.vault) {
+        g.disabled = true; g.textContent = 'Saving…'; $('svm').textContent = '';
+        try { await makeSave($('svn').value, $('svp').value); } catch (err) { $('svm').textContent = err.message || 'That didn’t work.'; g.disabled = false; g.textContent = 'Start browsing'; return; }
+      }
+      return finishSetup();
+    }
     if (to === 'finish') return finishSetup();
     step = +to; setupPage();
   });
