@@ -52,7 +52,7 @@ struct SetupView: View {
                 .font(.system(size: 34, weight: .semibold))
                 .foregroundStyle(Color.atlas)
                 .frame(width: 68, height: 68)
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             title("Welcome to Atlas")
             detail("A small, fast browser. Want to start fresh, or pick up where you left off on another device?")
             primary("Start Fresh") { go(.engine) }
@@ -81,7 +81,7 @@ struct SetupView: View {
                     }
                     .padding(.horizontal, 16)
                     .frame(height: 52)
-                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .stroke(store.engine == engine ? Color.atlas : .clear, lineWidth: 2))
                 }
@@ -116,7 +116,7 @@ struct SetupView: View {
             Toggle("Turn on auto-save", isOn: $autosave)
                 .padding(.horizontal, 16)
                 .frame(height: 52)
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             if autosave {
                 fields(newPassword: true)
                 Text("Don't forget your password. It's the only way to open your save.")
@@ -224,7 +224,7 @@ struct SetupView: View {
                 .foregroundStyle(.primary)
                 .frame(maxWidth: .infinity)
                 .frame(height: 52)
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
         .padding(.top, 10)
@@ -246,7 +246,7 @@ private struct SetupFieldStyle: TextFieldStyle {
         configuration
             .padding(.horizontal, 14)
             .frame(height: 50)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 

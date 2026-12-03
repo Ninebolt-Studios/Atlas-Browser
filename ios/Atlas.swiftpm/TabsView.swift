@@ -117,7 +117,7 @@ struct TabCard: View {
             }
             .padding(.leading, 8)
             .frame(height: 32)
-            .background(.thinMaterial)
+            .background(.ultraThinMaterial)
 
             ZStack {
                 Color(.secondarySystemBackground)
@@ -139,7 +139,7 @@ struct TabCard: View {
                             Image(systemName: "moon.zzz.fill")
                                 .font(.caption)
                                 .padding(6)
-                                .background(.thinMaterial, in: Circle())
+                                .background(.ultraThinMaterial, in: Circle())
                                 .padding(6)
                         }
                     }
