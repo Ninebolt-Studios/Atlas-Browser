@@ -254,7 +254,7 @@ function changed(){ls.s('changedAt',Date.now());schedulePush()}
 let rt;
 // iOS opens a tapped link reliably in its viewer; a script-set location can come up black.
 // So every site opens through a real <a> link.
-const APPS=/(^|\.)(youtube\.com|youtu\.be|tiktok\.com|instagram\.com|reddit\.com|x\.com|twitter\.com|pinterest\.com|spotify\.com)$/i;
+const APPS=/(^|\.)(google\.com|youtube\.com|youtu\.be|tiktok\.com|instagram\.com|reddit\.com|x\.com|twitter\.com|pinterest\.com|spotify\.com|amazon\.com|facebook\.com|threads\.net|twitch\.tv|discord\.com|discord\.gg|netflix\.com|duckduckgo\.com|bing\.com|wikipedia\.org|github\.com|linkedin\.com|snapchat\.com|roblox\.com)$/i;
 const via=u=>{try{return APPS.test(new URL(u).hostname)&&!S.safari?'open.html?u='+encodeURIComponent(u):u}catch{return u}};
 function nav(u){u=via(u);const a=document.createElement('a');a.href=u;if(S.safari){a.target='_blank';a.rel='noopener'}document.body.append(a);a.click();a.remove()}
 function go(t,viaLink){if(!t)return;
