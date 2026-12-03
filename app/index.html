@@ -6,7 +6,7 @@
 <title>Atlas</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Atlas">
 <meta name="theme-color" content="#000000">
 <meta name="format-detection" content="telephone=no">
@@ -94,8 +94,8 @@ form:focus-within{border-color:var(--hi)}
 .sh{position:fixed;inset:auto 0 0;z-index:9;max-width:560px;margin:0 auto;max-height:86vh;overflow:auto;background:#0b0b0c;border:1px solid var(--edge);border-bottom:0;border-radius:18px 18px 0 0;padding:16px 18px calc(var(--sb) + 20px);transform:translateY(105%);transition:transform .25s cubic-bezier(.2,.8,.3,1)}
 .sh.o{transform:none}
 @media(min-width:720px){.sh{inset:50% 0 auto;border:1px solid var(--edge);border-radius:18px;transform:translateY(-45%);opacity:0;pointer-events:none;transition:.2s}.sh.o{transform:translateY(-50%);opacity:1;pointer-events:auto}}
-#sc{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.6);display:none}
-#sc.o{display:block}
+#sc{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .35s}
+#sc.o{opacity:1;pointer-events:auto}
 .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .hd b{font-size:20px}
 .hd button{color:var(--hi);font-weight:600}
@@ -127,6 +127,32 @@ p.n{color:var(--dim);font-size:13.5px;margin:12px 0 0}
 #bk span{flex:1;color:var(--fg)}
 #bk button.s{background:var(--fg);color:#000;font-weight:600;border-radius:14px;padding:6px 12px}
 #bk button.x{color:var(--dim);font-size:18px;padding:0 4px}
+/* ---- Feels like an app ---- */
+html{overscroll-behavior:none;-webkit-text-size-adjust:100%;background:#000}
+body{touch-action:manipulation;overscroll-behavior:none}
+.app,.sh,#setup{-webkit-touch-callout:none}
+.sh{transition:transform .45s cubic-bezier(.32,.72,0,1);will-change:transform;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.sh::before{content:'';display:block;width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.22);margin:-8px auto 12px}
+@media(min-width:720px){.sh::before{display:none}}
+.sh.drag{transition:none}
+.favs em,.tc,#tb,form,.ft button,.seg button,.wps button,#go,.r,.o2,.bar button,h2 button{transition:transform .18s cubic-bezier(.3,.7,.4,1),opacity .18s,background .18s}
+.favs a:active em,.favs button:active em{transform:scale(.9);opacity:.75}
+.tc:active,#tb:active,.ft button:active,.seg button:active,.wps button:active,#go:active{transform:scale(.94)}
+.bar button:active,h2 button:active{opacity:.5}
+.o2:active{background:rgba(255,255,255,.04)}
+.r{position:relative;overflow:hidden;touch-action:pan-y}
+.r .lk,.r .x{background:inherit}
+.r.sw .lk,.r.sw .x{transition:none}
+.r .del{position:absolute;top:0;bottom:0;right:0;width:0;display:flex;align-items:center;justify-content:flex-end;padding-right:16px;background:#ff3b30;color:#fff;font-weight:600;font-size:14px;overflow:hidden;white-space:nowrap}
+.r.gone{transition:height .25s ease,opacity .2s;opacity:0}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.app>*{animation:rise .38s cubic-bezier(.2,.8,.3,1) both}
+.app>main{animation-delay:.04s}.app>.dock{animation-delay:.08s}
+#fm .pv{display:flex;align-items:center;gap:12px;padding:4px 0 12px;border-bottom:1px solid var(--line)}
+#fm .pv em{width:44px;height:44px;border-radius:11px;background:var(--field);display:grid;place-items:center;overflow:hidden;font:600 18px inherit;font-style:normal}
+#fm .pv em img{width:24px;height:24px}
+#fm .pv div{min-width:0}#fm .pv b{display:block}#fm .pv small{color:var(--dim);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 textarea.f{height:96px;resize:none;font-size:13px;font-family:var(--mono)}
 </style>
 </head>
@@ -190,6 +216,13 @@ textarea.f{height:96px;resize:none;font-size:13px;font-family:var(--mono)}
   <div class="ft" id="rSyncWrap" hidden><button id="rSync">Use my sync code</button></div>
   <p class="n" id="rMsg"></p></div>
 <div id="setup"><div class="st" id="stp"></div></div>
+<div class="sh" id="fm"><div class="hd"><b>Favorite</b><button data-c>Done</button></div>
+  <div class="pv" id="fmP"></div>
+  <button class="o2" id="fmO"><span>Open</span><span class="m">→</span></button>
+  <button class="o2" id="fmS"><span>Open in Safari</span><span class="m">↗</span></button>
+  <button class="o2" id="fmC"><span>Copy link</span><span class="m" id="fmCm"></span></button>
+  <button class="o2" id="fmR"><span>Rename</span><span class="m">→</span></button>
+  <button class="o2" id="fmD"><span style="color:#ff453a">Remove</span><span class="m"></span></button></div>
 <div class="sh" id="add"><div class="hd"><b>Add favorite</b><button data-c>Cancel</button></div>
   <form id="af" style="all:unset;display:block"><input class="f" id="an" placeholder="Name"><input class="f" id="au" placeholder="example.com" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">
   <div class="ft"><button class="w" id="as" disabled>Add</button></div></form></div>
@@ -435,6 +468,49 @@ autoClose();
 render();
 maybeRemind();
 if(!ls.g('setupDone',false))openSetup();
+// ---------- Feels like an app ----------
+// A light haptic tap (iOS 18+ gives one when a switch toggles; elsewhere this does nothing).
+const hap=(()=>{let l;return()=>{try{if(!l){l=document.createElement('label');l.id='hp';l.style.cssText='position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';l.innerHTML='<input type="checkbox" switch>';document.body.append(l)}l.click()}catch(e){}}})();
+document.addEventListener('click',e=>{if(e.target.closest('#hp'))return;if(e.target.closest('.o2,.seg button,.wps button,[data-x],#tbNew,.ft .w,#tb'))hap()},true);
+// Sheets: drag the top down to close, like iOS.
+document.querySelectorAll('.sh').forEach(sh=>{let y0=null,dy=0,t0=0;
+  sh.addEventListener('touchstart',e=>{if(innerWidth>=720||sh.scrollTop>0||e.target.closest('input,textarea'))return;y0=e.touches[0].clientY;dy=0;t0=Date.now()},{passive:true});
+  sh.addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy<=0){sh.classList.remove('drag');sh.style.transform='';return}
+    if(sh.scrollTop>0){y0=null;return}sh.classList.add('drag');sh.style.transform=`translateY(${dy}px)`;$('sc').style.opacity=String(Math.max(0,1-dy/400));if(e.cancelable)e.preventDefault()},{passive:false});
+  sh.addEventListener('touchend',()=>{if(y0==null)return;y0=null;sh.classList.remove('drag');$('sc').style.opacity='';
+    const fast=dy>40&&Date.now()-t0<250;sh.style.transform='';if(dy>110||fast){hap();close_()}})});
+// Tabs: swipe left to close.
+function swipeRows(list){let row=null,x0=0,y0=0,dx=0,lock=0;
+  list.addEventListener('touchstart',e=>{const r=e.target.closest('.r');if(!r||!r.querySelector('[data-x]'))return;row=r;x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0;lock=0},{passive:true});
+  list.addEventListener('touchmove',e=>{if(!row)return;const mx=e.touches[0].clientX-x0,my=e.touches[0].clientY-y0;
+    if(!lock){if(Math.abs(mx)<8&&Math.abs(my)<8)return;lock=Math.abs(mx)>Math.abs(my)?1:2}
+    if(lock!==1){row=null;return}if(e.cancelable)e.preventDefault();dx=Math.min(0,mx);row.classList.add('sw');
+    let d=row.querySelector('.del');if(!d){d=document.createElement('span');d.className='del';d.textContent='Close';row.append(d)}
+    row.querySelector('.lk').style.transform=row.querySelector('.x').style.transform=`translateX(${dx}px)`;d.style.width=-dx+'px'},{passive:false});
+  list.addEventListener('touchend',()=>{if(!row)return;const r=row;row=null;r.classList.remove('sw');
+    const lk=r.querySelector('.lk'),x=r.querySelector('.x'),d=r.querySelector('.del');
+    if(dx<-110){hap();r.style.height=r.offsetHeight+'px';lk.style.transition=x.style.transition='transform .2s';lk.style.transform=x.style.transform='translateX(-100%)';if(d)d.style.width='100%';
+      requestAnimationFrame(()=>{r.classList.add('gone');r.style.height='0px'});setTimeout(()=>x.click(),230)}
+    else{lk.style.transition=x.style.transition='transform .25s cubic-bezier(.3,.7,.4,1)';lk.style.transform=x.style.transform='';if(d){d.style.transition='width .25s';d.style.width='0'}
+      setTimeout(()=>{lk.style.transition=x.style.transition='';d&&d.remove()},260);
+      if(Math.abs(dx)>8){const stop=ev=>{ev.preventDefault();ev.stopPropagation()};r.addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>r.removeEventListener('click',stop,true),400)}}})}
+swipeRows($('tl'));swipeRows($('tp'));
+// Favorites: press and hold for a menu.
+let fmI=-1,lpT=0,lpFired=false;
+let lpX=0,lpY=0;
+$('fv').addEventListener('touchstart',e=>{const a=e.target.closest('a[data-f]');if(!a||S.ed)return;lpFired=false;clearTimeout(lpT);lpX=e.touches[0].clientX;lpY=e.touches[0].clientY;
+  lpT=setTimeout(()=>{lpFired=true;hap();fmI=+a.dataset.f;const f=S.fav[fmI];if(!f)return;
+    $('fmP').innerHTML=`<em>${ico(f[1])}</em><div><b>${esc(f[0])}</b><small>${esc(f[1])}</small></div>`;$('fmCm').textContent='';sheet('fm')},480)},{passive:true});
+document.addEventListener('touchend',()=>clearTimeout(lpT),{passive:true,capture:true});
+document.addEventListener('touchmove',e=>{const t=e.touches[0];if(t&&Math.hypot(t.clientX-lpX,t.clientY-lpY)>10)clearTimeout(lpT)},{passive:true,capture:true});
+document.addEventListener('click',e=>{if(lpFired&&!e.target.closest('#hp')){e.preventDefault();e.stopPropagation();lpFired=false}},true);
+document.addEventListener('touchend',e=>{if(lpFired){if(e.cancelable)e.preventDefault();setTimeout(()=>{lpFired=false},450)}},{capture:true,passive:false});
+const favSave=()=>{ls.s('favs',S.fav.map(f=>({name:f[0],url:f[1]})));changed();render()};
+$('fmO').onclick=()=>{const f=S.fav[fmI];close_();if(f)go({k:'u',l:host(f[1]),u:f[1]},true)};
+$('fmS').onclick=()=>{const f=S.fav[fmI];close_();if(f)window.open(f[1],'_blank','noopener')};
+$('fmC').onclick=async()=>{const f=S.fav[fmI];if(!f)return;try{await navigator.clipboard.writeText(f[1]);$('fmCm').textContent='Copied'}catch(e){$('fmCm').textContent='Couldn’t copy'}};
+$('fmR').onclick=()=>{const f=S.fav[fmI];if(!f)return;const n=prompt('Name',f[0]);if(n&&n.trim()){f[0]=n.trim();favSave();close_()}};
+$('fmD').onclick=()=>{if(fmI<0||!S.fav[fmI])return;S.fav.splice(fmI,1);favSave();close_()};
 if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;let rl=0;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=1;location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}
 })();
 </script>
