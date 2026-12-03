@@ -36,8 +36,8 @@ body.mac #tabs{padding-left:80px}
 #prog{position:relative;height:2px;margin-top:-2px;z-index:3}
 #prog i{position:absolute;left:0;top:0;height:2px;background:var(--hi);transition:width .25s,opacity .3s}
 #views{position:relative;height:calc(100% - 83px)}
-webview{position:absolute;inset:0;width:100%;height:100%;background:#fff;visibility:hidden}
-webview.on{visibility:visible}
+webview{position:absolute;inset:0;width:100%;height:100%;background:#fff;display:none}
+webview.on{display:flex}
 #home{position:absolute;inset:0;background:var(--bg);overflow:auto;display:none}
 #home.on{display:block}
 .hw{max-width:680px;margin:0 auto;padding:12vh 28px 40px}
@@ -72,6 +72,32 @@ h2 button{color:var(--hi);font-weight:400}
 .dot{width:20px;height:20px;border-radius:50%;padding:0!important;outline:2px solid transparent;outline-offset:2px}
 .dot.on{outline-color:var(--fg)}
 .row .warn{color:#ff453a}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sp{width:14px;height:14px;flex:none;border-radius:50%;border:2px solid rgba(255,255,255,.14);border-top-color:var(--hi);animation:spin .7s linear infinite;display:inline-block}
+.tab{transition:background .12s,color .12s}
+.tab img{transition:opacity .15s}
+#addr{text-align:left;transition:border-color .15s,background .15s}
+#addr:not(:focus){text-align:center;color:var(--fg)}
+.aw{flex:1;position:relative;display:flex;align-items:center}
+.aw #addr{flex:1}
+#lock{position:absolute;left:20px;width:12px;height:12px;color:var(--faint);pointer-events:none}
+.aw:focus-within #lock{display:none}
+#upd{height:26px;padding:0 11px;margin-right:4px;border-radius:13px;background:var(--hi);color:#fff;font-size:12px;font-weight:600}
+#sug{position:fixed;z-index:20;background:#141416;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:6px;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+.si{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:9px;color:var(--fg)}
+.si.on,.si:hover{background:rgba(255,255,255,.07)}
+.si img,.si svg{width:16px;height:16px;flex:none;border-radius:4px;color:var(--dim)}
+.si .st{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.si .su{color:var(--faint);font-size:12px;flex:none}
+#find{position:absolute;top:10px;right:14px;z-index:5;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;background:#141416;border:1px solid rgba(255,255,255,.1);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+#find[hidden],#sug[hidden],#upd[hidden],#lock[hidden]{display:none}
+#fi{width:190px;height:28px;border:0;background:transparent;outline:0;user-select:text}
+#fc{color:var(--faint);font-size:12px;min-width:40px;text-align:right}
+#fx{width:26px;height:26px;border-radius:7px;color:var(--dim);font-size:16px}
+#fx:hover{background:rgba(255,255,255,.08);color:var(--fg)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;pointer-events:none;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-radius:14px;background:#1c1c1e;border:1px solid rgba(255,255,255,.1);box-shadow:0 14px 40px rgba(0,0,0,.55);transition:opacity .2s,transform .2s;z-index:30;white-space:nowrap}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.1);color:var(--fg);font-weight:600}
 #add{display:none;gap:8px;margin-top:14px}
 #add.on{display:flex}
 #add input{flex:1;height:36px;border-radius:9px;border:1px solid var(--line);background:var(--field);padding:0 12px;outline:0;user-select:text}
@@ -84,11 +110,13 @@ h2 button{color:var(--hi);font-weight:400}
   <button class="b" id="back" title="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
   <button class="b" id="fwd" title="Forward"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
   <button class="b" id="rel" title="Reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>
-  <input id="addr" placeholder="Search or type a URL" spellcheck="false" autocomplete="off">
+  <div class="aw"><svg id="lock" hidden viewBox="0 0 24 24" fill="currentColor"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg><input id="addr" placeholder="Search or type a URL" spellcheck="false" autocomplete="off"></div>
+  <button id="upd" hidden title="A newer Atlas is out">Update</button>
   <button class="b" id="star" title="Add to favorites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z"/></svg></button>
 </div>
 <div id="prog"><i></i></div>
 <div id="views">
+  <div id="find" hidden><input id="fi" placeholder="Find on page" spellcheck="false"><span id="fc"></span><button id="fx" title="Close">×</button></div>
   <div id="home"><div class="hw">
     <div class="hl"><img src="icon.png" alt="">Atlas</div>
     <input class="hs" id="hs" placeholder="Search or type a URL" spellcheck="false" autocomplete="off">
@@ -99,6 +127,8 @@ h2 button{color:var(--hi);font-weight:400}
     <div id="set"></div>
   </div></div>
 </div>
+<div id="sug" hidden></div>
+<div id="toast"></div>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Atlas for Windows and Mac: a small tabbed browser. The window is a black shell (ui/index.html);
 // each tab is a <webview>. This file sets up the window, menus, shortcuts and ad blocking.
-const { app, BrowserWindow, Menu, session, shell, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, session, shell, ipcMain, clipboard, net } = require('electron');
 const path = require('path');
 
 // Identify as plain Chrome so sites (like Google sign-in) treat Atlas as a normal browser.
@@ -20,7 +20,8 @@ const BLOCKED = [
   'teads.tv', 'indexww.com', 'bidswitch.net', 'mathtag.com', 'crwdcntrl.net', 'demdex.net',
   'omtrdc.net', 'adsafeprotected.com', 'clarity.ms'
 ];
-const isBlocked = (host) => BLOCKED.some((d) => host === d || host.endsWith('.' + d));
+// Only requests to these hosts ever reach the blocker, so normal pages pay nothing for it.
+const BLOCK_PATTERNS = BLOCKED.flatMap((d) => [`*://${d}/*`, `*://*.${d}/*`]);
 
 let win;
 
@@ -35,6 +36,7 @@ function createWindow() {
     minWidth: 520,
     minHeight: 400,
     backgroundColor: '#000000',
+    show: false,
     title: 'Atlas',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     autoHideMenuBar: true,
@@ -47,6 +49,7 @@ function createWindow() {
       spellcheck: false
     }
   });
+  win.once('ready-to-show', () => win.show());
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
 }
 
@@ -62,7 +65,45 @@ app.on('web-contents-created', (_e, contents) => {
   contents.on('will-navigate', (event, url) => {
     if (!/^(https?|about|data|blob|file):/i.test(url)) { event.preventDefault(); shell.openExternal(url); }
   });
+  contents.on('context-menu', (_e, p) => contextMenu(contents, p));
 });
+
+// Right-click menu inside pages.
+function contextMenu(wc, p) {
+  const items = [];
+  const nh = wc.navigationHistory || wc;
+  const sep = () => { if (items.length && items[items.length - 1].type !== 'separator') items.push({ type: 'separator' }); };
+  if (p.linkURL && /^https?:/i.test(p.linkURL)) {
+    items.push({ label: 'Open Link in New Tab', click: () => send('open-tab', p.linkURL) });
+    items.push({ label: 'Copy Link', click: () => clipboard.writeText(p.linkURL) });
+    sep();
+  }
+  if (p.mediaType === 'image' && p.srcURL) {
+    items.push({ label: 'Open Image in New Tab', click: () => send('open-tab', p.srcURL) });
+    items.push({ label: 'Copy Image', click: () => wc.copyImageAt(p.x, p.y) });
+    items.push({ label: 'Save Image', click: () => wc.downloadURL(p.srcURL) });
+    sep();
+  }
+  if (p.isEditable) {
+    items.push({ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' });
+    sep();
+  } else if (p.selectionText && p.selectionText.trim()) {
+    const text = p.selectionText.trim();
+    items.push({ role: 'copy' });
+    items.push({ label: `Search for “${text.length > 30 ? text.slice(0, 30) + '…' : text}”`, click: () => send('search-tab', text) });
+    sep();
+  }
+  if (!p.linkURL && !p.isEditable && !p.selectionText) {
+    items.push({ label: 'Back', enabled: nh.canGoBack(), click: () => nh.goBack() });
+    items.push({ label: 'Forward', enabled: nh.canGoForward(), click: () => nh.goForward() });
+    items.push({ label: 'Reload', click: () => wc.reload() });
+    sep();
+    items.push({ label: 'Copy Page Address', click: () => clipboard.writeText(wc.getURL()) });
+    sep();
+  }
+  items.push({ label: 'Inspect', click: () => wc.inspectElement(p.x, p.y) });
+  Menu.buildFromTemplate(items).popup({ window: win });
+}
 
 function buildMenu() {
   const mac = process.platform === 'darwin';
@@ -78,6 +119,7 @@ function buildMenu() {
         { label: 'Close Tab', accelerator: 'CmdOrCtrl+W', click: cmd('close-tab') },
         { type: 'separator' },
         { label: 'Open Location', accelerator: 'CmdOrCtrl+L', click: cmd('focus-address') },
+        { label: 'Find on Page', accelerator: 'CmdOrCtrl+F', click: cmd('find') },
         ...(mac ? [] : [{ type: 'separator' }, { role: 'quit' }])
       ]
     },
@@ -108,18 +150,46 @@ function buildMenu() {
 let blockAds = true;
 
 function setUpBlocking(ses) {
-  ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
-    let block = false;
-    try {
-      if (blockAds && details.resourceType !== 'mainFrame') block = isBlocked(new URL(details.url).hostname);
-    } catch {}
-    callback({ cancel: block });
+  ses.webRequest.onBeforeRequest({ urls: BLOCK_PATTERNS }, (details, callback) => {
+    callback({ cancel: blockAds && details.resourceType !== 'mainFrame' });
+  });
+  // Downloads go straight to the Downloads folder, no dialog.
+  ses.on('will-download', (_e, item) => {
+    const dir = app.getPath('downloads');
+    const name = item.getFilename();
+    let target = path.join(dir, name), n = 1;
+    const fs = require('fs');
+    while (fs.existsSync(target)) { const ext = path.extname(name); target = path.join(dir, `${path.basename(name, ext)} (${n++})${ext}`); }
+    item.setSavePath(target);
+    send('download', { state: 'start', name: path.basename(target) });
+    item.once('done', (_ev, state) => send('download', { state, name: path.basename(target), path: target }));
   });
 }
 
 ipcMain.handle('private-partition', () => 'atlas-private-' + Date.now());
 ipcMain.on('set-block-ads', (_e, on) => { blockAds = !!on; });
 ipcMain.handle('clear-data', () => session.fromPartition('persist:atlas').clearStorageData());
+ipcMain.on('show-file', (_e, p) => { if (typeof p === 'string') shell.showItemInFolder(p); });
+
+// Search suggestions (fetched here so the page needs no network access of its own).
+ipcMain.handle('suggest', async (_e, q) => {
+  try {
+    const r = await net.fetch('https://duckduckgo.com/ac/?type=list&q=' + encodeURIComponent(String(q).slice(0, 200)));
+    const j = await r.json();
+    const list = Array.isArray(j) && Array.isArray(j[1]) ? j[1] : Array.isArray(j) ? j.map((x) => x && x.phrase).filter(Boolean) : [];
+    return list.slice(0, 6);
+  } catch { return []; }
+});
+
+// Tell the window when a newer build is out.
+ipcMain.handle('check-update', async () => {
+  try {
+    const mine = require('./build.json').sha;
+    const r = await net.fetch('https://api.github.com/repos/Ninebolt-Studios/Atlas-Browser/releases/tags/atlas-desktop', { headers: { 'User-Agent': 'Atlas' } });
+    const j = await r.json();
+    return !!(mine && j.target_commitish && j.target_commitish !== mine);
+  } catch { return false; }
+});
 
 app.whenReady().then(() => {
   setUpBlocking(session.fromPartition('persist:atlas'));

@@ -20,7 +20,7 @@
   const S = {
     engine: ENGINES[store.get('engine')] ? store.get('engine') : 'ddg',
     favs: store.get('favs', [['Wikipedia', 'https://en.wikipedia.org'], ['YouTube', 'https://www.youtube.com'], ['GitHub', 'https://github.com'], ['Ninebolt', 'https://ninebolt-studios.github.io/Ninebolt-Studios-Website/']]),
-    tabs: [], cur: null, closed: [], editing: false,
+    tabs: [], cur: null, closed: [], editing: false, hist: store.get('hist', []),
     blockAds: store.get('blockAds', true), restore: store.get('restore', true), accent: store.get('accent', 'blue'),
     zoom: store.get('zoom', 1), tabWidth: store.get('tabWidth', 'm')
   };
@@ -48,9 +48,9 @@
 
   // ---------- Tabs ----------
   let nextId = 1;
-  async function newTab(url, { priv = false, focus = true } = {}) {
-    const tab = { id: nextId++, url: url || '', title: '', favicon: '', priv, loading: false, view: null };
-    if (url) createView(tab, await partitionFor(priv));
+  async function newTab(url, { priv = false, focus = true, title = '' } = {}) {
+    if (priv) await partitionFor(true);
+    const tab = { id: nextId++, url: url || '', title, favicon: '', priv, loading: false, view: null, used: Date.now() };
     S.tabs.splice(S.cur ? S.tabs.indexOf(current()) + 1 : S.tabs.length, 0, tab);
     if (focus) select(tab.id);
     render(); save();
@@ -70,10 +70,11 @@
     v.addEventListener('dom-ready', () => { if (!v.dataset.z) { v.dataset.z = 1; try { v.setZoomFactor(S.zoom); } catch {} } });
     v.src = tab.url;
     tab.view = v;
-    const upd = () => { if (tab.id === S.cur) toolbar(); renderTabs(); };
-    v.addEventListener('page-title-updated', (e) => { tab.title = e.title; upd(); save(); });
+    const upd = render;
+    v.addEventListener('page-title-updated', (e) => { tab.title = e.title; if (!tab.priv) addHist(tab.url, e.title); upd(); save(); });
     v.addEventListener('page-favicon-updated', (e) => { tab.favicon = e.favicons && e.favicons[0] || ''; upd(); });
-    v.addEventListener('did-navigate', (e) => { tab.url = e.url; tab.favicon = ''; upd(); save(); });
+    v.addEventListener('did-navigate', (e) => { tab.url = e.url; tab.favicon = ''; if (!tab.priv) addHist(e.url, ''); upd(); save(); });
+    v.addEventListener('found-in-page', (e) => { if (tab.id === S.cur && e.result) $('fc').textContent = e.result.matches ? `${e.result.activeMatchOrdinal}/${e.result.matches}` : 'No matches'; });
     v.addEventListener('did-navigate-in-page', (e) => { if (e.isMainFrame) { tab.url = e.url; upd(); save(); } });
     v.addEventListener('did-start-loading', () => { tab.loading = true; upd(); progress(); });
     v.addEventListener('did-stop-loading', () => { tab.loading = false; upd(); progress(); });
@@ -87,8 +88,11 @@
   }
   const current = () => S.tabs.find((t) => t.id === S.cur);
   function select(id) {
+    if (S.cur !== id) closeFind();
     S.cur = id;
     const t = current();
+    if (t) t.used = Date.now();
+    if (t && t.url && !t.view) createView(t, t.priv ? privPart : 'persist:atlas');
     S.tabs.forEach((x) => x.view && x.view.classList.toggle('on', x === t && !!x.url));
     $('home').classList.toggle('on', !t || !t.url);
     document.body.classList.toggle('priv', !!(t && t.priv));
@@ -105,31 +109,72 @@
     if (S.cur === id) select(S.tabs[Math.min(i, S.tabs.length - 1)].id);
     render(); save();
   }
+  let histTimer = 0;
+  function addHist(u, t) {
+    if (!/^https?:/i.test(u || '')) return;
+    const old = S.hist.findIndex((h) => h.u === u);
+    const prev = old >= 0 ? S.hist.splice(old, 1)[0] : null;
+    S.hist.unshift({ u, t: t || (prev && prev.t) || '' });
+    if (S.hist.length > 400) S.hist.length = 400;
+    clearTimeout(histTimer); histTimer = setTimeout(() => store.set('hist', S.hist), 800);
+  }
+  // Tabs you haven't looked at for 20 minutes let go of their memory; they reload when you open them.
+  setInterval(() => {
+    const now = Date.now();
+    for (const t of S.tabs) {
+      if (t.id === S.cur || !t.view || now - (t.used || now) < 20 * 60e3) continue;
+      try { if (t.view.isCurrentlyAudible()) continue; } catch {}
+      t.view.remove(); t.view = null; t.loading = false;
+    }
+  }, 60e3);
   function save() {
     store.set('session', S.tabs.filter((t) => !t.priv && t.url).map((t) => ({ url: t.url, title: t.title })));
   }
 
   // ---------- Drawing ----------
+  const tabEls = new Map();
   function renderTabs() {
-    const box = $('tabs'), plus = $('plus');
-    box.querySelectorAll('.tab').forEach((n) => n.remove());
-    for (const t of S.tabs) {
-      const el = document.createElement('div');
-      el.className = 'tab' + (t.id === S.cur ? ' on' : '') + (t.priv ? ' priv' : '');
-      el.dataset.id = t.id;
+    const box = $('tabs');
+    const live = new Set(S.tabs.map((t) => t.id));
+    for (const [id, el] of tabEls) if (!live.has(id)) { el.remove(); tabEls.delete(id); }
+    let ref = $('plus');
+    for (let i = S.tabs.length - 1; i >= 0; i--) {
+      const t = S.tabs[i];
+      let el = tabEls.get(t.id);
+      if (!el) { el = document.createElement('div'); el.dataset.id = t.id; tabEls.set(t.id, el); }
+      const cls = 'tab' + (t.id === S.cur ? ' on' : '') + (t.priv ? ' priv' : '');
+      if (el.className !== cls) el.className = cls;
       const title = t.title || (t.url ? host(t.url) : 'New Tab');
-      const ic = t.url ? `<img src="${esc(t.favicon || icon(t.url))}" alt="" onerror="this.outerHTML='<span class=lt>${esc((host(t.url)[0] || '•').toUpperCase())}</span>'">` : '<span class="lt">+</span>';
-      el.innerHTML = `${t.loading ? '<span class="lt">…</span>' : ic}<span class="tt">${esc(title)}</span><button class="x" title="Close tab">×</button>`;
-      el.title = title;
-      box.insertBefore(el, plus);
+      const src = t.url ? (t.favicon || icon(t.url)) : '';
+      const sig = (t.loading ? 1 : 0) + '|' + src + '|' + title;
+      if (el._sig !== sig) {
+        el._sig = sig;
+        const ic = t.loading ? '<span class="sp"></span>'
+          : t.url ? `<img src="${esc(src)}" alt="" onerror="this.outerHTML='<span class=lt>${esc((host(t.url)[0] || '•').toUpperCase())}</span>'">` : '<span class="lt">+</span>';
+        el.innerHTML = `${ic}<span class="tt">${esc(title)}</span><button class="x" title="Close tab">×</button>`;
+        el.title = title;
+      }
+      if (el.nextSibling !== ref || el.parentNode !== box) box.insertBefore(el, ref);
+      ref = el;
     }
+  }
+  // What the address bar shows when you're not typing: the site, or your search words.
+  function pretty(u) {
+    try {
+      const x = new URL(u);
+      if (!/^https?:$/.test(x.protocol)) return u;
+      const q = x.searchParams.get('q') || x.searchParams.get('query') || x.searchParams.get('search_query');
+      if (q && /(duckduckgo|google|bing|brave|startpage|ecosia|youtube)\./.test(x.hostname) && /search|results|^\/$/.test(x.pathname)) return q;
+      return x.hostname.replace(/^www\./, '');
+    } catch { return u; }
   }
   function toolbar() {
     const t = current(), v = t && t.view && t.url ? t.view : null;
     let back = false, fwd = false;
     try { back = !!v && v.canGoBack(); fwd = !!v && v.canGoForward(); } catch {}
     $('back').disabled = !back; $('fwd').disabled = !fwd; $('rel').disabled = !v;
-    if (document.activeElement !== $('addr')) $('addr').value = t && t.url ? t.url : '';
+    if (document.activeElement !== $('addr')) $('addr').value = t && t.url ? pretty(t.url) : '';
+    $('lock').hidden = !(t && t.url && t.url.startsWith('https:'));
     $('star').style.color = t && t.url && S.favs.some((f) => f[1] === t.url) ? 'var(--hi)' : '';
     document.title = t && t.title ? t.title + ' — Atlas' : 'Atlas';
   }
@@ -139,12 +184,17 @@
     bar.style.width = t && t.loading ? '70%' : '100%';
     if (!(t && t.loading)) setTimeout(() => { bar.style.width = '0'; }, 300);
   }
+  let homeSig = '';
   function renderHome() {
+    const sig = JSON.stringify(S.favs) + S.editing + S.engine;
+    if (sig !== homeSig) {
+    homeSig = sig;
     $('favs').classList.toggle('ed', S.editing);
     $('favs').innerHTML = S.favs.map((f, i) => `<button class="fv" data-i="${i}"><em><img src="${esc(icon(f[1]))}" alt="" onerror="this.outerHTML='${esc((f[0][0] || '•').toUpperCase())}'"></em><span>${S.editing ? 'Remove' : esc(f[0])}</span></button>`).join('')
       + '<button class="fv" data-i="+"><em>+</em><span>Add</span></button>';
     $('ed').textContent = S.editing ? 'Done' : 'Edit';
     $('eng').innerHTML = Object.keys(ENGINES).map((k) => `<option value="${k}"${k === S.engine ? ' selected' : ''}>${ENGINES[k][0]}</option>`).join('');
+    }
     const t = current();
     $('pv').classList.toggle('on', !!(t && t.priv));
     $('pv').textContent = t && t.priv ? 'Private tab: on' : 'Private tab';
@@ -162,7 +212,96 @@
       `<div class="row"><div>Clear cookies & site data<small>Signs you out of websites.</small></div><button class="warn" id="clr">Clear</button></div>` +
       `<div class="row"><div>Reset Atlas<small>Favorites and settings go back to default.</small></div><button class="warn" id="rst">Reset</button></div>`;
   }
-  function render() { renderTabs(); toolbar(); renderHome(); }
+  let rq = 0;
+  function render() {
+    if (rq) return;
+    rq = requestAnimationFrame(() => { rq = 0; renderTabs(); toolbar(); renderHome(); });
+  }
+
+  // ---------- Suggestions (address bar and home search) ----------
+  let sugSeq = 0, sugSel = -1, sugItems = [], sugFor = null, sugTimer = 0;
+  function hideSug() { $('sug').hidden = true; sugItems = []; sugSel = -1; sugFor = null; }
+  function drawSug() {
+    const box = $('sug');
+    if (!sugFor || !sugItems.length) { box.hidden = true; return; }
+    const r = sugFor.getBoundingClientRect();
+    box.style.left = r.left + 'px'; box.style.top = (r.bottom + 6) + 'px'; box.style.width = Math.max(r.width, 320) + 'px';
+    box.innerHTML = sugItems.map((it, i) => `<div class="si${i === sugSel ? ' on' : ''}" data-i="${i}">${it.u
+      ? `<img src="${esc(icon(it.u))}" alt=""><span class="st">${esc(it.t)}</span><span class="su">${esc(host(it.u))}</span>`
+      : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span class="st">${esc(it.t)}</span>`}</div>`).join('');
+    box.hidden = false;
+  }
+  function suggest(inp) {
+    const q = inp.value.trim(), ql = q.toLowerCase();
+    sugFor = inp; sugSel = -1;
+    if (!q) { hideSug(); return; }
+    const seen = new Set(), local = [];
+    for (const x of [...S.favs.map((f) => ({ t: f[0], u: f[1] })), ...S.hist]) {
+      const key = x.u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+      if (local.length >= 3 || seen.has(key)) continue;
+      if (x.u.toLowerCase().includes(ql) || (x.t || '').toLowerCase().includes(ql)) { seen.add(key); local.push({ t: x.t || host(x.u), u: x.u }); }
+    }
+    sugItems = local; drawSug();
+    clearTimeout(sugTimer);
+    const seq = ++sugSeq;
+    sugTimer = setTimeout(async () => {
+      const remote = A.suggest ? await A.suggest(q) : [];
+      if (seq !== sugSeq || sugFor !== inp) return;
+      sugItems = [...local, ...remote.filter((r) => r.toLowerCase() !== ql).slice(0, 6 - local.length).map((t) => ({ t }))];
+      drawSug();
+    }, 90);
+  }
+  function sugKeys(e, inp) {
+    if ($('sug').hidden || !sugItems.length) return false;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const n = sugItems.length;
+      sugSel = e.key === 'ArrowDown' ? (sugSel + 1 >= n ? -1 : sugSel + 1) : (sugSel - 1 < -1 ? n - 1 : sugSel - 1);
+      drawSug(); return true;
+    }
+    if (e.key === 'Enter' && sugSel >= 0) { e.preventDefault(); pick(sugItems[sugSel], inp); return true; }
+    if (e.key === 'Escape') { hideSug(); return false; }
+    return false;
+  }
+  function pick(it, inp) { hideSug(); go(it.u || it.t); inp.value = ''; inp.blur(); }
+  $('sug').addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    const row = e.target.closest('.si'); if (!row || !sugFor) return;
+    pick(sugItems[+row.dataset.i], sugFor);
+  });
+
+  // ---------- Find on page ----------
+  function openFind() {
+    const t = current(); if (!t || !t.view) return;
+    $('find').hidden = false; $('fi').focus(); $('fi').select();
+    if ($('fi').value) t.view.findInPage($('fi').value);
+  }
+  function closeFind() {
+    if ($('find').hidden) return;
+    $('find').hidden = true; $('fc').textContent = '';
+    const t = current(); try { t && t.view && t.view.stopFindInPage('clearSelection'); } catch {}
+  }
+  $('fi').addEventListener('input', () => { const t = current(); if (!t || !t.view) return; if ($('fi').value) t.view.findInPage($('fi').value); else { t.view.stopFindInPage('clearSelection'); $('fc').textContent = ''; } });
+  $('fi').addEventListener('keydown', (e) => {
+    const t = current();
+    if (e.key === 'Enter' && t && t.view && $('fi').value) t.view.findInPage($('fi').value, { findNext: true, forward: !e.shiftKey });
+    if (e.key === 'Escape') closeFind();
+  });
+  $('fx').onclick = closeFind;
+
+  // ---------- Downloads ----------
+  let toastTimer = 0;
+  function toast(html, ms = 6000) {
+    $('toast').innerHTML = html; $('toast').classList.add('on');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), ms);
+  }
+  let lastDl = '';
+  if (A.onDownload) A.onDownload((d) => {
+    if (d.state === 'start') toast(`<span class="sp"></span>Downloading ${esc(d.name)}…`, 60e3);
+    else if (d.state === 'completed') { lastDl = d.path; toast(`Downloaded ${esc(d.name)}<button id="showdl">Show</button>`); }
+    else toast(`Download failed: ${esc(d.name)}`);
+  });
+  $('toast').addEventListener('click', (e) => { if (e.target.id === 'showdl' && A.showFile) A.showFile(lastDl); });
 
   // ---------- Events ----------
   $('plus').onclick = () => newTab();
@@ -176,12 +315,22 @@
   $('fwd').onclick = () => { const t = current(); t && t.view && t.view.goForward(); };
   $('rel').onclick = () => { const t = current(); t && t.view && (t.loading ? t.view.stop() : t.view.reload()); };
   const go = (text) => { const u = resolve(text); if (!u) return; const t = current() || null; if (t) load(t, u); else newTab(u); };
-  $('addr').addEventListener('focus', () => setTimeout(() => $('addr').select(), 0));
+  $('addr').addEventListener('focus', () => { const t = current(); $('addr').value = t && t.url ? t.url : ''; setTimeout(() => $('addr').select(), 0); });
+  $('addr').addEventListener('blur', () => { hideSug(); toolbar(); });
+  $('addr').addEventListener('input', () => suggest($('addr')));
   $('addr').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { go($('addr').value); $('addr').blur(); }
-    if (e.key === 'Escape') { toolbar(); $('addr').blur(); }
+    if (sugKeys(e, $('addr'))) return;
+    if (e.key === 'Enter') { hideSug(); go($('addr').value); $('addr').blur(); }
+    if (e.key === 'Escape') { hideSug(); $('addr').blur(); }
   });
-  $('hs').addEventListener('keydown', (e) => { if (e.key === 'Enter') { go($('hs').value); $('hs').value = ''; } });
+  $('hs').addEventListener('input', () => suggest($('hs')));
+  $('hs').addEventListener('blur', hideSug);
+  $('hs').addEventListener('keydown', (e) => {
+    if (sugKeys(e, $('hs'))) return;
+    if (e.key === 'Enter') { hideSug(); go($('hs').value); $('hs').value = ''; }
+  });
+  window.addEventListener('resize', () => { if (!$('sug').hidden) drawSug(); });
+  $('upd').onclick = () => newTab('https://atlas.browser-atlas.workers.dev/#get');
   $('star').onclick = () => {
     const t = current(); if (!t || !t.url) return;
     const i = S.favs.findIndex((f) => f[1] === t.url);
@@ -223,6 +372,7 @@
       case 'close-tab': if (t) close(t.id); break;
       case 'reopen': if (S.closed.length) newTab(S.closed.pop()); break;
       case 'focus-address': $('addr').focus(); break;
+      case 'find': openFind(); break;
       case 'reload': $('rel').click(); break;
       case 'back': $('back').click(); break;
       case 'forward': $('fwd').click(); break;
@@ -237,12 +387,14 @@
     }
   });
   A.onOpenTab((url) => newTab(url, { priv: !!(current() && current().priv) }));
+  if (A.onSearchTab) A.onSearchTab((text) => newTab(ENGINES[S.engine][1] + encodeURIComponent(text), { priv: !!(current() && current().priv) }));
 
   // ---------- Start: bring back last session's tabs ----------
   (async () => {
     const saved = S.restore ? store.get('session', []) : [];
-    for (const s of saved) { const t = await newTab(s.url, { focus: false }); t.title = s.title || ''; }
+    for (const s of saved) await newTab(s.url, { focus: false, title: s.title || '' });
     if (S.tabs.length) select(S.tabs[S.tabs.length - 1].id); else await newTab();
     render();
+    setTimeout(async () => { if (A.checkUpdate && await A.checkUpdate()) $('upd').hidden = false; }, 4000);
   })();
 })();
