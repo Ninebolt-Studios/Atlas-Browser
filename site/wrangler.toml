@@ -1,0 +1,8 @@
+# The Atlas website + web app, served by Cloudflare from the files the deploy step gathers into ./public
+name = "atlas"
+compatibility_date = "2024-11-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+not_found_handling = "404-page"
