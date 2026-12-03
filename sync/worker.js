@@ -1,7 +1,7 @@
 // Atlas Sync: stores one encrypted "vault" per sync code.
 // The browser encrypts everything with a key made from the sync code before sending it,
 // and sends only a hash of the code as the vault id, so this server can't read anything.
-const ORIGINS = [/^https:\/\/ninebolt-studios\.github\.io$/, /^https:\/\/atlas\.asherconover9\.workers\.dev$/, /^https:\/\/atlas-ninebolt\.netlify\.app$/, /^http:\/\/localhost(:\d+)?$/];
+const ORIGINS = [/^https:\/\/ninebolt-studios\.github\.io$/, /^https:\/\/atlas\.[a-z0-9-]+\.workers\.dev$/, /^https:\/\/(atlas|atlasbrowser|atlas-browser)[a-z0-9-]*\.pages\.dev$/, /^https:\/\/atlas-ninebolt\.netlify\.app$/, /^http:\/\/localhost(:\d+)?$/];
 const MAX_BYTES = 2_000_000;
 
 function cors(req) {
