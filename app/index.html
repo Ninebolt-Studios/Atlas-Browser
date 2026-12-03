@@ -154,12 +154,100 @@ body{touch-action:manipulation;overscroll-behavior:none}
 #fm .pv div{min-width:0}#fm .pv b{display:block}#fm .pv small{color:var(--dim);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 textarea.f{height:96px;resize:none;font-size:13px;font-family:var(--mono)}
+
+/* ================= Atlas 2 · Glass ================= */
+:root{--glass:rgba(255,255,255,.09);--glass2:rgba(255,255,255,.14);--rim:rgba(255,255,255,.18);--blur:saturate(180%) blur(28px);--r:22px;--round:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;--sh:0 10px 40px rgba(0,0,0,.28)}
+body,body.wp{background:transparent}
+#wp{background:#05060a}
+#wp::after{background:linear-gradient(rgba(0,0,0,calc(var(--dimw,0) + .08)),rgba(0,0,0,calc(var(--dimw,0) + .22)))}
+.gl,form,#tb,.tc,.favs em,#tw,#sg,.bar button,#bk,.sh,.st .card,#fm .pv em{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:.5px solid var(--rim);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),var(--sh)}
+body.wp form,body.wp #tb,body.wp .tc{background:var(--glass)}
+.app{padding-top:calc(var(--st) + 14px)}
+.top{font:700 15px var(--round);letter-spacing:.01em;color:rgba(255,255,255,.75)}
+.top img{width:22px;height:22px;border-radius:6px}
+#clk{text-align:center;padding:4vh 0 2vh;text-shadow:0 2px 18px rgba(0,0,0,.25)}
+#clk b{display:block;font:600 clamp(64px,19vw,104px)/1 var(--round);letter-spacing:-.04em;color:rgba(255,255,255,.94)}
+#clk span{display:block;margin-top:6px;font:600 17px var(--round);color:rgba(255,255,255,.72)}
+main{padding-top:0}
+h2{font:600 13px var(--round);text-transform:uppercase;letter-spacing:.06em;color:rgba(255,255,255,.6);margin:22px 6px 8px}
+h2 button{text-transform:none;letter-spacing:0;font-size:14px;color:#fff;opacity:.85}
+#tw{border-radius:var(--r);padding:2px 0;margin-top:2px}
+#tw h2{margin:12px 16px 2px}
+#tp{padding:0 6px}
+#tp .r{border-color:rgba(255,255,255,.08);border-radius:14px}
+#tp .r:last-child{border:0}
+#tp .r>.lk{padding:11px 10px}
+.r i{width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.12)}
+.r .x{color:rgba(255,255,255,.45)}
+.r .lk,.r .x{background:transparent}
+.favs{gap:18px 10px;padding-top:4px}
+.favs button,.favs a{color:rgba(255,255,255,.85);font-size:12px;font-weight:500;text-shadow:0 1px 4px rgba(0,0,0,.4)}
+.favs em{width:62px;height:62px;border-radius:18px;font:600 22px var(--round)}
+.favs em img{width:32px;height:32px;border-radius:7px}
+.favs .add em{background:rgba(255,255,255,.05);border-style:dashed}
+.dock{background:none;padding-top:12px}
+form{height:54px;border-radius:27px;padding:0 6px 0 18px}
+form:focus-within{border-color:rgba(255,255,255,.4);background:var(--glass2)}
+#q{font:500 17px var(--round)}
+#q::placeholder{color:rgba(255,255,255,.5)}
+#go{width:42px;height:42px;border-radius:21px;background:#fff;color:#000}
+#tb{width:54px;height:54px;border-radius:27px;font:700 15px var(--round)}
+.tc{height:36px;border-radius:18px}
+.tc.cur{background:var(--glass2);border-color:rgba(255,255,255,.45)}
+.tc i{background:rgba(255,255,255,.12)}
+.bar{justify-content:center;gap:8px;padding:12px 0 0}
+.bar button{height:34px;padding:0 14px;border-radius:17px;font:600 13.5px var(--round);color:rgba(255,255,255,.85);box-shadow:none}
+.bar .on{color:#fff;background:var(--hi);border-color:transparent}
+#sg{border-radius:20px;padding:4px 14px}
+#sg .r{border-color:rgba(255,255,255,.08)}
+/* Sheets: frosted cards */
+.sh{background:rgba(28,28,32,.55);-webkit-backdrop-filter:saturate(180%) blur(40px);backdrop-filter:saturate(180%) blur(40px);border-radius:30px 30px 0 0;padding:18px 16px calc(var(--sb) + 22px)}
+@media(min-width:720px){.sh{border-radius:30px}}
+.sh::before{background:rgba(255,255,255,.35)}
+#sc{background:rgba(0,0,0,.3)}
+.hd{padding:0 6px 8px}
+.hd b{font:700 22px var(--round)}
+.hd button{height:32px;padding:0 14px;border-radius:16px;background:rgba(255,255,255,.14);color:#fff;font:600 14px var(--round)}
+#en,#sy,.grp{background:rgba(255,255,255,.07);border-radius:18px;padding:0 14px;margin:0 0 6px;border:.5px solid rgba(255,255,255,.08)}
+#en .o2,#sy .o2,.grp .o2{border-color:rgba(255,255,255,.08)}
+#en .o2:last-child,#sy .o2:last-child,.grp .o2:last-child{border:0}
+.sec{margin:20px 8px 8px;font:600 12.5px var(--round);text-transform:uppercase;letter-spacing:.06em;color:rgba(255,255,255,.5)}
+.sh .lbl,.sh p.n{margin-left:8px;margin-right:8px}
+.sh .seg,.sh .wps{border:0;padding:8px 6px 6px}
+.seg button{background:rgba(255,255,255,.1);border:.5px solid rgba(255,255,255,.12);border-radius:16px;font-weight:500}
+.seg button.on{background:#fff;color:#000;border-color:#fff}
+.seg button.sw.on{background:inherit}
+.wps button{width:52px;height:52px;border-radius:16px;border:.5px solid rgba(255,255,255,.2)}
+.wps .on{outline:2.5px solid #fff;outline-offset:2px}
+.wps .ph{background:rgba(255,255,255,.1)}
+.ft button{height:50px;border-radius:25px;background:rgba(255,255,255,.12);border:.5px solid rgba(255,255,255,.14);font-family:var(--round)}
+.ft .w{background:#fff;color:#000}
+.f{border-color:rgba(255,255,255,.12)}
+#tl{background:rgba(255,255,255,.07);border-radius:18px;padding:0 8px}
+#tl .r{border-color:rgba(255,255,255,.08)}#tl .r:last-child{border:0}
+#tl .r>.lk{padding:12px 6px}
+/* Setup: one glass card over the wallpaper */
+#setup{background:rgba(0,0,0,.15)}
+#setup.o{display:flex;align-items:center;justify-content:center;padding:calc(var(--st) + 24px) 16px calc(var(--sb) + 24px)}
+body:has(#setup.o) .app{visibility:hidden}
+.st{min-height:0;width:100%;max-width:440px;margin:auto;padding:30px 24px 24px;border-radius:34px;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:.5px solid var(--rim);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 30px 80px rgba(0,0,0,.35)}
+.st .pg{flex:none}
+.st .ft button{flex:none}
+.st h1{font:700 30px/1.12 var(--round);letter-spacing:-.02em}
+.st p{color:rgba(255,255,255,.72)}
+.st .dots i{background:rgba(255,255,255,.25)}.st .dots i.on{background:#fff}
+.st .o2{border-color:rgba(255,255,255,.1)}
+.st .f{border-color:rgba(255,255,255,.15)}
+.st .lnk{color:rgba(255,255,255,.7)}
+#bk{border-radius:20px}
+#bk button.s{background:#fff}
 </style>
 </head>
 <body>
 <div id="wp"></div>
 <div class="app">
   <div class="top"><img src="atlas-192.png" alt="">Atlas<span class="pv m" id="pv" hidden>Private</span></div>
+  <div id="clk"><b id="ckT"></b><span id="ckD"></span></div>
   <main>
     <div id="tw"><h2>Tabs<button id="all"></button></h2><ul id="tp"></ul></div>
     <div id="fw"><h2>Favorites<button id="ed">Edit</button></h2>
@@ -235,11 +323,11 @@ const ls={g(k,d){try{const v=localStorage.getItem('kite.'+k);return v==null?d:JS
 const $=id=>document.getElementById(id),q=$('q');
 const oldFav=ls.g('favs',null);
 const S={e:E[ls.g('engine')]?ls.g('engine'):'ddg',fav:oldFav?oldFav.map(f=>[f.name,f.url]):FAV,tabs:ls.g('tabs',[]),pt:[],hist:ls.g('recent',[]),p:ls.g('private',false),
-  wp:ls.g('wp','black'),accent:ls.g('accent','blue'),textSize:ls.g('textSize','m'),tabBar:ls.g('tabBar',true),homeTabs:ls.g('homeTabs',true),homeFavs:ls.g('homeFavs',true),autoClose:ls.g('autoClose','never'),cloud:true,autoBackup:ls.g('autoBackup',true),tabsOnReturn:ls.g('tabsOnReturn',true),live:ls.g('live',false),safari:ls.g('newTab',false),ed:false,open:null,sg:[]};
+  wp:ls.g('wp','aurora'),accent:ls.g('accent','blue'),textSize:ls.g('textSize','m'),tabBar:ls.g('tabBar',true),homeTabs:ls.g('homeTabs',true),homeFavs:ls.g('homeFavs',true),autoClose:ls.g('autoClose','never'),cloud:true,autoBackup:ls.g('autoBackup',true),tabsOnReturn:ls.g('tabsOnReturn',true),live:ls.g('live',false),safari:ls.g('newTab',false),ed:false,open:null,sg:[]};
 const QI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg>';
 const ico=u=>{const h=host(u);let hn='';try{hn=new URL(u).hostname}catch{}const L=(h[0]||'•').toUpperCase().replace(/[^A-Z0-9]/,'•');
   return`<img alt="" loading="lazy" src="https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(hn)}" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='https://icons.duckduckgo.com/ip3/${encodeURIComponent(hn)}.ico'}else this.replaceWith(document.createTextNode('${L}'))">`};
-const WP={black:'#000',dusk:'linear-gradient(165deg,#2a2350 0%,#0d0b1c 55%,#000 100%)',ember:'radial-gradient(120% 80% at 20% 0%,#5a2410 0%,#1a0a05 45%,#000 80%)',ocean:'linear-gradient(170deg,#0e3550 0%,#06131d 55%,#000 100%)',forest:'linear-gradient(170deg,#163d27 0%,#08140d 55%,#000 100%)',aurora:'linear-gradient(160deg,#103b3a 0%,#1f1946 45%,#000 100%)'};
+const WP={black:'#000',dusk:'radial-gradient(60% 50% at 15% 10%,#ff5f8f 0%,transparent 70%),radial-gradient(55% 45% at 90% 30%,#7a5cff 0%,transparent 70%),radial-gradient(70% 55% at 50% 100%,#2b1a6b 0%,transparent 75%),#120a24',ember:'radial-gradient(60% 50% at 10% 5%,#ff8a3d 0%,transparent 70%),radial-gradient(55% 50% at 95% 40%,#ff3d5a 0%,transparent 70%),radial-gradient(70% 60% at 40% 100%,#6b1d1d 0%,transparent 75%),#1a0806',ocean:'radial-gradient(60% 50% at 20% 0%,#2ec5ff 0%,transparent 70%),radial-gradient(60% 50% at 90% 45%,#2b5cff 0%,transparent 70%),radial-gradient(70% 60% at 30% 100%,#0a3a6b 0%,transparent 75%),#04101f',forest:'radial-gradient(60% 50% at 15% 5%,#3ddc84 0%,transparent 70%),radial-gradient(55% 50% at 90% 40%,#14b8a6 0%,transparent 70%),radial-gradient(70% 60% at 40% 100%,#0f3d2a 0%,transparent 75%),#04140c',aurora:'radial-gradient(60% 45% at 10% 0%,#38f9d7 0%,transparent 70%),radial-gradient(55% 45% at 95% 20%,#6d5dfc 0%,transparent 70%),radial-gradient(60% 55% at 70% 100%,#e255c8 0%,transparent 72%),radial-gradient(50% 45% at 0% 80%,#1f6bff 0%,transparent 70%),#0a0a1f'};
 function applyWp(){const el=$('wp');if(S.wp==='photo'){const img=ls.g('wpimg','');el.style.background=img?`#000 url(${img}) center/cover no-repeat`:'#000';el.style.setProperty('--dimw','.38')}else{el.style.background=WP[S.wp]||'#000';el.style.setProperty('--dimw','0')}document.body.classList.toggle('wp',S.wp!=='black')}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const host=u=>{try{return new URL(u).hostname.replace(/^(www|m|en\.m)\./,'')}catch{return u}};
@@ -549,6 +637,12 @@ $('fmS').onclick=()=>{const f=S.fav[fmI];close_();if(f)window.open(f[1],'_blank'
 $('fmC').onclick=async()=>{const f=S.fav[fmI];if(!f)return;try{await navigator.clipboard.writeText(f[1]);$('fmCm').textContent='Copied'}catch(e){$('fmCm').textContent='Couldn’t copy'}};
 $('fmR').onclick=()=>{const f=S.fav[fmI];if(!f)return;const n=prompt('Name',f[0]);if(n&&n.trim()){f[0]=n.trim();favSave();close_()}};
 $('fmD').onclick=()=>{if(fmI<0||!S.fav[fmI])return;S.fav.splice(fmI,1);favSave();close_()};
+
+// ---------- Atlas 2: clock and grouped settings ----------
+(function(){const t=$('ckT'),d=$('ckD');function tick(){const n=new Date();t.textContent=n.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M$/i,'');d.textContent=n.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})}
+  tick();setInterval(tick,15000);
+  // Settings rows sit in rounded glass groups, like iOS.
+  document.querySelectorAll('.sh').forEach(sh=>{let g=null;[...sh.children].forEach(el=>{if(el.classList.contains('o2')){if(!g){g=document.createElement('div');g.className='grp';el.before(g)}g.append(el)}else g=null})})})();
 if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;let rl=0;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=1;location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}
 })();
 </script>
