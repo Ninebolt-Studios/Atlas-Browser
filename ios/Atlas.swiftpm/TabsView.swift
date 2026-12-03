@@ -117,7 +117,7 @@ struct TabCard: View {
             }
             .padding(.leading, 8)
             .frame(height: 32)
-            .background(.regularMaterial)
+            .background(.thinMaterial)
 
             ZStack {
                 Color(.secondarySystemBackground)

@@ -258,7 +258,7 @@ struct BrowserScreen: View {
 
     private var barBackground: some View {
         ZStack {
-            Rectangle().fill(.regularMaterial)
+            Rectangle().fill(.thinMaterial)
             if tab.isPrivate {
                 Rectangle().fill(Color.purple.opacity(0.14))
             }
@@ -565,7 +565,7 @@ struct HidePickerBanner: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
         .padding(.horizontal, 12)
         .padding(.top, 8)
@@ -582,7 +582,7 @@ struct Toast: View {
             .font(.subheadline.weight(.medium))
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(.regularMaterial, in: Capsule())
+            .background(.thinMaterial, in: Capsule())
             .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
     }
 }
