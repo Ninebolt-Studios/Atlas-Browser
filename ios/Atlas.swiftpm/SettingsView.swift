@@ -39,6 +39,8 @@ struct SettingsView: View {
                     Text("Type a keyword, a space, then your search to search that site directly.")
                 }
 
+                AutoSaveSection()
+
                 Section {
                     WallpaperPicker()
                 } header: {
@@ -87,7 +89,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("History, bookmarks and settings stay on this device. Private tabs keep nothing once they're closed.")
+                    Text("History, bookmarks and settings stay on this device unless you turn on Auto-save, which encrypts them first. Private tabs keep nothing once they're closed.")
                 }
 
                 Section {

@@ -10,6 +10,8 @@ struct ContentView: View {
     @EnvironmentObject private var store: BrowserStore
     @Environment(\.scenePhase) private var scenePhase
     @State private var sheet: SheetKind?
+    @AppStorage("setupDone") private var setupDone = false
+    private let autoSaveTimer = Timer.publish(every: 90, on: .main, in: .common).autoconnect()
 
     var body: some View {
         Group {
@@ -29,8 +31,22 @@ struct ContentView: View {
             .tint(.atlas)
             .preferredColorScheme(.dark)
         }
+        .fullScreenCover(isPresented: Binding(get: { !setupDone }, set: { if !$0 { setupDone = true } })) {
+            SetupView()
+                .environmentObject(store)
+                .tint(.atlas)
+                .preferredColorScheme(.dark)
+        }
         .onChange(of: scenePhase) {
             if scenePhase != .active { store.saveSession() }
+            // Auto-save: pick up changes from other devices when Atlas opens, send ours when it closes.
+            if setupDone { Task { await SaveSync.shared.sync(store) } }
+        }
+        .onReceive(autoSaveTimer) { _ in
+            if setupDone && scenePhase == .active { Task { await SaveSync.shared.sync(store) } }
+        }
+        .task {
+            if setupDone { await SaveSync.shared.sync(store) }
         }
     }
 }
