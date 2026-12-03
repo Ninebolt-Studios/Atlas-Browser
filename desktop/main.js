@@ -42,7 +42,7 @@ function createWindow() {
     height: 820,
     minWidth: 520,
     minHeight: 400,
-    backgroundColor: '#000000',
+    backgroundColor: '#dfe7ee',
     show: false,
     title: 'Atlas',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',

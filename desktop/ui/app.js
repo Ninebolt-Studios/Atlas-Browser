@@ -22,23 +22,31 @@
     favs: store.get('favs', [['Wikipedia', 'https://en.wikipedia.org'], ['YouTube', 'https://www.youtube.com'], ['GitHub', 'https://github.com'], ['Ninebolt', 'https://ninebolt-studios.github.io/Ninebolt-Studios-Website/']]),
     tabs: [], cur: null, closed: [], editing: false, hist: store.get('hist', []),
     blockAds: store.get('blockAds', true), restore: store.get('restore', true), accent: store.get('accent', 'blue'),
-    zoom: store.get('zoom', 1), tabWidth: store.get('tabWidth', 'm'), wp: store.get('wp', 'black')
+    zoom: store.get('zoom', 1), tabWidth: store.get('tabWidth', 'm'), wp: store.get('wp', 'aurora')
   };
   const WP = {
-    black: '#000',
-    dusk: 'linear-gradient(165deg,#2a2350 0%,#0d0b1c 55%,#000 100%)',
-    ember: 'radial-gradient(120% 80% at 20% 0%,#5a2410 0%,#1a0a05 45%,#000 80%)',
-    ocean: 'linear-gradient(170deg,#0e3550 0%,#06131d 55%,#000 100%)',
-    forest: 'linear-gradient(170deg,#163d27 0%,#08140d 55%,#000 100%)',
-    aurora: 'linear-gradient(160deg,#103b3a 0%,#1f1946 45%,#000 100%)'
+    black: 'radial-gradient(40% 30% at 20% 15%,#6b7280 0%,transparent 70%),radial-gradient(35% 28% at 85% 60%,#4b5563 0%,transparent 70%),radial-gradient(50% 35% at 30% 95%,#374151 0%,transparent 70%),#1f2227',
+    dusk: 'radial-gradient(38% 28% at 78% 14%,#ffd6a5 0%,transparent 70%),radial-gradient(45% 35% at 18% 30%,#b8a9e0 0%,transparent 72%),radial-gradient(40% 32% at 85% 70%,#e6a8c8 0%,transparent 70%),radial-gradient(55% 35% at 25% 100%,#7d6bb3 0%,transparent 72%),#d9d2ea',
+    ember: 'radial-gradient(40% 30% at 80% 12%,#fff1c9 0%,transparent 70%),radial-gradient(45% 35% at 15% 35%,#f2b880 0%,transparent 72%),radial-gradient(40% 32% at 88% 72%,#e08e6d 0%,transparent 70%),radial-gradient(55% 35% at 30% 100%,#b5714f 0%,transparent 72%),#efd9c3',
+    ocean: 'radial-gradient(40% 30% at 75% 10%,#ffffff 0%,transparent 70%),radial-gradient(45% 35% at 15% 25%,#8fc3ea 0%,transparent 72%),radial-gradient(40% 32% at 90% 65%,#5f9fd6 0%,transparent 70%),radial-gradient(55% 35% at 30% 100%,#3f7fb8 0%,transparent 72%),#cfe2f1',
+    forest: 'radial-gradient(40% 30% at 78% 10%,#fffbe6 0%,transparent 70%),radial-gradient(42% 34% at 12% 40%,#7fb07a 0%,transparent 72%),radial-gradient(38% 30% at 90% 62%,#5e9a6b 0%,transparent 70%),radial-gradient(55% 38% at 35% 100%,#3f7a4f 0%,transparent 72%),#d7e6d3',
+    aurora: 'radial-gradient(34% 26% at 78% 8%,#fffbe8 0%,transparent 70%),radial-gradient(42% 32% at 10% 22%,#a7cbe8 0%,transparent 72%),radial-gradient(36% 30% at 92% 55%,#86b38a 0%,transparent 70%),radial-gradient(40% 30% at 8% 75%,#6f9f78 0%,transparent 70%),radial-gradient(50% 30% at 60% 100%,#c9b49a 0%,transparent 72%),#dfe7ee'
   };
+  // The wallpaper fills the whole window; the tab bar, toolbar and home page are glass on top of it.
   function applyWp() {
-    const h = document.getElementById('home'); if (!h) return;
     const img = S.wp === 'photo' ? store.get('wpimg', '') : '';
-    h.style.background = img ? `linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)), #000 url("${img}") center/cover no-repeat` : (WP[S.wp] || '#000');
-    document.body.classList.toggle('wp', S.wp !== 'black');
+    document.body.style.setProperty('--wpbg', img ? `#000 url("${img}") center/cover no-repeat` : (WP[S.wp] || '#000'));
+    document.body.style.setProperty('--dimw', img ? '.18' : '0');
+    document.body.classList.toggle('wp', true);
+    document.body.classList.toggle('dk', S.wp === 'black' || S.wp === 'photo');
   }
-  const ACC = { blue: '#4d7cff', purple: '#a78bfa', green: '#30d158', orange: '#ff9f0a', pink: '#ff375f', white: '#f5f5f7' };
+  // Big clock on the home page.
+  (function clock() {
+    const t = document.getElementById('ckT'), d = document.getElementById('ckD'); if (!t) return;
+    const tick = () => { const n = new Date(); t.textContent = n.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, ''); d.textContent = n.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }); };
+    tick(); setInterval(tick, 15000);
+  })();
+  const ACC = { blue: '#4d7cff', purple: '#a78bfa', green: '#30d158', orange: '#ff9f0a', pink: '#ff375f', white: '#1d1f23' };
   const TABW = { s: '150px', m: '220px', l: '280px' };
   function applyLook() {
     document.documentElement.style.setProperty('--hi', ACC[S.accent] || ACC.blue);

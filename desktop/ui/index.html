@@ -98,8 +98,7 @@ h2 button{color:var(--hi);font-weight:400}
 #toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;pointer-events:none;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-radius:14px;background:#1c1c1e;border:1px solid rgba(255,255,255,.1);box-shadow:0 14px 40px rgba(0,0,0,.55);transition:opacity .2s,transform .2s;z-index:30;white-space:nowrap}
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #toast button{padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.1);color:var(--fg);font-weight:600}
-body.wp .hs,body.wp .fv em,body.wp .foot select,body.wp #set{background:rgba(28,28,30,.55);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
-body.wp .hl,body.wp .fv span,body.wp h2,body.wp .foot{color:var(--fg);text-shadow:0 1px 3px rgba(0,0,0,.5)}
+
 .wpd{border-radius:8px!important;width:26px!important;height:26px!important}
 #wpp{padding:4px 10px;border-radius:7px;background:var(--field);color:var(--dim)}
 #wpp.on{background:var(--fg);color:#000}
@@ -134,6 +133,72 @@ body.wp .hl,body.wp .fv span,body.wp h2,body.wp .foot{color:var(--fg);text-shado
 #add.on{display:flex}
 #add input{flex:1;height:36px;border-radius:9px;border:1px solid var(--line);background:var(--field);padding:0 12px;outline:0;user-select:text}
 #add button{padding:0 14px;border-radius:9px;background:var(--fg);color:#000;font-weight:600}
+
+/* ================= Atlas 2 · Frosted glass ================= */
+:root{--bg:#e4e9ef;--bar:transparent;--fg:#1d1f23;--dim:#555b63;--faint:#8a9099;--line:rgba(20,30,40,.09);--field:rgba(255,255,255,.55);color-scheme:light;
+ --frost:rgba(255,255,255,.4);--rim:rgba(255,255,255,.85);--blur:blur(22px) saturate(120%);--grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.75'/></svg>");--round:ui-rounded,"SF Pro Rounded",-apple-system,"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--sh:0 1px 2px rgba(30,40,60,.06),0 10px 30px rgba(30,40,60,.1)}
+html{background:#dfe7ee}
+body{background:var(--wpbg,#dfe7ee) fixed;background-size:cover;color:var(--fg)}
+body::before{content:'';position:fixed;inset:0;z-index:-1;background:rgba(0,0,0,var(--dimw,0));pointer-events:none}
+#top,#tool{background:var(--grain),rgba(255,255,255,.42);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-bottom:1px solid var(--rim)}
+#top{border-bottom:0}
+.tab{border-radius:10px;height:30px;margin-bottom:4px;color:var(--dim)}
+.tab.on{background:rgba(255,255,255,.85);color:var(--fg);box-shadow:var(--sh)}
+.tab:hover:not(.on){background:rgba(255,255,255,.45)}
+.tab .lt{background:rgba(0,0,0,.06)}
+.tab .x:hover{background:rgba(0,0,0,.06)}
+#tool .b{color:var(--dim)}
+#tool .b:hover:not(:disabled){background:rgba(255,255,255,.6);color:var(--fg)}
+#addr{background:rgba(255,255,255,.6);border:1px solid var(--rim);border-radius:17px;height:34px;color:var(--fg)}
+#addr:focus{background:#fff;border-color:#fff}
+#addr:not(:focus){color:var(--fg)}
+#home{background:transparent!important}
+.hw{padding-top:9vh}
+#clk{text-align:center;margin-bottom:26px}
+#clk b{display:block;font:300 88px/1 var(--round);letter-spacing:-.03em;color:var(--fg)}
+#clk span{display:block;margin-top:8px;font:500 16px var(--round);color:var(--dim)}
+.hl{display:none}
+.hs,.fv em,#set,#sug,#find,#toast,.foot select,#add input,#stp{background:var(--grain),var(--frost);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--rim);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),var(--sh);color:var(--fg)}
+.hs{height:54px;border-radius:27px;font:500 17px var(--round)}
+.hs:focus{background:var(--grain),rgba(255,255,255,.7);border-color:#fff}
+.hs::placeholder,#addr::placeholder{color:var(--faint)}
+h2{font:600 13px var(--round);color:var(--dim)}
+.fv{color:var(--fg)}
+.fv em{width:64px;height:64px;border-radius:19px;font:600 22px var(--round);color:var(--fg)}
+.fv em img{width:32px;height:32px;border-radius:7px}
+.fv:hover em{background:var(--grain),rgba(255,255,255,.7)}
+.foot{color:var(--dim);justify-content:center}
+.foot button{height:30px;padding:0 13px;border-radius:15px;background:rgba(255,255,255,.6);border:1px solid var(--rim);color:var(--fg)}
+.foot button.on{background:var(--hi);color:#fff}
+#set{border-radius:20px}
+.row{border-color:var(--line)}
+.row small{color:var(--dim)}
+.sw{background:rgba(120,120,128,.25)}
+.seg button{background:rgba(255,255,255,.7);color:var(--fg);border-radius:9px}
+.seg button.on{background:var(--fg);color:#fff}
+.dot.on{outline-color:var(--fg)}
+#wpp{background:rgba(255,255,255,.7);color:var(--fg)}#wpp.on{background:var(--fg);color:#fff}
+#sug,#find,#toast{background:var(--grain),rgba(244,246,249,.82)}
+.si{color:var(--fg)}.si.on,.si:hover{background:rgba(0,0,0,.05)}
+#toast button,#fx:hover{background:rgba(0,0,0,.06)}
+#add button{background:var(--fg);color:#fff}
+/* Setup: one frosted pane over the wallpaper */
+#setup{background:var(--wpbg,#dfe7ee);background-size:cover}
+#stp{max-width:480px;padding:34px 30px 28px;margin:24px;border-radius:32px}
+#stp h1{font:700 30px/1.12 var(--round)}
+#stp p{color:var(--dim)}
+#stp .ft button{flex:none;height:46px;border-radius:23px;background:rgba(255,255,255,.7);border:1px solid var(--rim);color:var(--fg)}
+#stp .ft .w{background:var(--fg);color:#fff}
+#stp .dots i{background:rgba(0,0,0,.12)}#stp .dots i.on{background:var(--fg)}
+#stp .opt{border-color:var(--line)}#stp .opt span{color:var(--hi)}
+#stp .wpg .ph{background:rgba(255,255,255,.7);color:var(--fg)}
+#stp .wpg button.on{border-color:var(--fg)}
+.code{background:rgba(255,255,255,.7);border:1px solid var(--rim);color:var(--fg)}
+.code:focus{border-color:#fff;background:#fff}
+/* Dark wallpapers (graphite, your photo) */
+body.dk #clk b,body.dk #clk span,body.dk h2,body.dk .fv span,body.dk .foot>span{color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.35)}
+body.priv{--frost:rgba(240,234,255,.5);--hi:#7c5cff}
+body.priv::before{background:rgba(124,92,255,.14)}
 </style>
 </head>
 <body>
@@ -150,7 +215,7 @@ body.wp .hl,body.wp .fv span,body.wp h2,body.wp .foot{color:var(--fg);text-shado
 <div id="views">
   <div id="find" hidden><input id="fi" placeholder="Find on page" spellcheck="false"><span id="fc"></span><button id="fx" title="Close">×</button></div>
   <div id="home"><div class="hw">
-    <div class="hl"><img src="icon.png" alt="">Atlas</div>
+    <div id="clk"><b id="ckT"></b><span id="ckD"></span></div><div class="hl"><img src="icon.png" alt="">Atlas</div>
     <input class="hs" id="hs" placeholder="Search or type a URL" spellcheck="false" autocomplete="off">
     <h2>Favorites<button id="ed">Edit</button></h2>
     <div id="favs"></div>

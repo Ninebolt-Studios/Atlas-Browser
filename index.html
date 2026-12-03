@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Atlas — a glass browser for iPhone, iPad, Android, Mac and Windows</title>
 <meta name="description" content="Atlas is a fast, private glass browser for iPhone, iPad, Android, Mac and Windows. Tabs, favorites, private mode and wallpapers. No App Store needed.">
-<meta name="theme-color" content="#0a0a1f">
+<meta name="theme-color" content="#e4e9ef">
 <meta property="og:title" content="Atlas — a quiet browser for iPhone and iPad">
 <meta property="og:description" content="Small, fast, black. Tabs, favorites, private mode and wallpapers.">
 <meta property="og:image" content="app/atlas-512.png">
@@ -107,42 +107,53 @@ footer{margin-top:110px;border-top:1px solid var(--line);padding:30px 0 50px;col
 footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 footer .sp{flex:1}
 
-/* ================= Atlas 2 · Glass ================= */
-:root{--glass:rgba(255,255,255,.08);--rim:rgba(255,255,255,.16);--blur:saturate(180%) blur(30px);--round:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.1)}
-html{background:#06060d}body{background:transparent}
-body::before{content:'';position:fixed;inset:-10%;z-index:-1;background:radial-gradient(40% 35% at 12% 8%,#38f9d7 0%,transparent 70%),radial-gradient(38% 34% at 92% 14%,#6d5dfc 0%,transparent 70%),radial-gradient(42% 38% at 72% 96%,#e255c8 0%,transparent 72%),radial-gradient(36% 32% at 2% 78%,#1f6bff 0%,transparent 70%),#0a0a1f;opacity:.9;filter:saturate(120%)}
-body::after{content:'';position:fixed;inset:0;z-index:-1;background:rgba(4,4,12,.42)}
-nav{background:rgba(20,20,30,.35);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-bottom:.5px solid var(--rim)}
+/* ================= Atlas 2 · Frosted glass ================= */
+:root{--bg:#e4e9ef;--fg:#1d1f23;--dim:#555b63;--faint:#7d838c;--line:rgba(20,30,40,.09);--card:rgba(255,255,255,.4);--hi:#2f6bff;color-scheme:light;
+ --frost:rgba(255,255,255,.4);--rim:rgba(255,255,255,.85);--blur:blur(22px) saturate(120%);--grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.75'/></svg>");--round:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;--sh:0 1px 2px rgba(30,40,60,.06),0 12px 34px rgba(30,40,60,.1)}
+html{background:#dfe7ee}
+body{background:transparent;color:var(--fg)}
+body::before{content:'';position:fixed;inset:0;z-index:-1;background:radial-gradient(34% 26% at 78% 8%,#fffbe8 0%,transparent 70%),radial-gradient(42% 32% at 10% 22%,#a7cbe8 0%,transparent 72%),radial-gradient(36% 30% at 92% 55%,#86b38a 0%,transparent 70%),radial-gradient(40% 30% at 8% 75%,#6f9f78 0%,transparent 70%),radial-gradient(50% 30% at 60% 100%,#c9b49a 0%,transparent 72%),#dfe7ee}
+nav{background:var(--grain),rgba(255,255,255,.45);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-bottom:1px solid var(--rim)}
+nav a.l{color:var(--dim)}nav a.l:hover{color:var(--fg)}
 nav b,h1,h2,h3,.card h3,.f b,.dlc b,.stat div b{font-family:var(--round)}
-h1 i{color:transparent;background:linear-gradient(90deg,#7ef9e0,#9b8cff 50%,#ff8fe0);-webkit-background-clip:text;background-clip:text}
-.lede,.sub,.f p,.card > p,.dlc span{color:rgba(255,255,255,.72)}
-.hero .ic{border-radius:24px;box-shadow:0 0 0 .5px rgba(255,255,255,.3),0 24px 70px rgba(109,93,252,.45)}
-.g,.grid,.card,.dlc,.phone,.tablet,#how{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:.5px solid var(--rim);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 12px 40px rgba(0,0,0,.25)}
+h1 i{color:var(--hi);background:none}
+.lede,.sub,.f p,.card > p,.dlc span{color:var(--dim)}
+.lede b{color:var(--fg)}
+.hero .ic{border-radius:24px;box-shadow:var(--sh)}
+.g,.grid,.card,.dlc,.phone,.tablet,#how{background:var(--grain),var(--frost);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--rim);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),var(--sh);color:var(--fg)}
 .g{border-radius:22px}
-.g:hover{background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.3)}
-.g small{color:rgba(255,255,255,.65)}
-.g.rec{background:rgba(255,255,255,.92);color:#000}
-.g .best{color:#5b4bff}
+.g:hover{background:var(--grain),rgba(255,255,255,.62);border-color:#fff}
+.g small{color:var(--dim)}
+.g.rec{background:var(--fg);color:#fff;border-color:var(--fg)}
+.g.rec small{color:rgba(255,255,255,.7)}
+.g .best{color:#8fb4ff}
 .grid{gap:0;border-radius:28px}
-.f{background:transparent;border-right:.5px solid var(--line);border-bottom:.5px solid var(--line)}
-.f svg{color:#9b8cff}
+.f{background:transparent;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.f svg{color:var(--hi)}
 .card{border-radius:28px}
-.card .tag{color:#fff;background:rgba(255,255,255,.14)}
-.card ul li,ol.steps li{border-color:var(--line)}
-.card ul li::before{background:#9b8cff}
-ol.steps li::before{background:rgba(255,255,255,.14)}
+.card .tag{color:var(--hi);background:rgba(47,107,255,.1)}
+.card ul li,ol.steps li{border-color:var(--line);color:var(--fg)}
+.card ul li::before{background:var(--hi)}
+ol.steps li::before{background:rgba(255,255,255,.8);color:var(--fg);box-shadow:0 0 0 1px var(--line)}
 .phone{border-radius:46px;padding:9px}
 .tablet{border-radius:30px}
-.btn{border-radius:25px;background:#fff}
-.btn.ghost{background:rgba(255,255,255,.08);border:.5px solid var(--rim)}
-footer{border-top:.5px solid var(--line)}
-.cmd code{background:rgba(255,255,255,.1)}
-.tut{border-color:var(--line)}
-#how{background:rgba(28,28,40,.6);border-radius:30px}
-#how::backdrop{background:rgba(5,5,15,.45)}
-#how .x{background:rgba(255,255,255,.14)}
-.small,.note{color:rgba(255,255,255,.55)}
-.note a{color:rgba(255,255,255,.75)}
+.btn{border-radius:25px;background:var(--fg);color:#fff}
+.btn.ghost{background:rgba(255,255,255,.6);color:var(--fg);border:1px solid var(--rim)}
+footer{border-top:1px solid var(--line);color:var(--dim)}
+footer a{color:var(--dim)!important}
+.cmd code{background:rgba(255,255,255,.7);color:var(--fg)}
+.cmd .cp{background:var(--fg);color:#fff}
+.if{color:var(--fg)}
+.tut{border-color:var(--line);color:var(--fg)}
+.tut summary{color:var(--hi)}
+#how{background:var(--grain),rgba(244,246,249,.8);border-radius:30px}
+#how::backdrop{background:rgba(200,210,222,.4);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#how .x{background:rgba(255,255,255,.9);color:var(--fg);box-shadow:0 0 0 1px var(--line)}
+#how .ok{background:var(--fg);color:#fff}
+#how .lead{color:var(--dim)}
+.small,.note{color:var(--dim)}
+.note a,.small a{color:var(--fg)}
+code{color:var(--fg)}
 </style>
 </head>
 <body>
