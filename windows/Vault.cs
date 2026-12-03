@@ -117,18 +117,18 @@ namespace Atlas
         }
 
         /// Checks the crypto against a vector made by an independent implementation.
-        public static bool SelfTest()
+        public static string SelfTest()
         {
             var k = For(Secret(" Tester ", "hunter22"));
-            if (k.Id != "2822ebf3d5165da85d712a1fe72d726407c165bad82390491c1502380bef2cab") return false;
+            if (k.Id != "2822ebf3d5165da85d712a1fe72d726407c165bad82390491c1502380bef2cab") return "vault id";
             var plain = Encoding.UTF8.GetString(Open("AAECAwQFBgcICQoLRTaGCCDyNTw3aALlBoBzEGF_9AFZcEC3vIz2380rGz_RvVZnBw", k));
-            if (plain != "{\"app\":\"atlas\",\"v\":1}") return false;
+            if (plain != "{\"app\":\"atlas\",\"v\":1}") return "decrypt";
             var iv = new byte[12]; for (int i = 0; i < 12; i++) iv[i] = (byte)i;
-            if (SealWith(Encoding.UTF8.GetBytes(plain), k, iv) != "AAECAwQFBgcICQoLRTaGCCDyNTw3aALlBoBzEGF_9AFZcEC3vIz2380rGz_RvVZnBw") return false;
-            var round = Unseal(Seal(new Dictionary<string, object> { ["x"] = "héllo" }, k), k);
-            if ((string)round["x"] != "héllo") return false;
-            try { Open("AAECAwQFBgcICQoLRTaGCCDyNTw3aALlBoBzEGF_9AFZcEC3vIz2380rGz_RvVZnBx", k); return false; } catch (CryptographicException) { }
-            return true;
+            if (SealWith(Encoding.UTF8.GetBytes(plain), k, iv) != "AAECAwQFBgcICQoLRTaGCCDyNTw3aALlBoBzEGF_9AFZcEC3vIz2380rGz_RvVZnBw") return "encrypt";
+            var round = Unseal(Seal(new Dictionary<string, object> { ["x"] = "h\u00e9llo" }, k), k);
+            if ((string)round["x"] != "h\u00e9llo") return "round trip";
+            try { Open("AAECAwQFBgcICQoLSTaGCCDyNTw3aALlBoBzEGF_9AFZcEC3vIz2380rGz_RvVZnBw", k); return "tamper"; } catch (CryptographicException) { }
+            return null;
         }
 
         // ---- AES-GCM through Windows CNG (bcrypt.dll) ----

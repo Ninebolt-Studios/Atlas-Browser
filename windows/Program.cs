@@ -29,7 +29,8 @@ namespace Atlas
             var log = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "selftest.log");
             try
             {
-                if (!Vault.SelfTest()) { File.WriteAllText(log, "crypto mismatch"); return 2; }
+                var bad = Vault.SelfTest();
+                if (bad != null) { File.WriteAllText(log, "crypto check failed: " + bad); return 2; }
                 Store.Load();
                 Store.S = new Settings();
                 var app = new Application();
