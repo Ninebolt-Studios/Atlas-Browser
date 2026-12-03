@@ -8,16 +8,24 @@ struct ReaderView: View {
 
     @Environment(\.dismiss) private var dismiss
     @AppStorage("readerFontScale") private var fontScale = 1.0
+    @AppStorage("readerTheme") private var themeKey = PageScripts.ReaderTheme.paper.rawValue
+    @AppStorage("readerFont") private var fontKey = PageScripts.ReaderFont.serif.rawValue
+
+    private var theme: PageScripts.ReaderTheme { PageScripts.ReaderTheme(rawValue: themeKey) ?? .paper }
+    private var font: PageScripts.ReaderFont { PageScripts.ReaderFont(rawValue: fontKey) ?? .serif }
 
     var body: some View {
         NavigationStack {
-            ReaderWebView(html: PageScripts.readerPage(article, fontScale: fontScale), baseURL: article.url) { url in
+            ReaderWebView(html: PageScripts.readerPage(article, fontScale: fontScale, theme: theme, font: font), baseURL: article.url) { url in
                 dismiss()
                 onOpenLink(url)
             }
             .ignoresSafeArea(edges: .bottom)
             .navigationTitle(article.url.displayHost)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(theme.swatch, for: .navigationBar)
+            .toolbarColorScheme(theme == .night ? .dark : .light, for: .navigationBar)
+            .background(theme.swatch.ignoresSafeArea())
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     HStack(spacing: 2) {
@@ -33,6 +41,18 @@ struct ReaderView: View {
                             Image(systemName: "textformat.size.larger")
                         }
                         .disabled(fontScale >= 1.6)
+                        Menu {
+                            Picker("Colors", selection: $themeKey) {
+                                ForEach(PageScripts.ReaderTheme.allCases) { t in
+                                    Label(t.name, systemImage: t == .night ? "moon.fill" : "circle.fill").tag(t.rawValue)
+                                }
+                            }
+                            Picker("Font", selection: $fontKey) {
+                                ForEach(PageScripts.ReaderFont.allCases) { f in Text(f.name).tag(f.rawValue) }
+                            }
+                        } label: {
+                            Image(systemName: "paintpalette")
+                        }
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {

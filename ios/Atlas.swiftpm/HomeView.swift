@@ -9,12 +9,12 @@ struct HomeView: View {
     private let columns = [GridItem(.adaptive(minimum: 64, maximum: 84), spacing: 10)]
 
     private var openTabs: [BrowserTab] {
-        Array(store.tabs.filter { $0.isPrivate == isPrivate && $0.url != nil }.prefix(5))
+        Array(store.visibleTabs(isPrivate: isPrivate).filter { $0.url != nil }.prefix(5))
     }
 
     @AppStorage("wallpaper") private var wallpaper = Wallpaper.aurora.rawValue
     /// Graphite and photo wallpapers are dark, so text on them turns white.
-    private var darkWallpaper: Bool { wallpaper == Wallpaper.black.rawValue || wallpaper == Wallpaper.photo.rawValue }
+    private var darkWallpaper: Bool { (Wallpaper(rawValue: wallpaper) ?? .aurora).isDark }
 
     var body: some View {
         ScrollView {
@@ -209,11 +209,13 @@ struct AtlasMark: View {
     }
 }
 
-/// Live matches from bookmarks and history while typing in the address bar.
+/// Live matches while typing in the address bar: open tabs to jump to, then favorites and history.
 struct SuggestionsView: View {
     @EnvironmentObject private var store: BrowserStore
     let text: String
+    let current: BrowserTab
     let onPick: (URL) -> Void
+    let onSwitch: (BrowserTab) -> Void
     let onSearch: () -> Void
 
     private struct Suggestion: Identifiable {
@@ -221,21 +223,43 @@ struct SuggestionsView: View {
         let title: String
         let url: URL
         let isBookmark: Bool
+        let visits: Int
+    }
+
+    private var query: String { text.trimmingCharacters(in: .whitespaces).lowercased() }
+
+    private func hit(_ title: String, _ url: URL) -> Bool {
+        title.lowercased().contains(query) || url.absoluteString.lowercased().contains(query)
+    }
+
+    private var openTabs: [BrowserTab] {
+        guard !query.isEmpty else { return [] }
+        return Array(store.tabs.filter { $0.id != current.id && $0.isPrivate == current.isPrivate && $0.url != nil
+            && hit($0.displayTitle, $0.url!) }.prefix(3))
     }
 
     private var matches: [Suggestion] {
-        let query = text.trimmingCharacters(in: .whitespaces).lowercased()
         guard !query.isEmpty else { return [] }
-        var seen = Set<String>()
+        let openURLs = Set(openTabs.compactMap { $0.url?.absoluteString })
+        // Count visits so the places you go most rise to the top.
+        var visits: [String: Int] = [:]
+        for item in store.history.prefix(600) { visits[item.url.absoluteString, default: 0] += 1 }
+        var seen = openURLs
         var result: [Suggestion] = []
-        let candidates = store.bookmarks.map { Suggestion(title: $0.title, url: $0.url, isBookmark: true) }
-            + store.history.map { Suggestion(title: $0.title, url: $0.url, isBookmark: false) }
-        for item in candidates where result.count < 6 {
-            guard item.title.lowercased().contains(query) || item.url.absoluteString.lowercased().contains(query),
-                  seen.insert(item.id).inserted else { continue }
-            result.append(item)
+        for b in store.bookmarks where hit(b.title, b.url) && seen.insert(b.url.absoluteString).inserted {
+            result.append(Suggestion(title: b.title, url: b.url, isBookmark: true, visits: visits[b.url.absoluteString] ?? 0))
         }
-        return result
+        var fromHistory: [Suggestion] = []
+        for h in store.history.prefix(1000) where hit(h.title, h.url) && seen.insert(h.url.absoluteString).inserted {
+            fromHistory.append(Suggestion(title: h.title, url: h.url, isBookmark: false, visits: visits[h.url.absoluteString] ?? 1))
+        }
+        // Sites whose address starts with what you typed come first ("you" → youtube.com).
+        fromHistory.sort { a, b in
+            let pa = a.url.displayHost.lowercased().hasPrefix(query), pb = b.url.displayHost.lowercased().hasPrefix(query)
+            if pa != pb { return pa }
+            return a.visits > b.visits
+        }
+        return Array((result + fromHistory).prefix(7))
     }
 
     var body: some View {
@@ -253,12 +277,30 @@ struct SuggestionsView: View {
                     }
                 }
             }
+            if !openTabs.isEmpty {
+                Section("Switch to Tab") {
+                    ForEach(openTabs) { t in
+                        Button { onSwitch(t) } label: {
+                            HStack(spacing: 12) {
+                                SiteIcon(url: t.url, title: t.displayTitle, size: 28)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(t.displayTitle).lineLimit(1)
+                                    Text(t.group.isEmpty ? (t.url?.displayHost ?? "") : "\(t.url?.displayHost ?? "") · \(t.group)")
+                                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer()
+                                Image(systemName: "arrow.right.square").foregroundStyle(Color.atlas)
+                            }
+                        }
+                    }
+                }
+            }
             if !matches.isEmpty {
-                Section {
+                Section(openTabs.isEmpty ? "" : "Favorites & History") {
                     ForEach(matches) { item in
                         Button { onPick(item.url) } label: {
                             HStack(spacing: 12) {
-                                LetterIcon(title: item.title.isEmpty ? item.url.displayHost : item.title, size: 28)
+                                SiteIcon(url: item.url, title: item.title.isEmpty ? item.url.displayHost : item.title, size: 28)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.title.isEmpty ? item.url.displayHost : item.title).lineLimit(1)
                                     Text(item.url.displayHost).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -266,6 +308,8 @@ struct SuggestionsView: View {
                                 Spacer()
                                 if item.isBookmark {
                                     Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow)
+                                } else if item.visits > 2 {
+                                    Image(systemName: "clock.arrow.circlepath").font(.caption).foregroundStyle(.secondary)
                                 }
                             }
                         }

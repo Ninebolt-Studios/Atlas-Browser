@@ -6,6 +6,14 @@ struct SettingsView: View {
     @State private var confirmClearData = false
     @State private var message: String?
     @AppStorage("tabBar") private var showTabBar = true
+    @AppStorage("haptics") private var haptics = true
+    @ObservedObject private var lists = FilterLists.shared
+
+    private var blockListStatus: String {
+        if let error = lists.lastError, lists.ruleCount == 0 { return error }
+        guard lists.ruleCount > 0, let at = lists.updatedAt else { return lists.isUpdating ? "Downloading…" : "Not downloaded yet" }
+        return "\(lists.ruleCount.formatted()) rules · updated \(at.formatted(.relative(presentation: .named)))"
+    }
 
     var body: some View {
         NavigationStack {
@@ -50,8 +58,39 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle("Tab Bar", isOn: $showTabBar)
+                    Toggle("Dark Websites", isOn: $store.darkWebsites)
+                    Toggle("Haptics", isOn: $haptics)
+                } header: {
+                    Text("Look & Feel")
+                } footer: {
+                    Text("Dark Websites turns light pages dark (photos and videos keep their colors). Sites that are already dark stay as they are.")
+                }
+
+                Section {
                     Toggle("Block Ads & Trackers", isOn: $store.blockAds)
+                    if store.blockAds {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("EasyList + EasyPrivacy")
+                                Text(blockListStatus).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if lists.isUpdating {
+                                ProgressView()
+                            } else {
+                                Button("Update") { Task { await store.updateBlockLists() } }
+                                    .buttonStyle(.borderless)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Ad Blocking")
+                } footer: {
+                    Text("The same lists uBlock Origin uses: tens of thousands of ad, tracker and annoyance rules. They update by themselves once a week.")
+                }
+
+                Section {
+                    Toggle("Tab Bar", isOn: $showTabBar)
                     Picker("Sleep Unused Tabs", selection: $store.sleepAfterMinutes) {
                         Text("After 10 Minutes").tag(10)
                         Text("After 30 Minutes").tag(30)
@@ -61,7 +100,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Speed")
                 } footer: {
-                    Text("Ads are stopped before they load. A sleeping tab gives back its memory and wakes, back where you left it, when you open it.")
+                    Text("A sleeping tab gives back its memory and wakes, back where you left it, when you open it.")
                 }
 
                 Section {
@@ -93,7 +132,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    LabeledContent("Version", value: "1.0")
+                    LabeledContent("Version", value: "2.0")
                     LabeledContent("Engine", value: "WebKit")
                 } footer: {
                     Text("Atlas · Ninebolt Studios")

@@ -134,11 +134,13 @@ struct HistoryItem: Codable, Identifiable, Hashable {
 struct SavedTab: Codable {
     var url: URL
     var title: String
+    var group: String? = nil
 }
 
 struct SavedSession: Codable {
     var tabs: [SavedTab]
     var selectedIndex: Int?
+    var group: String? = nil
 }
 
 struct LoadError: Equatable {

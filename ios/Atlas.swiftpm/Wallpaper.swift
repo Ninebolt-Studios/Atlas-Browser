@@ -4,10 +4,12 @@ import UIKit
 
 /// The picture behind the new-tab page: a few dark gradients, or your own photo.
 enum Wallpaper: String, CaseIterable, Identifiable {
-    case black, dusk, ember, ocean, forest, aurora, photo
+    case live, aurora, dusk, ember, ocean, forest, sunset, rose, mint, midnight, black, photo
 
     var id: String { rawValue }
     static var presets: [Wallpaper] { allCases.filter { $0 != .photo } }
+    /// Dark wallpapers get white text on the new-tab page.
+    var isDark: Bool { self == .black || self == .midnight || self == .photo }
 
     static var photoURL: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -28,7 +30,15 @@ enum Wallpaper: String, CaseIterable, Identifiable {
             Self.scene(0xCFE2F1, [(0xFFFFFF, 0.75, 0.1, 0.45), (0x8FC3EA, 0.15, 0.25, 0.55), (0x5F9FD6, 0.9, 0.65, 0.5), (0x3F7FB8, 0.3, 1.0, 0.6)])
         case .forest:
             Self.scene(0xD7E6D3, [(0xFFFBE6, 0.78, 0.1, 0.45), (0x7FB07A, 0.12, 0.4, 0.55), (0x5E9A6B, 0.9, 0.62, 0.5), (0x3F7A4F, 0.35, 1.0, 0.6)])
-        case .aurora, .photo:
+        case .sunset:
+            Self.scene(0xF6D7C3, [(0xFFE9A8, 0.8, 0.1, 0.45), (0xF59E8B, 0.15, 0.3, 0.55), (0xE2779A, 0.9, 0.65, 0.5), (0x8E6BBF, 0.3, 1.0, 0.6)])
+        case .rose:
+            Self.scene(0xF3DCE3, [(0xFFF4F6, 0.78, 0.1, 0.45), (0xF2B5C6, 0.12, 0.32, 0.55), (0xD98BA5, 0.9, 0.65, 0.5), (0xB76E8C, 0.3, 1.0, 0.6)])
+        case .mint:
+            Self.scene(0xD9EFE8, [(0xF7FFF9, 0.78, 0.1, 0.45), (0x9ED9C3, 0.12, 0.35, 0.55), (0x6CC2A8, 0.9, 0.62, 0.5), (0x3E9C86, 0.32, 1.0, 0.6)])
+        case .midnight:
+            Self.scene(0x12172B, [(0x3B4A8C, 0.2, 0.15, 0.55), (0x5B3F8C, 0.85, 0.6, 0.5), (0x1F5C7A, 0.3, 0.95, 0.6)])
+        case .aurora, .photo, .live:
             Self.scene(0xDFE7EE, [(0xFFFBE8, 0.78, 0.08, 0.42), (0xA7CBE8, 0.1, 0.22, 0.52), (0x86B38A, 0.92, 0.55, 0.48), (0x6F9F78, 0.08, 0.75, 0.5), (0xC9B49A, 0.6, 1.0, 0.55)])
         }
     }
@@ -87,11 +97,38 @@ struct WallpaperBackground: View {
                     .scaledToFill()
                     .overlay(Color.black.opacity(0.18))
                     .id(version)
+            } else if wp == .live {
+                LiveWallpaper()
             } else {
                 wp.fill
             }
         }
         .ignoresSafeArea()
+    }
+}
+
+/// The animated wallpaper: the aurora's lights drift slowly. It redraws only a few times a second
+/// and only while the new-tab page is on screen, so it costs almost no battery.
+struct LiveWallpaper: View {
+    private static let blobs: [(UInt32, CGFloat, CGFloat, CGFloat, Double)] = [
+        (0xFFFBE8, 0.78, 0.08, 0.42, 0.0), (0xA7CBE8, 0.1, 0.22, 0.52, 1.3), (0x86B38A, 0.92, 0.55, 0.48, 2.6),
+        (0x6F9F78, 0.08, 0.75, 0.5, 3.9), (0xC9B49A, 0.6, 1.0, 0.55, 5.2), (0xB8A9E0, 0.5, 0.45, 0.4, 0.7)
+    ]
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 12)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate / 9
+            ZStack {
+                Color(hex: 0xDFE7EE)
+                ForEach(Array(Self.blobs.enumerated()), id: \.offset) { _, b in
+                    let dx = CGFloat(sin(t + b.4) * 0.08), dy = CGFloat(cos(t * 0.8 + b.4) * 0.06)
+                    EllipticalGradient(colors: [Color(hex: b.0), Color(hex: b.0).opacity(0)],
+                                       center: UnitPoint(x: b.1 + dx, y: b.2 + dy),
+                                       startRadiusFraction: 0, endRadiusFraction: b.3)
+                }
+            }
+            .drawingGroup()
+        }
     }
 }
 
@@ -107,8 +144,14 @@ struct WallpaperPicker: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(Wallpaper.presets) { wp in
-                        Button { wallpaper = wp.rawValue } label: {
+                        Button { wallpaper = wp.rawValue; Haptics.select() } label: {
                             wp.fill
+                                .overlay {
+                                    if wp == .live {
+                                        Image(systemName: "sparkles").font(.caption.weight(.bold)).foregroundStyle(.white)
+                                            .shadow(radius: 2)
+                                    }
+                                }
                                 .frame(width: 46, height: 46)
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -140,6 +183,10 @@ struct WallpaperPicker: View {
 }
 
 extension Color {
+    init(hexString: String) {
+        self.init(hex: UInt32(hexString.dropFirst(), radix: 16) ?? 0xFFFFFF)
+    }
+
     init(hex: UInt32) {
         self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }

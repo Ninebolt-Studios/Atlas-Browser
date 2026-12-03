@@ -18,9 +18,49 @@ struct LibraryView: View {
         return store.bookmarks.filter { matches($0.title, $0.url) }
     }
 
+    /// History search also understands days: "tuesday", "yesterday", "last week", "nov 28".
     private var filteredHistory: [HistoryItem] {
         guard !query.isEmpty else { return store.history }
-        return store.history.filter { matches($0.title, $0.url) }
+        let q = query.lowercased()
+        return store.history.filter { matches($0.title, $0.url) || q.count >= 3 && Self.dayWords($0.date).contains { $0.contains(q) || q.contains($0) && $0.count > 3 } }
+    }
+
+    /// Words that describe the day something was visited.
+    private static func dayWords(_ date: Date) -> [String] {
+        let cal = Calendar.current
+        var words = [dayTitle(date).lowercased(),
+                     date.formatted(.dateTime.weekday(.wide)).lowercased(),
+                     date.formatted(.dateTime.month(.abbreviated).day()).lowercased(),
+                     date.formatted(.dateTime.month(.wide).day()).lowercased()]
+        if let days = cal.dateComponents([.day], from: cal.startOfDay(for: date), to: cal.startOfDay(for: .now)).day {
+            if days < 7 { words.append("this week") }
+            if days >= 7 && days < 14 { words.append("last week") }
+        }
+        return words
+    }
+
+    private static func dayTitle(_ date: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(date) { return "Today" }
+        if cal.isDateInYesterday(date) { return "Yesterday" }
+        if let days = cal.dateComponents([.day], from: cal.startOfDay(for: date), to: cal.startOfDay(for: .now)).day, days < 7 {
+            return date.formatted(.dateTime.weekday(.wide))
+        }
+        return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+    }
+
+    /// History split into days, newest first.
+    private var historyByDay: [(title: String, items: [HistoryItem])] {
+        var result: [(title: String, items: [HistoryItem])] = []
+        for item in filteredHistory {
+            let title = Self.dayTitle(item.date)
+            if result.last?.title == title {
+                result[result.count - 1].items.append(item)
+            } else {
+                result.append((title, [item]))
+            }
+        }
+        return result
     }
 
     private func matches(_ title: String, _ url: URL) -> Bool {
@@ -52,17 +92,21 @@ struct LibraryView: View {
                         ContentUnavailableView("No History", systemImage: "clock",
                                                description: Text("History stays on this device only."))
                     }
-                    ForEach(filteredHistory) { item in
-                        row(title: item.title, url: item.url,
-                            detail: "\(item.url.displayHost) · \(item.date.formatted(.relative(presentation: .named)))")
-                    }
-                    .onDelete { offsets in
-                        let ids = offsets.map { filteredHistory[$0].id }
-                        store.history.removeAll { ids.contains($0.id) }
+                    ForEach(historyByDay, id: \.title) { day in
+                        Section(day.title) {
+                            ForEach(day.items) { item in
+                                row(title: item.title, url: item.url,
+                                    detail: "\(item.url.displayHost) · \(item.date.formatted(date: .omitted, time: .shortened))")
+                            }
+                            .onDelete { offsets in
+                                let ids = offsets.map { day.items[$0].id }
+                                store.history.removeAll { ids.contains($0.id) }
+                            }
+                        }
                     }
                 }
             }
-            .searchable(text: $query, prompt: "Search \(section.rawValue.lowercased())")
+            .searchable(text: $query, prompt: section == .history ? "Search history, or a day like \"tuesday\"" : "Search bookmarks")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {

@@ -1,8 +1,14 @@
 import SwiftUI
+import AVFoundation
 
 @main
 struct AtlasApp: App {
     @StateObject private var store = BrowserStore()
+
+    init() {
+        // Plays like a media app: audio keeps going in the background and in picture-in-picture.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -11,6 +17,7 @@ struct AtlasApp: App {
                 .tint(.atlas)
                 .preferredColorScheme(.light)
                 .onAppear(perform: MacWindow.configure)
+                .onOpenURL { url in store.handle(url) }
         }
         .commands {
             BrowserCommands(store: store)

@@ -40,12 +40,27 @@ final class BrowserStore: ObservableObject {
             applyUserScripts()
         }
     }
+    /// Dark mode for websites that don't have their own.
+    @Published var darkWebsites: Bool {
+        didSet {
+            UserDefaults.standard.set(darkWebsites, forKey: Keys.darkWebsites)
+            applyUserScripts()
+            tabs.filter { $0.url != nil && !$0.isAsleep }.forEach { $0.reload() }
+        }
+    }
+    /// Tab groups (spaces) besides the main one, in order.
+    @Published var groups: [String] {
+        didSet { UserDefaults.standard.set(groups, forKey: Keys.groups) }
+    }
+    /// The group being shown; "" is the main one.
+    @Published private(set) var currentGroup: String
     @Published private(set) var closedTabs: [SavedTab] = []
     /// Bumped to ask the address bar to take keyboard focus (⌘L).
     @Published var focusAddressToken = 0
 
     private var zoomLevels: [String: Double]
     private var ruleList: WKContentRuleList?
+    private var easyList: WKContentRuleList?
     private var privateDataStore: WKWebsiteDataStore
     private var cancellables = Set<AnyCancellable>()
     private var historySaveTask: Task<Void, Never>?
@@ -59,6 +74,8 @@ final class BrowserStore: ObservableObject {
         static let hidden = "hiddenElements"
         static let zoom = "zoomLevels"
         static let session = "session"
+        static let darkWebsites = "darkWebsites"
+        static let groups = "tabGroups"
     }
 
     init() {
@@ -66,6 +83,9 @@ final class BrowserStore: ObservableObject {
         engine = SearchEngine(rawValue: defaults.string(forKey: Keys.engine) ?? "") ?? .duckDuckGo
         blockAds = defaults.object(forKey: Keys.blockAds) as? Bool ?? true
         sleepAfterMinutes = defaults.object(forKey: Keys.sleepAfter) as? Int ?? 30
+        darkWebsites = defaults.bool(forKey: Keys.darkWebsites)
+        groups = defaults.stringArray(forKey: Keys.groups) ?? []
+        currentGroup = ""
         hiddenElements = Self.load([String: [String]].self, key: Keys.hidden) ?? [:]
         zoomLevels = Self.load([String: Double].self, key: Keys.zoom) ?? [:]
         privateDataStore = .nonPersistent()
@@ -73,7 +93,10 @@ final class BrowserStore: ObservableObject {
         history = Self.load([HistoryItem].self, key: Keys.history) ?? []
 
         restoreSession()
-        Task { await compileContentRules() }
+        Task {
+            await compileContentRules()
+            await loadBlockLists()
+        }
 
         // Put idle background tabs to sleep, and all of them if iOS runs low on memory.
         Timer.publish(every: 60, on: .main, in: .common)
@@ -112,9 +135,15 @@ final class BrowserStore: ObservableObject {
         return configuration
     }
 
+    /// The tabs shown together: private ones, or the normal ones in the current group.
+    func visibleTabs(isPrivate: Bool) -> [BrowserTab] {
+        tabs.filter { $0.isPrivate == isPrivate && (isPrivate || $0.group == currentGroup) }
+    }
+
     @discardableResult
     func newTab(isPrivate: Bool = false, url: URL? = nil) -> BrowserTab {
-        let tab = BrowserTab(configuration: makeConfiguration(isPrivate: isPrivate), isPrivate: isPrivate, store: self)
+        let tab = BrowserTab(configuration: makeConfiguration(isPrivate: isPrivate), isPrivate: isPrivate, store: self, group: currentGroup)
+        Haptics.tap()
         tabs.append(tab)
         currentTabID = tab.id
         if let url { tab.load(url) }
@@ -124,7 +153,7 @@ final class BrowserStore: ObservableObject {
 
     /// A link that opens a new window becomes a tab right after the one it came from.
     func openTabForPopup(configuration: WKWebViewConfiguration, opener: BrowserTab) -> BrowserTab {
-        let tab = BrowserTab(configuration: configuration, isPrivate: opener.isPrivate, store: self)
+        let tab = BrowserTab(configuration: configuration, isPrivate: opener.isPrivate, store: self, group: opener.group)
         tab.opener = opener
         if let index = tabs.firstIndex(where: { $0.id == opener.id }) {
             tabs.insert(tab, at: index + 1)
@@ -135,13 +164,50 @@ final class BrowserStore: ObservableObject {
         return tab
     }
 
+    /// "Open in New Tab" from a link: the tab opens next to this one, and you stay where you are.
+    func openInBackground(_ url: URL, from opener: BrowserTab?) {
+        let isPrivate = opener?.isPrivate ?? false
+        let tab = BrowserTab(configuration: makeConfiguration(isPrivate: isPrivate), isPrivate: isPrivate, store: self,
+                             restoring: url, group: opener?.group ?? currentGroup)
+        if let opener, let index = tabs.firstIndex(where: { $0.id == opener.id }) {
+            tabs.insert(tab, at: index + 1)
+        } else {
+            tabs.append(tab)
+        }
+        Haptics.tap()
+        saveSession()
+    }
+
+    /// A tab brought over from another device (loads when opened).
+    func openSynced(_ url: URL, group: String) {
+        tabs.append(BrowserTab(configuration: makeConfiguration(isPrivate: false), isPrivate: false, store: self,
+                               restoring: url, group: group))
+        saveSession()
+    }
+
+    /// Swipe the address bar: the next or previous tab.
+    func switchTab(by offset: Int) {
+        guard let current = currentTab else { return }
+        let list = visibleTabs(isPrivate: current.isPrivate)
+        guard let index = list.firstIndex(where: { $0.id == current.id }) else { return }
+        let next = index + offset
+        guard list.indices.contains(next) else {
+            Haptics.tap(.rigid)
+            return
+        }
+        Haptics.select()
+        select(list[next])
+    }
+
     func select(_ tab: BrowserTab) {
+        if !tab.isPrivate && tab.group != currentGroup { currentGroup = tab.group }
         currentTabID = tab.id
         tab.activate()
     }
 
     func close(_ tab: BrowserTab) {
         guard let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
+        Haptics.tap()
         if tab.isPickingElement { tab.cancelPicking() }
         tab.webView.stopLoading()
         tab.webView.removeFromSuperview()
@@ -165,14 +231,15 @@ final class BrowserStore: ObservableObject {
                 currentTabID = nil
             }
         }
-        if tabs.isEmpty { newTab() }
+        if tabs.isEmpty || (currentTabID == nil && visibleTabs(isPrivate: false).isEmpty) { newTab() }
         saveSession()
     }
 
     private func nearestTab(to index: Int, isPrivate: Bool) -> BrowserTab? {
-        let after = tabs[min(index, tabs.count)...].first { $0.isPrivate == isPrivate }
-        let before = tabs[..<min(index, tabs.count)].last { $0.isPrivate == isPrivate }
-        return after ?? before ?? tabs.last
+        let fits: (BrowserTab) -> Bool = { $0.isPrivate == isPrivate && (isPrivate || $0.group == self.currentGroup) }
+        let after = tabs[min(index, tabs.count)...].first(where: fits)
+        let before = tabs[..<min(index, tabs.count)].last(where: fits)
+        return after ?? before ?? (isPrivate ? visibleTabs(isPrivate: false).last : nil)
     }
 
     func closeCurrentTab() {
@@ -180,7 +247,56 @@ final class BrowserStore: ObservableObject {
     }
 
     func closeAll(isPrivate: Bool) {
-        for tab in tabs where tab.isPrivate == isPrivate { close(tab) }
+        for tab in visibleTabs(isPrivate: isPrivate) { close(tab) }
+    }
+
+    // MARK: Tab groups
+
+    func switchGroup(_ name: String) {
+        guard name == "" || groups.contains(name) else { return }
+        currentGroup = name
+        Haptics.select()
+        if let last = visibleTabs(isPrivate: false).max(by: { $0.lastViewed < $1.lastViewed }) {
+            select(last)
+        } else {
+            newTab()
+        }
+        saveSession()
+    }
+
+    func addGroup(_ raw: String) {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        if !groups.contains(name) { groups.append(name) }
+        switchGroup(name)
+    }
+
+    func renameGroup(_ old: String, to raw: String) {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !old.isEmpty, let index = groups.firstIndex(of: old), !groups.contains(name) else { return }
+        groups[index] = name
+        for tab in tabs where tab.group == old { tab.group = name }
+        if currentGroup == old { currentGroup = name }
+        saveSession()
+    }
+
+    /// Deletes a group. Its tabs move to the main group, or close if `closeTabs`.
+    func deleteGroup(_ name: String, closeTabs: Bool) {
+        guard !name.isEmpty else { return }
+        let inGroup = tabs.filter { !$0.isPrivate && $0.group == name }
+        groups.removeAll { $0 == name }
+        if closeTabs {
+            if currentGroup == name { currentGroup = "" }
+            for tab in inGroup { close(tab) }
+        } else {
+            for tab in inGroup { tab.group = "" }
+        }
+        if currentGroup == name { switchGroup("") }
+        saveSession()
+    }
+
+    func tabCount(in group: String) -> Int {
+        tabs.filter { !$0.isPrivate && $0.group == group }.count
     }
 
     func reopenClosedTab() {
@@ -193,6 +309,27 @@ final class BrowserStore: ObservableObject {
         let cutoff = Date.now.addingTimeInterval(-Double(sleepAfterMinutes) * 60)
         for tab in tabs where tab.id != currentTab?.id && !tab.isAsleep {
             if force || tab.lastViewed < cutoff { tab.sleep() }
+        }
+    }
+
+    // MARK: Links from the widget (atlas://search, atlas://new, atlas://private, atlas://open?url=…)
+
+    func handle(_ link: URL) {
+        guard link.scheme == "atlas" else { return }
+        switch link.host() ?? "" {
+        case "new":
+            newTab()
+        case "private":
+            newTab(isPrivate: true)
+        case "open":
+            if let s = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "url" })?.value,
+               let url = URL(string: s), url.scheme?.hasPrefix("http") == true {
+                newTab(url: url)
+            }
+        default:
+            // "search": a fresh tab with the keyboard up.
+            if let tab = currentTab, tab.url == nil, !tab.isPrivate { select(tab) } else { newTab() }
+            focusAddressToken += 1
         }
     }
 
@@ -239,6 +376,7 @@ final class BrowserStore: ObservableObject {
         } else {
             let title = tab.title.isEmpty ? url.displayHost : tab.title
             bookmarks.append(Bookmark(title: title, url: url))
+            Haptics.success()
         }
     }
 
@@ -334,8 +472,41 @@ final class BrowserStore: ObservableObject {
         applyContentRules()
     }
 
+    /// EasyList + EasyPrivacy: use the last download right away, and fetch a fresh one once a week.
+    private func loadBlockLists() async {
+        if let list = await FilterLists.shared.compiled() {
+            easyList = list
+            applyContentRules()
+        }
+        if FilterLists.shared.isStale { await updateBlockLists() }
+    }
+
+    func updateBlockLists() async {
+        if let list = await FilterLists.shared.update() {
+            easyList = list
+            applyContentRules()
+        }
+    }
+
+    private func addRules(to controller: WKUserContentController) {
+        guard blockAds else { return }
+        if let ruleList { controller.add(ruleList) }
+        if let easyList { controller.add(easyList) }
+    }
+
     private func install(on controller: WKUserContentController) {
-        if blockAds, let ruleList { controller.add(ruleList) }
+        addRules(to: controller)
+        addScripts(to: controller)
+    }
+
+    private func addScripts(to controller: WKUserContentController) {
+        // Music and videos keep playing in the background and in picture-in-picture.
+        controller.addUserScript(WKUserScript(source: PageScripts.keepPlaying, injectionTime: .atDocumentStart,
+                                              forMainFrameOnly: true, in: .page))
+        if darkWebsites {
+            controller.addUserScript(WKUserScript(source: PageScripts.darkMode, injectionTime: .atDocumentStart,
+                                                  forMainFrameOnly: true, in: .defaultClient))
+        }
         if !hiddenElements.isEmpty {
             controller.addUserScript(WKUserScript(
                 source: PageScripts.hiddenElementsScript(hiddenElements),
@@ -350,7 +521,7 @@ final class BrowserStore: ObservableObject {
         for tab in tabs {
             let controller = tab.webView.configuration.userContentController
             controller.removeAllContentRuleLists()
-            if blockAds, let ruleList { controller.add(ruleList) }
+            addRules(to: controller)
         }
     }
 
@@ -358,14 +529,7 @@ final class BrowserStore: ObservableObject {
         for tab in tabs {
             let controller = tab.webView.configuration.userContentController
             controller.removeAllUserScripts()
-            if !hiddenElements.isEmpty {
-                controller.addUserScript(WKUserScript(
-                    source: PageScripts.hiddenElementsScript(hiddenElements),
-                    injectionTime: .atDocumentStart,
-                    forMainFrameOnly: true,
-                    in: .defaultClient
-                ))
-            }
+            addScripts(to: controller)
         }
     }
 
@@ -374,10 +538,10 @@ final class BrowserStore: ObservableObject {
     func saveSession() {
         let normalTabs = tabs.filter { !$0.isPrivate && $0.url != nil }
         let saved = normalTabs.compactMap { tab in
-            tab.url.map { SavedTab(url: $0, title: tab.title) }
+            tab.url.map { SavedTab(url: $0, title: tab.title, group: tab.group.isEmpty ? nil : tab.group) }
         }
         let selected = normalTabs.firstIndex { $0.id == currentTabID }
-        persist(SavedSession(tabs: saved, selectedIndex: selected), key: Keys.session)
+        persist(SavedSession(tabs: saved, selectedIndex: selected, group: currentGroup), key: Keys.session)
         historySaveTask?.cancel()
         persist(history, key: Keys.history)
     }
@@ -390,12 +554,14 @@ final class BrowserStore: ObservableObject {
                     isPrivate: false,
                     store: self,
                     restoring: saved.url,
-                    restoredTitle: saved.title
+                    restoredTitle: saved.title,
+                    group: groups.contains(saved.group ?? "") ? (saved.group ?? "") : ""
                 ))
             }
+            if let group = session.group, groups.contains(group) { currentGroup = group }
             if let index = session.selectedIndex, tabs.indices.contains(index) {
                 select(tabs[index])
-            } else if let last = tabs.last {
+            } else if let last = visibleTabs(isPrivate: false).last ?? tabs.last {
                 select(last)
             }
         }

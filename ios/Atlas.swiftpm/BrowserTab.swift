@@ -24,6 +24,13 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
     @Published var isPickingElement = false
     @Published var readerArticle: ReaderArticle?
     @Published var readerUnavailable = false
+    /// Which tab group (space) this tab is in; "" is the main one.
+    @Published var group = ""
+    /// The bars tuck away while you scroll down a page, and come back when you scroll up.
+    @Published var barsHidden = false
+
+    private var scrollObserver: NSKeyValueObservation?
+    private var lastOffset: CGFloat = 0
 
     /// The tab whose link opened this one; Back returns there.
     weak var opener: BrowserTab?
@@ -38,8 +45,10 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
          isPrivate: Bool,
          store: BrowserStore?,
          restoring restoredURL: URL? = nil,
-         restoredTitle: String = "") {
+         restoredTitle: String = "",
+         group: String = "") {
         self.isPrivate = isPrivate
+        self.group = isPrivate ? "" : group
         self.store = store
         self.webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
@@ -54,6 +63,10 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         let refresh = UIRefreshControl()
         refresh.addTarget(self, action: #selector(pulledToRefresh(_:)), for: .valueChanged)
         webView.scrollView.refreshControl = refresh
+
+        scrollObserver = webView.scrollView.observe(\.contentOffset, options: [.new]) { [weak self] scrollView, _ in
+            MainActor.assumeIsolated { self?.scrolled(scrollView) }
+        }
 
         // Mirror the web view's state. While a tab sleeps, its blank stand-in page is ignored.
         webView.publisher(for: \.title)
@@ -97,6 +110,24 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         return isPrivate ? "Private Tab" : "New Tab"
     }
 
+    // MARK: Hiding the bars while scrolling
+
+    private func scrolled(_ scrollView: UIScrollView) {
+        let y = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
+        defer { lastOffset = y }
+        guard scrollView.isTracking || scrollView.isDecelerating else { return }
+        if y < 40 {
+            if barsHidden { barsHidden = false }
+            return
+        }
+        let delta = y - lastOffset
+        if delta > 6, !barsHidden, scrollView.contentSize.height > scrollView.bounds.height * 1.4 {
+            barsHidden = true
+        } else if delta < -10, barsHidden {
+            barsHidden = false
+        }
+    }
+
     // MARK: Actions
 
     func activate() {
@@ -120,6 +151,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
     var canGoBackOrClose: Bool { canGoBack || opener != nil }
 
     func goBack() {
+        Haptics.tap()
         if canGoBack {
             webView.goBack()
         } else if opener != nil {
@@ -127,7 +159,10 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         }
     }
 
-    func goForward() { webView.goForward() }
+    func goForward() {
+        Haptics.tap()
+        webView.goForward()
+    }
 
     // MARK: Sleeping tabs
 
@@ -250,6 +285,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         if url == nil {
             sender.endRefreshing()
         } else {
+            Haptics.tap(.medium)
             reload()
         }
     }
@@ -273,6 +309,9 @@ extension BrowserTab: WKNavigationDelegate {
     func webView(_ webView: WKWebView,
                  decidePolicyFor navigationAction: WKNavigationAction,
                  preferences: WKWebpagePreferences) async -> (WKNavigationActionPolicy, WKWebpagePreferences) {
+        if navigationAction.shouldPerformDownload {
+            return (.download, preferences)
+        }
         if let url = navigationAction.request.url,
            let scheme = url.scheme?.lowercased(),
            !["http", "https", "about", "data", "blob", "file", "javascript"].contains(scheme) {
@@ -287,12 +326,32 @@ extension BrowserTab: WKNavigationDelegate {
         return (stayInAtlas, preferences)
     }
 
+    func webView(_ webView: WKWebView,
+                 decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        if navigationResponse.isForMainFrame,
+           let http = navigationResponse.response as? HTTPURLResponse,
+           let disposition = http.value(forHTTPHeaderField: "Content-Disposition"),
+           disposition.lowercased().hasPrefix("attachment") {
+            return .download
+        }
+        return navigationResponse.canShowMIMEType ? .allow : .download
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        Downloads.shared.track(download)
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        Downloads.shared.track(download)
+    }
+
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         if !isAsleep { loadError = nil }
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         applyZoom()
+        barsHidden = false
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -339,6 +398,42 @@ extension BrowserTab: WKUIDelegate {
         return store.openTabForPopup(configuration: configuration, opener: self).webView
     }
 
+    /// Press and hold a link: a live preview, plus ways to open it.
+    func webView(_ webView: WKWebView,
+                 contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo) async -> UIContextMenuConfiguration? {
+        guard let url = elementInfo.linkURL, url.scheme?.hasPrefix("http") == true else { return nil }
+        let isPrivate = self.isPrivate
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: {
+            LinkPreviewController(url: url, isPrivate: isPrivate)
+        }, actionProvider: { [weak self] _ in
+            UIMenu(children: [
+                UIAction(title: "Open in New Tab", image: UIImage(systemName: "plus.square.on.square")) { _ in
+                    MainActor.assumeIsolated { self?.store?.openInBackground(url, from: self) }
+                },
+                UIAction(title: "Open in Private Tab", image: UIImage(systemName: "eyeglasses")) { _ in
+                    MainActor.assumeIsolated { _ = self?.store?.newTab(isPrivate: true, url: url) }
+                },
+                UIAction(title: "Copy Link", image: UIImage(systemName: "doc.on.doc")) { _ in
+                    UIPasteboard.general.url = url
+                },
+                UIAction(title: "Download Linked File", image: UIImage(systemName: "arrow.down.circle")) { _ in
+                    MainActor.assumeIsolated {
+                        self?.webView.startDownload(using: URLRequest(url: url)) { Downloads.shared.track($0) }
+                    }
+                }
+            ])
+        })
+    }
+
+    func webView(_ webView: WKWebView,
+                 contextMenuForElement elementInfo: WKContextMenuElementInfo,
+                 willCommitWithAnimator animator: UIContextMenuInteractionCommitAnimating) {
+        guard let url = elementInfo.linkURL else { return }
+        animator.addCompletion { [weak self] in
+            MainActor.assumeIsolated { self?.load(url) }
+        }
+    }
+
     func webViewDidClose(_ webView: WKWebView) {
         store?.close(self)
     }
@@ -380,5 +475,49 @@ extension BrowserTab: WKUIDelegate {
             })
             presenter.present(alert, animated: true)
         }
+    }
+}
+
+/// The live page shown when you press and hold a link.
+final class LinkPreviewController: UIViewController {
+    private let url: URL
+    private let isPrivate: Bool
+
+    init(url: URL, isPrivate: Bool) {
+        self.url = url
+        self.isPrivate = isPrivate
+        super.init(nibName: nil, bundle: nil)
+        preferredContentSize = CGSize(width: 390, height: 600)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func loadView() {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = isPrivate ? .nonPersistent() : .default()
+        configuration.mediaTypesRequiringUserActionForPlayback = .all
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.load(URLRequest(url: url))
+        view = webView
+    }
+}
+
+/// Little taps you feel when something happens (can be turned off in Settings).
+enum Haptics {
+    static var on: Bool { UserDefaults.standard.object(forKey: "haptics") as? Bool ?? true }
+
+    static func tap(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
+        guard on else { return }
+        UIImpactFeedbackGenerator(style: style).impactOccurred()
+    }
+
+    static func select() {
+        guard on else { return }
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+
+    static func success() {
+        guard on else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 }

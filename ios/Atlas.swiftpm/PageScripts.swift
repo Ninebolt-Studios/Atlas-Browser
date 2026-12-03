@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 /// JavaScript run inside pages. All of it runs in Kite's own script world,
 /// so pages can't see or tamper with it.
@@ -128,7 +129,8 @@ enum PageScripts {
     };
     """#
 
-    static func readerPage(_ article: ReaderArticle, fontScale: Double) -> String {
+    static func readerPage(_ article: ReaderArticle, fontScale: Double, theme: ReaderTheme = .paper, font: ReaderFont = .serif) -> String {
+        let c = theme.colors
         func escape(_ s: String) -> String {
             s.replacingOccurrences(of: "&", with: "&amp;")
                 .replacingOccurrences(of: "<", with: "&lt;")
@@ -141,11 +143,10 @@ enum PageScripts {
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta http-equiv="Content-Security-Policy" content="script-src 'none'">
         <style>
-          :root { color-scheme: light dark; --text:#1d1d1f; --muted:#6e6e73; --bg:#fbf8f3; --link:#1f6fe5; --rule:#e6e0d6; }
-          @media (prefers-color-scheme: dark) { :root { --text:#ececec; --muted:#9a9aa0; --bg:#161618; --link:#5aa8ff; --rule:#2c2c30; } }
+          :root { color-scheme: \(theme == .night ? "dark" : "light"); --text:\(c.text); --muted:\(c.muted); --bg:\(c.bg); --link:\(c.link); --rule:\(c.rule); }
           html { -webkit-text-size-adjust: none; }
           body { margin:0; background:var(--bg); color:var(--text);
-                 font: \(Int(19 * fontScale))px/1.62 -apple-system-font, "New York", Georgia, serif;
+                 font: \(Int(19 * fontScale))px/1.62 \(font.css);
                  padding: 28px 22px 80px; }
           main { max-width: 680px; margin: 0 auto; }
           h1.title { font: 700 1.6em/1.2 -apple-system, system-ui, sans-serif; margin: 0 0 .35em; letter-spacing: -0.01em; }
@@ -167,5 +168,79 @@ enum PageScripts {
           \(article.html)
         </main></body></html>
         """
+    }
+
+    /// Dark mode for websites that don't have one: inverts light pages (and turns photos and videos back),
+    /// but leaves alone any site that is already dark.
+    static let darkMode = #"""
+    (function () {
+      if (window.__atlasDark) return; window.__atlasDark = true;
+      const css = 'html{filter:invert(.9) hue-rotate(180deg)!important;background:#fff!important}' +
+        'img,video,picture,canvas,iframe,embed,object,svg image,[style*="background-image"]{filter:invert(1) hue-rotate(180deg)!important}';
+      const style = document.createElement('style');
+      style.id = '__atlas_dark';
+      style.textContent = css;
+      (document.head || document.documentElement).appendChild(style);
+      const lum = (c) => {
+        const m = c.match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/);
+        if (!m || (m[4] !== undefined && +m[4] < 0.1)) return null;
+        return (0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3]) / 255;
+      };
+      const check = () => {
+        style.disabled = true;
+        const els = [document.body, document.documentElement];
+        let l = null;
+        for (const el of els) { if (el && l === null) l = lum(getComputedStyle(el).backgroundColor); }
+        // Already dark (its own dark mode, or a dark design): don't touch it.
+        style.disabled = l !== null && l < 0.35;
+      };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check); else check();
+      window.addEventListener('load', check);
+    })();
+    """#
+
+    /// Lets music and videos keep playing when you switch apps or lock the screen:
+    /// pages are told they're still visible, so they don't pause themselves.
+    static let keepPlaying = #"""
+    (function () {
+      try {
+        Object.defineProperty(document, 'hidden', { get: () => false, configurable: true });
+        Object.defineProperty(document, 'visibilityState', { get: () => 'visible', configurable: true });
+        Object.defineProperty(document, 'webkitVisibilityState', { get: () => 'visible', configurable: true });
+        const stop = (e) => e.stopImmediatePropagation();
+        document.addEventListener('visibilitychange', stop, true);
+        document.addEventListener('webkitvisibilitychange', stop, true);
+        window.addEventListener('pagehide', stop, true);
+      } catch (e) {}
+    })();
+    """#
+
+    /// Reader colors and fonts.
+    enum ReaderTheme: String, CaseIterable, Identifiable {
+        case paper, white, sepia, night
+        var id: String { rawValue }
+        var name: String { rawValue.capitalized }
+        var colors: (bg: String, text: String, muted: String, link: String, rule: String) {
+            switch self {
+            case .paper: return ("#fbf8f3", "#1d1d1f", "#6e6e73", "#1f6fe5", "#e6e0d6")
+            case .white: return ("#ffffff", "#111111", "#6e6e73", "#1f6fe5", "#e5e5ea")
+            case .sepia: return ("#f4ecd8", "#5b4636", "#8a7560", "#9a5b2e", "#e3d6b8")
+            case .night: return ("#161618", "#e6e6e6", "#9a9aa0", "#5aa8ff", "#2c2c30")
+            }
+        }
+        var swatch: Color { Color(hexString: colors.bg) }
+    }
+
+    enum ReaderFont: String, CaseIterable, Identifiable {
+        case serif, sans, rounded
+        var id: String { rawValue }
+        var name: String { rawValue.capitalized }
+        var css: String {
+            switch self {
+            case .serif: return "\"New York\", -apple-system-ui-serif, ui-serif, Georgia, serif"
+            case .sans: return "-apple-system, system-ui, sans-serif"
+            case .rounded: return "ui-rounded, -apple-system-ui-rounded, -apple-system, sans-serif"
+            }
+        }
     }
 }

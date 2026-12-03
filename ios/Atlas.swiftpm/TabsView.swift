@@ -5,13 +5,18 @@ struct TabsView: View {
     @EnvironmentObject private var store: BrowserStore
     @Environment(\.dismiss) private var dismiss
     @State private var privateMode: Bool
+    @State private var naming: Naming?
+    @State private var nameText = ""
+    @State private var confirmDelete = false
+
+    private enum Naming: Identifiable { case new, rename; var id: Int { self == .new ? 0 : 1 } }
 
     init(startPrivate: Bool) {
         _privateMode = State(initialValue: startPrivate)
     }
 
     private var shown: [BrowserTab] {
-        store.tabs.filter { $0.isPrivate == privateMode }
+        store.visibleTabs(isPrivate: privateMode)
     }
 
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 250), spacing: 14)]
@@ -42,16 +47,18 @@ struct TabsView: View {
                                 withAnimation(.snappy) { store.close(tab) }
                             }
                         )
+                        .transition(.scale(scale: 0.85).combined(with: .opacity))
                     }
                 }
                 .padding()
+                .animation(.snappy, value: shown.map(\.id))
             }
             .background(Color(.systemGroupedBackground))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Picker("Tabs", selection: $privateMode) {
-                        Text("\(store.tabs.filter { !$0.isPrivate }.count) Tabs").tag(false)
+                        Text(store.currentGroup.isEmpty ? "\(store.visibleTabs(isPrivate: false).count) Tabs" : "\(store.currentGroup) · \(store.visibleTabs(isPrivate: false).count)").tag(false)
                         Text("Private").tag(true)
                     }
                     .pickerStyle(.segmented)
@@ -59,6 +66,9 @@ struct TabsView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }.bold()
+                }
+                ToolbarItem(placement: .topBarLeading) {
+                    if !privateMode { groupsMenu }
                 }
                 ToolbarItemGroup(placement: .bottomBar) {
                     Menu {
@@ -88,6 +98,41 @@ struct TabsView: View {
                     .disabled(store.closedTabs.isEmpty || privateMode)
                 }
             }
+            .alert(naming == .rename ? "Rename Group" : "New Tab Group", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
+                TextField("School, Games, Shopping…", text: $nameText)
+                Button("Cancel", role: .cancel) {}
+                Button(naming == .rename ? "Rename" : "Create") {
+                    if naming == .rename { store.renameGroup(store.currentGroup, to: nameText) } else { store.addGroup(nameText) }
+                }
+            } message: {
+                Text(naming == .rename ? "" : "A group keeps its own set of tabs. Switch between groups any time.")
+            }
+            .confirmationDialog("Delete \"\(store.currentGroup)\"?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Move Its Tabs to Main Tabs") { withAnimation { store.deleteGroup(store.currentGroup, closeTabs: false) } }
+                Button("Close Its Tabs", role: .destructive) { withAnimation { store.deleteGroup(store.currentGroup, closeTabs: true) } }
+            }
+        }
+    }
+}
+
+extension TabsView {
+    /// Tab groups: switch, make, rename, delete.
+    var groupsMenu: some View {
+        Menu {
+            Picker("Group", selection: Binding(get: { store.currentGroup }, set: { g in withAnimation(.snappy) { store.switchGroup(g) } })) {
+                Label("Tabs · \(store.tabCount(in: ""))", systemImage: "square.on.square").tag("")
+                ForEach(store.groups, id: \.self) { g in
+                    Label("\(g) · \(store.tabCount(in: g))", systemImage: "square.stack").tag(g)
+                }
+            }
+            Divider()
+            Button { nameText = ""; naming = .new } label: { Label("New Group…", systemImage: "plus.rectangle.on.rectangle") }
+            if !store.currentGroup.isEmpty {
+                Button { nameText = store.currentGroup; naming = .rename } label: { Label("Rename Group…", systemImage: "pencil") }
+                Button(role: .destructive) { confirmDelete = true } label: { Label("Delete Group…", systemImage: "trash") }
+            }
+        } label: {
+            Label("Groups", systemImage: "square.stack")
         }
     }
 }

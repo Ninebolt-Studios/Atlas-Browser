@@ -158,7 +158,8 @@ final class SaveSync: ObservableObject {
 
     private func signature(_ store: BrowserStore) -> String {
         let favs = store.bookmarks.map { $0.title + "|" + $0.url.absoluteString }.joined(separator: ",")
-        let tabs = openURLs(store).sorted().joined(separator: ",")
+        let tabs = store.tabs.filter { !$0.isPrivate }.compactMap { t in t.url.map { $0.absoluteString + "@" + t.group } }.sorted().joined(separator: ",")
+            + "#" + store.groups.joined(separator: ",")
         let wp = defaults.string(forKey: "wallpaper") ?? "aurora"
         return [favs, store.engine.rawValue, wp, String(defaults.integer(forKey: "wallpaperVersion")), tabs].joined(separator: "\n")
     }
@@ -180,7 +181,9 @@ final class SaveSync: ObservableObject {
         let mine: [[String: Any]] = store.tabs.filter { !$0.isPrivate }.enumerated().compactMap { pair -> [String: Any]? in
             let i = pair.offset, tab = pair.element
             guard let url = tab.url, url.scheme?.hasPrefix("http") == true else { return nil }
-            return ["id": "i\(Int(t))\(i)", "kind": "site", "label": tab.title.isEmpty ? url.displayHost : tab.title, "url": url.absoluteString, "t": t]
+            var item: [String: Any] = ["id": "i\(Int(t))\(i)", "kind": "site", "label": tab.title.isEmpty ? url.displayHost : tab.title, "url": url.absoluteString, "t": t]
+            if !tab.group.isEmpty { item["group"] = tab.group }
+            return item
         }
         let mineURLs = Set(mine.compactMap { $0["url"] as? String })
         let others = ((d["tabs"] as? [[String: Any]]) ?? []).filter { !mineURLs.contains(($0["url"] as? String) ?? "") }
@@ -191,6 +194,7 @@ final class SaveSync: ObservableObject {
         d["app"] = "atlas"
         d["v"] = 1
         d["at"] = t
+        d["groups"] = store.groups
         d["favs"] = store.bookmarks.map { ["name": $0.title, "url": $0.url.absoluteString] }
         d["engine"] = Self.engineKeys[store.engine] ?? "ddg"
         let wp = defaults.string(forKey: "wallpaper") ?? "aurora"
@@ -222,6 +226,14 @@ final class SaveSync: ObservableObject {
                 return Bookmark(title: name, url: url)
             }
         }
+        if let g = d["groups"] as? [String] {
+            var seen = Set<String>()
+            let list = g.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty && seen.insert($0).inserted }
+            if list != store.groups {
+                for gone in store.groups where !list.contains(gone) { store.deleteGroup(gone, closeTabs: false) }
+                store.groups = list
+            }
+        }
         if let e = d["engine"] as? String, let engine = Self.engineKeys.first(where: { $0.value == e })?.key, store.engine != engine {
             store.engine = engine
         }
@@ -236,11 +248,15 @@ final class SaveSync: ObservableObject {
         }
         if openTabs, let tabs = d["tabs"] as? [[String: Any]] {
             let have = Set(openURLs(store))
-            let urls = tabs.compactMap { $0["url"] as? String }.filter { $0.hasPrefix("http") && !have.contains($0) }.prefix(20)
+            let wanted = tabs.compactMap { t -> (String, String)? in
+                guard let u = t["url"] as? String, u.hasPrefix("http"), !have.contains(u) else { return nil }
+                let g = t["group"] as? String ?? ""
+                return (u, store.groups.contains(g) ? g : "")
+            }.prefix(20)
             let blank = store.currentTab.flatMap { $0.url == nil && !$0.isPrivate ? $0 : nil }
-            for (i, s) in Array(urls).enumerated() {
-                guard let url = URL(string: s) else { continue }
-                if i == 0, let blank { blank.load(url) } else { store.newTab(url: url) }
+            for (i, pair) in Array(wanted).enumerated() {
+                guard let url = URL(string: pair.0) else { continue }
+                if i == 0, let blank, pair.1 == blank.group { blank.load(url) } else { store.openSynced(url, group: pair.1) }
             }
         }
         defaults.set(true, forKey: "setupDone")

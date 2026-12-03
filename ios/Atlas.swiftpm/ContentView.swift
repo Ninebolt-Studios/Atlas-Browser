@@ -2,7 +2,7 @@ import SwiftUI
 import WebKit
 
 enum SheetKind: String, Identifiable {
-    case tabs, library, settings
+    case tabs, library, settings, downloads
     var id: String { rawValue }
 }
 
@@ -25,6 +25,7 @@ struct ContentView: View {
                 case .tabs: TabsView(startPrivate: store.currentTab?.isPrivate ?? false)
                 case .library: LibraryView()
                 case .settings: SettingsView()
+                case .downloads: DownloadsView()
                 }
             }
             .environmentObject(store)
@@ -62,7 +63,13 @@ struct BrowserScreen: View {
     @FocusState private var addressFocused: Bool
     @State private var addressText = ""
     @State private var keyboardUp = false
+    @State private var swipe: CGFloat = 0
+    @State private var downloadNote = false
     @AppStorage("tabBar") private var showTabBar = true
+    @ObservedObject private var downloads = Downloads.shared
+
+    /// While reading, the bars tuck away (iPhone) to give the page more room.
+    private var collapsed: Bool { compact && tab.barsHidden && !addressFocused && tab.url != nil }
 
     /// iPhone (and iPad split view): bars at the bottom, within thumb reach.
     /// iPad full screen: one toolbar across the top.
@@ -81,9 +88,19 @@ struct BrowserScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             // While typing into a web page, get the bar out of the way (as long as the address isn't being edited).
             if compact && (!keyboardUp || addressFocused) {
-                Divider()
-                bottomBar
+                if collapsed {
+                    miniBar
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else {
+                    Divider()
+                    bottomBar
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
+        }
+        .animation(.snappy(duration: 0.25), value: collapsed)
+        .onChange(of: downloads.startedToken) {
+            withAnimation { downloadNote = true }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             keyboardUp = true
@@ -145,6 +162,22 @@ struct BrowserScreen: View {
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
 
+            if downloadNote {
+                VStack {
+                    Spacer()
+                    Button { sheet = .downloads; downloadNote = false } label: {
+                        Toast(text: "Downloading · tap to see", systemImage: "arrow.down.circle")
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.bottom, 16)
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .task {
+                    try? await Task.sleep(for: .seconds(3))
+                    withAnimation { downloadNote = false }
+                }
+            }
+
             if tab.readerUnavailable {
                 VStack {
                     Spacer()
@@ -159,9 +192,12 @@ struct BrowserScreen: View {
             }
 
             if addressFocused && showSuggestions {
-                SuggestionsView(text: addressText, onPick: { url in
+                SuggestionsView(text: addressText, current: tab, onPick: { url in
                     addressFocused = false
                     store.open(url)
+                }, onSwitch: { other in
+                    addressFocused = false
+                    store.select(other)
                 }, onSearch: go)
             }
         }
@@ -180,7 +216,7 @@ struct BrowserScreen: View {
         HStack(spacing: 14) {
             BarButton(systemImage: "chevron.backward", disabled: !tab.canGoBackOrClose, action: tab.goBack)
             BarButton(systemImage: "chevron.forward", disabled: !tab.canGoForward, action: tab.goForward)
-            addressField
+            swipeableAddress
                 .frame(maxWidth: 760)
                 .frame(maxWidth: .infinity)
             if addressFocused {
@@ -203,7 +239,7 @@ struct BrowserScreen: View {
                 tabStrip.padding(.horizontal, -12)
             }
             HStack(spacing: 10) {
-                addressField
+                swipeableAddress
                 if addressFocused {
                     Button("Cancel") { addressFocused = false }
                         .transition(.move(edge: .trailing).combined(with: .opacity))
@@ -236,11 +272,15 @@ struct BrowserScreen: View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    ForEach(store.tabs.filter { $0.isPrivate == tab.isPrivate }) { t in
+                    if !tab.isPrivate && !store.groups.isEmpty {
+                        GroupMenu()
+                    }
+                    ForEach(store.visibleTabs(isPrivate: tab.isPrivate)) { t in
                         TabChip(tab: t, isCurrent: t.id == tab.id)
                             .id(t.id)
+                            .transition(.scale(scale: 0.6).combined(with: .opacity))
                     }
-                    Button { store.newTab(isPrivate: tab.isPrivate) } label: {
+                    Button { withAnimation(.snappy) { _ = store.newTab(isPrivate: tab.isPrivate) } } label: {
                         Image(systemName: "plus")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(.secondary)
@@ -250,6 +290,7 @@ struct BrowserScreen: View {
                     .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 12)
+                .animation(.snappy, value: store.tabs.count)
             }
             .onAppear { proxy.scrollTo(tab.id) }
             .onChange(of: tab.id) { withAnimation { proxy.scrollTo(tab.id) } }
@@ -264,6 +305,53 @@ struct BrowserScreen: View {
             }
         }
         .ignoresSafeArea()
+    }
+
+    /// Swipe the address bar sideways to go to the next or previous tab.
+    private var swipeableAddress: some View {
+        addressField
+            .offset(x: swipe)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 24)
+                    .onChanged { value in
+                        guard !addressFocused, abs(value.translation.width) > abs(value.translation.height) else { return }
+                        swipe = value.translation.width * 0.35
+                    }
+                    .onEnded { value in
+                        guard !addressFocused else { return }
+                        let dx = value.translation.width
+                        if abs(dx) > 70 && abs(dx) > abs(value.translation.height) * 1.5 {
+                            store.switchTab(by: dx < 0 ? 1 : -1)
+                        }
+                        withAnimation(.snappy(duration: 0.25)) { swipe = 0 }
+                    }
+            )
+    }
+
+    /// The small bar left while scrolling: just the site name. Tap it to bring everything back.
+    private var miniBar: some View {
+        Button {
+            tab.barsHidden = false
+        } label: {
+            HStack(spacing: 5) {
+                if tab.url?.scheme == "https" { Image(systemName: "lock.fill").font(.system(size: 9)) }
+                Text(tab.url?.displayHost ?? "")
+                    .font(.footnote.weight(.medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.primary)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 6)
+            .padding(.bottom, 2)
+            .overlay(alignment: .bottom) {
+                ProgressLine(progress: tab.progress)
+                    .opacity(tab.isLoading ? 1 : 0)
+                    .padding(.horizontal, 40)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(barBackground)
     }
 
     private var addressField: some View {
@@ -330,11 +418,19 @@ struct BrowserScreen: View {
             tab.updateSnapshot()
             sheet = .tabs
         } label: {
-            TabCountIcon(count: store.tabs.filter { $0.isPrivate == tab.isPrivate }.count)
+            TabCountIcon(count: store.visibleTabs(isPrivate: tab.isPrivate).count)
                 .frame(width: 36, height: 36)
         }
         .contextMenu {
             Button { store.newTab() } label: { Label("New Tab", systemImage: "plus.square.on.square") }
+            if !store.groups.isEmpty {
+                Menu {
+                    Button { store.switchGroup("") } label: { Text("Tabs") }
+                    ForEach(store.groups, id: \.self) { g in
+                        Button { store.switchGroup(g) } label: { Text(g) }
+                    }
+                } label: { Label("Switch Group", systemImage: "square.stack") }
+            }
             Button { store.newTab(isPrivate: true) } label: { Label("New Private Tab", systemImage: "eyeglasses") }
             Divider()
             Button(role: .destructive) { store.close(tab) } label: { Label("Close This Tab", systemImage: "xmark") }
@@ -430,6 +526,9 @@ struct BrowserMenuItems: View {
                         ? Label("Request Mobile Site", systemImage: "iphone")
                         : Label("Request Desktop Site", systemImage: "desktopcomputer")
                 }
+                Toggle(isOn: $store.darkWebsites) {
+                    Label("Dark Websites", systemImage: "moon")
+                }
                 Divider()
             }
             Button { store.newTab() } label: {
@@ -446,6 +545,10 @@ struct BrowserMenuItems: View {
             Divider()
             Button { sheet = .library } label: {
                 Label("Bookmarks & History", systemImage: "book")
+            }
+            Button { sheet = .downloads } label: {
+                Label(Downloads.shared.activeCount > 0 ? "Downloads (\(Downloads.shared.activeCount))" : "Downloads",
+                      systemImage: "arrow.down.circle")
             }
             Button { sheet = .settings } label: {
                 Label("Settings", systemImage: "gearshape")
@@ -602,7 +705,7 @@ struct TabChip: View {
                 .foregroundStyle(isCurrent ? .primary : .secondary)
                 .lineLimit(1)
                 .frame(maxWidth: 140, alignment: .leading)
-            Button { store.close(tab) } label: {
+            Button { withAnimation(.snappy) { store.close(tab) } } label: {
                 Image(systemName: "xmark")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.tertiary)
@@ -616,6 +719,36 @@ struct TabChip: View {
         .background(Color.white.opacity(0.7), in: Capsule())
         .overlay(Capsule().stroke(isCurrent ? Color.atlas : .clear, lineWidth: 1))
         .contentShape(Capsule())
-        .onTapGesture { store.select(tab) }
+        .onTapGesture {
+            Haptics.select()
+            withAnimation(.snappy) { store.select(tab) }
+        }
+    }
+}
+
+/// The group switcher at the start of the tab bar.
+struct GroupMenu: View {
+    @EnvironmentObject private var store: BrowserStore
+
+    var body: some View {
+        Menu {
+            Picker("Group", selection: Binding(get: { store.currentGroup }, set: { store.switchGroup($0) })) {
+                Text("Tabs · \(store.tabCount(in: ""))").tag("")
+                ForEach(store.groups, id: \.self) { g in
+                    Text("\(g) · \(store.tabCount(in: g))").tag(g)
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "square.stack").font(.caption2.weight(.semibold))
+                Text(store.currentGroup.isEmpty ? "Tabs" : store.currentGroup)
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(Color.atlas)
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(Color.atlas.opacity(0.12), in: Capsule())
+        }
     }
 }
