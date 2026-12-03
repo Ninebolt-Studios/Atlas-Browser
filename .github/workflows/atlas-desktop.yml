@@ -45,11 +45,24 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm install --no-audit --no-fund
-      - run: npx electron-builder --mac dmg --arm64 --x64 --publish never
+      - run: npx electron-builder --mac dir --arm64 --x64 --publish never
+      # Make each .dmg straight from a folder (Atlas.app + an Applications shortcut).
+      # This never mounts the image, so it avoids the runner's "resource busy" detach errors.
       - run: |
           ls dist
-          mv dist/Atlas-mac-arm64.dmg dist/Atlas-Mac-AppleSilicon.dmg
-          mv dist/Atlas-mac-x64.dmg dist/Atlas-Mac-Intel.dmg
+          make_dmg() {
+            rm -rf stage && mkdir stage
+            cp -R "$1/Atlas.app" stage/
+            ln -s /Applications stage/Applications
+            for i in 1 2 3 4 5; do
+              hdiutil create -volname Atlas -srcfolder stage -ov -format UDZO "$2" && break
+              echo "hdiutil busy, retrying"; sleep 10
+            done
+            test -f "$2"
+          }
+          make_dmg dist/mac-arm64 dist/Atlas-Mac-AppleSilicon.dmg
+          make_dmg dist/mac dist/Atlas-Mac-Intel.dmg
+          ls -lh dist/*.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: atlas-mac
