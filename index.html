@@ -184,7 +184,8 @@ footer .sp{flex:1}
     <div class="card"><h3>Opening it on a Mac</h3><ol class="steps">
       <li>Open the .dmg and drag <b>Atlas</b> to Applications. If it asks for an admin password, drag it to your Desktop instead.</li>
       <li>Open Atlas. When macOS says it can't verify it, click <b>Done</b>.</li>
-      <li>Go to <b>System Settings → Privacy &amp; Security</b>, scroll down, click <b>Open Anyway</b>, then <b>Open Anyway</b> again.</li></ol></div>
+      <li>Go to <b>System Settings → Privacy &amp; Security</b>, scroll down, click <b>Open Anyway</b>, then <b>Open Anyway</b> again.</li>
+      <li>Still blocked, or it asks for an admin password? With the .dmg open, open <b>Terminal</b> and paste this, then press Return:<br><code style="display:block;margin-top:6px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.06);font-size:12px;word-break:break-all;user-select:all">mkdir -p ~/Applications &amp;&amp; rm -rf ~/Applications/Atlas.app &amp;&amp; cp -R /Volumes/Atlas/Atlas.app ~/Applications/ &amp;&amp; xattr -cr ~/Applications/Atlas.app &amp;&amp; open ~/Applications/Atlas.app</code></li></ol></div>
   </div>
   <p class="small">Atlas isn't signed with a paid Apple or Microsoft certificate yet, which is why your computer asks once. It doesn't come back after the first open.</p>
 </div></section>
