@@ -72,7 +72,13 @@ class MainActivity : ComponentActivity() {
     private val prefs by lazy { getSharedPreferences("atlas", Context.MODE_PRIVATE) }
 
     private val home = "file:///android_asset/home.html"
-    private val accent = Color.parseColor("#4D7CFF")
+    private val accent = Color.parseColor("#2F6BFF")
+    // Frosted-glass look: misty paper background, dark ink, milky white pills.
+    private val paper = Color.parseColor("#DFE7EE")
+    private val ink = Color.parseColor("#1D1F23")
+    private fun glassPill(radius: Int) = GradientDrawable().apply {
+        setColor(Color.parseColor("#B3FFFFFF")); setStroke(dp(1), Color.WHITE); cornerRadius = dp(radius).toFloat()
+    }
 
     private val engines = linkedMapOf(
         "DuckDuckGo" to "https://duckduckgo.com/?q=",
@@ -153,6 +159,12 @@ class MainActivity : ComponentActivity() {
         WebView.setWebContentsDebuggingEnabled(false)
         CookieManager.getInstance().setAcceptCookie(true)
         setContentView(buildLayout())
+        window.statusBarColor = paper
+        window.navigationBarColor = paper
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
 
         val saved = runCatching { JSONArray(prefs.getString("session", "[]")) }.getOrNull()
         if (saved != null) for (i in 0 until saved.length()) newTab(saved.getString(i), select = false)
@@ -195,7 +207,7 @@ class MainActivity : ComponentActivity() {
     private fun iconButton(label: String, onClick: () -> Unit) = TextView(this).apply {
         text = label
         textSize = 22f
-        setTextColor(Color.parseColor("#E5E5EA"))
+        setTextColor(ink)
         gravity = Gravity.CENTER
         layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
         setOnClickListener { onClick() }
@@ -204,7 +216,7 @@ class MainActivity : ComponentActivity() {
     private fun buildLayout(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(paper)
             fitsSystemWindows = true
         }
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -215,18 +227,18 @@ class MainActivity : ComponentActivity() {
         }
         container = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(paper)
         }
         address = EditText(this).apply {
             hint = "Search or type a URL"
-            setHintTextColor(Color.parseColor("#6E6E73"))
-            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#8A9099"))
+            setTextColor(ink)
             textSize = 16f
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             imeOptions = EditorInfo.IME_ACTION_GO
             setSelectAllOnFocus(true)
-            background = pill(Color.parseColor("#1C1C1E"), 22)
+            background = glassPill(22)
             setPadding(dp(18), 0, dp(18), 0)
             layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(6); marginEnd = dp(6) }
             setOnEditorActionListener { _, actionId, event ->
@@ -239,10 +251,10 @@ class MainActivity : ComponentActivity() {
         tabCount = TextView(this).apply {
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
+            setTextColor(ink)
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
-                setStroke(dp(2), Color.parseColor("#E5E5EA")); cornerRadius = dp(7).toFloat()
+                setStroke(dp(2), ink); cornerRadius = dp(7).toFloat()
             }
             layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginStart = dp(8); marginEnd = dp(8) }
             setOnClickListener { showTabs() }
@@ -251,7 +263,7 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(6), dp(8), dp(6), dp(8))
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(paper)
             addView(iconButton("‹") { currentView()?.let { if (it.canGoBack()) it.goBack() } })
             addView(address)
             addView(tabCount)
@@ -263,7 +275,7 @@ class MainActivity : ComponentActivity() {
         }
         tabStrip = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(paper)
             addView(tabRow)
         }
         root.addView(progress)
@@ -280,7 +292,7 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun makeWebView(): WebView {
         val view = WebView(this)
-        view.setBackgroundColor(Color.BLACK)
+        view.setBackgroundColor(paper)
         with(view.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -419,10 +431,10 @@ class MainActivity : ComponentActivity() {
                 maxWidth = dp(170)
                 isSingleLine = true
                 ellipsize = TextUtils.TruncateAt.END
-                setTextColor(if (i == current) Color.WHITE else Color.parseColor("#AEAEB2"))
+                setTextColor(if (i == current) ink else Color.parseColor("#555B63"))
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1C1C1E")); cornerRadius = dp(15).toFloat()
-                    if (i == this@MainActivity.current) setStroke(dp(1), accent)
+                    setColor(if (i == this@MainActivity.current) Color.WHITE else Color.parseColor("#99FFFFFF")); cornerRadius = dp(15).toFloat()
+                    setStroke(dp(1), if (i == this@MainActivity.current) Color.parseColor("#1D1F23") else Color.parseColor("#D9FFFFFF"))
                 }
                 setPadding(dp(14), dp(7), dp(14), dp(7))
                 layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) }
@@ -431,8 +443,8 @@ class MainActivity : ComponentActivity() {
             })
         }
         tabRow.addView(TextView(this).apply {
-            text = "+"; textSize = 17f; setTextColor(Color.parseColor("#AEAEB2"))
-            background = GradientDrawable().apply { setColor(Color.parseColor("#1C1C1E")); cornerRadius = dp(15).toFloat() }
+            text = "+"; textSize = 17f; setTextColor(ink)
+            background = GradientDrawable().apply { setColor(Color.parseColor("#99FFFFFF")); setStroke(dp(1), Color.parseColor("#D9FFFFFF")); cornerRadius = dp(15).toFloat() }
             setPadding(dp(14), dp(4), dp(14), dp(4))
             setOnClickListener { newTab(home) }
         })
@@ -480,7 +492,7 @@ class MainActivity : ComponentActivity() {
 
     // ---------- Sheets ----------
 
-    private fun dark() = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+    private fun dark() = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
 
     private fun showTabs() {
         val titles = tabs.mapIndexed { i, t ->
