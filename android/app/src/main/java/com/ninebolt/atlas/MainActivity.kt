@@ -358,7 +358,7 @@ class MainActivity : ComponentActivity() {
                 setTextColor(if (i == current) Color.WHITE else Color.parseColor("#AEAEB2"))
                 background = GradientDrawable().apply {
                     setColor(Color.parseColor("#1C1C1E")); cornerRadius = dp(15).toFloat()
-                    if (i == current) setStroke(dp(1), accent)
+                    if (i == this@MainActivity.current) setStroke(dp(1), accent)
                 }
                 setPadding(dp(14), dp(7), dp(14), dp(7))
                 layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) }
