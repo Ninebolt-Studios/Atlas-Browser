@@ -89,6 +89,20 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:11px;width:2
 .dlc svg{width:28px;height:28px;margin-bottom:10px}
 .dlc b{font-size:19px;letter-spacing:-.01em}
 .dlc span{color:var(--dim);font-size:14.5px}
+.cmd{display:flex;gap:8px;align-items:stretch;margin:8px 0 0}
+.cmd code{flex:1;min-width:0;padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.07);font-size:12px;line-height:1.45;word-break:break-all;user-select:all;color:var(--fg)}
+.cmd .cp{flex:none;align-self:flex-start;height:38px;border:0;border-radius:10px;padding:0 14px;background:var(--fg);color:#000;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.if{color:#d1d1d6;font-size:15px;margin:14px 0 0}
+.tut{margin:8px 0 0;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14.5px;color:#d1d1d6}
+.tut summary{cursor:pointer;color:var(--hi);font-weight:600}
+.tut ol{margin:10px 0 2px;padding-left:20px}.tut li{margin:5px 0}
+#how{border:1px solid rgba(255,255,255,.14);border-radius:24px;background:#0e0e10;color:var(--fg);padding:0;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 40px)}
+#how::backdrop{background:rgba(0,0,0,.65);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#how .in{padding:26px 24px 22px}
+#how h3{font-size:22px;letter-spacing:-.02em;margin:0 0 4px}
+#how .lead{color:var(--dim);font-size:14.5px;margin:0 0 16px}
+#how .x{position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:16px;border:0;background:#1c1c1e;color:var(--fg);font-size:18px;cursor:pointer}
+#how .ok{display:block;width:100%;margin-top:18px;height:46px;border-radius:14px;border:0;background:var(--fg);color:#000;font:inherit;font-weight:600;cursor:pointer}
 footer{margin-top:110px;border-top:1px solid var(--line);padding:30px 0 50px;color:var(--faint);font-size:14px}
 footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 footer .sp{flex:1}
@@ -183,10 +197,17 @@ footer .sp{flex:1}
       <li>If a blue "Windows protected your PC" box appears, click <b>More info → Run anyway</b>.</li>
       <li>Pin it: right-click Atlas in the taskbar → <b>Pin to taskbar</b>.</li></ol></div>
     <div class="card"><h3>Opening it on a Mac</h3><ol class="steps">
-      <li>Open the .dmg and drag <b>Atlas</b> to Applications. If it asks for an admin password, drag it to your Desktop instead.</li>
-      <li>Open Atlas. When macOS says it can't verify it, click <b>Done</b>.</li>
-      <li>Go to <b>System Settings → Privacy &amp; Security</b>, scroll down, click <b>Open Anyway</b>, then <b>Open Anyway</b> again.</li>
-      <li>Still blocked, or it asks for an admin password? With the .dmg open, open <b>Terminal</b> and paste this, then press Return:<br><code style="display:block;margin-top:6px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.06);font-size:12px;word-break:break-all;user-select:all">mkdir -p ~/Applications &amp;&amp; rm -rf ~/Applications/Atlas.app &amp;&amp; cp -R /Volumes/Atlas/Atlas.app ~/Applications/ &amp;&amp; xattr -cr ~/Applications/Atlas.app &amp;&amp; open ~/Applications/Atlas.app</code></li></ol></div>
+      <li>Open the <b>.dmg</b> you downloaded (check your Downloads folder).</li>
+      <li>Drag <b>Atlas</b> into the <b>Applications</b> folder.</li>
+      <li>Double-click <b>Atlas</b> in Applications. Done!</li></ol>
+      <p class="if"><b>Didn't open?</b> If it asked for an admin password or wouldn't let you drag it in, make your own Applications folder instead (no password needed):</p>
+      <details class="tut" id="own-apps-help"><summary>Quick tutorial: make your own Applications folder</summary><ol>
+  <li>Click the Desktop, then press <b>Shift ⇧ + Command ⌘ + H</b>. This opens your home folder (the one with the house icon).</li>
+  <li>Click <b>File → New Folder</b> in the menu bar.</li>
+  <li>Name it <b>Applications</b> exactly, then press Return.</li>
+  <li>Drag <b>Atlas</b> from the .dmg window into that new folder.</li></ol></details>
+      <p class="if">Then open <b>Terminal</b> (press ⌘ + Space, type <b>Terminal</b>, press Return), paste this, and press Return:</p>
+      <span class="cmd"><code>xattr -cr ~/Applications/Atlas.app /Applications/Atlas.app 2&gt;/dev/null; open ~/Applications/Atlas.app 2&gt;/dev/null || open /Applications/Atlas.app</code><button type="button" class="cp">Copy</button></span></div>
   </div>
   <p class="small">Atlas isn't signed with a paid Apple or Microsoft certificate yet, which is why your computer asks once. It doesn't come back after the first open.</p>
 </div></section>
@@ -196,6 +217,35 @@ footer .sp{flex:1}
   <span>Atlas by Ninebolt Studios</span><span class="sp"></span>
   <a href="https://github.com/Ninebolt-Studios/Atlas-Browser" style="color:var(--dim);text-decoration:none">Source on GitHub</a>
 </div></footer>
+<dialog id="how"><button class="x" type="button" aria-label="Close">×</button><div class="in" id="howin"></div></dialog>
+<template id="t-mac"><h3>Your download started</h3><p class="lead">Atlas for Mac · 3 quick steps</p><ol class="steps">
+      <li>Open the <b>.dmg</b> you downloaded (check your Downloads folder).</li>
+      <li>Drag <b>Atlas</b> into the <b>Applications</b> folder.</li>
+      <li>Double-click <b>Atlas</b> in Applications. Done!</li></ol>
+      <p class="if"><b>Didn't open?</b> If it asked for an admin password or wouldn't let you drag it in, make your own Applications folder instead (no password needed):</p>
+      <details class="tut" id="own-apps"><summary>Quick tutorial: make your own Applications folder</summary><ol>
+  <li>Click the Desktop, then press <b>Shift ⇧ + Command ⌘ + H</b>. This opens your home folder (the one with the house icon).</li>
+  <li>Click <b>File → New Folder</b> in the menu bar.</li>
+  <li>Name it <b>Applications</b> exactly, then press Return.</li>
+  <li>Drag <b>Atlas</b> from the .dmg window into that new folder.</li></ol></details>
+      <p class="if">Then open <b>Terminal</b> (press ⌘ + Space, type <b>Terminal</b>, press Return), paste this, and press Return:</p>
+      <span class="cmd"><code>xattr -cr ~/Applications/Atlas.app /Applications/Atlas.app 2&gt;/dev/null; open ~/Applications/Atlas.app 2&gt;/dev/null || open /Applications/Atlas.app</code><button type="button" class="cp">Copy</button></span></template>
+<template id="t-win"><h3>Your download started</h3><p class="lead">Atlas for Windows · nothing to install</p><ol class="steps">
+  <li>Open <b>Atlas-Windows.exe</b> from your Downloads (or click it at the top of your browser).</li>
+  <li>If a blue <b>"Windows protected your PC"</b> box appears, click <b>More info</b>, then <b>Run anyway</b>.</li>
+  <li>Atlas opens. To keep it handy, right-click Atlas in the taskbar → <b>Pin to taskbar</b>.</li></ol>
+  <p class="if">Tip: move the .exe somewhere like Documents first so it doesn't get cleaned out of Downloads.</p></template>
+<template id="t-android"><h3>Your download started</h3><p class="lead">Atlas for Android · about a minute</p><ol class="steps">
+  <li>When it finishes, tap <b>Atlas-Android.apk</b> in the notification (or open it from <b>Files → Downloads</b>).</li>
+  <li>If it says your browser isn't allowed to install apps, tap <b>Settings</b>, turn on <b>Allow from this source</b>, then go back.</li>
+  <li>Tap <b>Install</b>. If Play Protect warns about it, tap <b>More details → Install anyway</b>.</li>
+  <li>Tap <b>Open</b>. Atlas is now on your home screen.</li></ol></template>
+<template id="t-ios"><h3>Almost there</h3><p class="lead">Atlas for iPhone &amp; iPad · Safari only</p><ol class="steps">
+  <li>If a box says the website is trying to download a profile, tap <b>Allow</b>, then <b>Close</b>.</li>
+  <li>Open the <b>Settings</b> app and tap <b>Profile Downloaded</b> near the top.</li>
+  <li>Tap <b>Install</b> (top right), enter your passcode, then <b>Install</b> again.</li>
+  <li>Go to your home screen and open <b>Atlas</b>.</li></ol>
+  <p class="if">Nothing happened? Make sure you're in <b>Safari</b>, not Chrome or another app. School iPad blocks profiles? Open <a href="app/" style="color:var(--hi)">the app page</a> and tap Share → <b>Add to Home Screen</b>.</p></template>
 <script>
 (function(){var u=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1),
   id=ios?'g-ios':/Android/i.test(u)?'g-android':/Windows/i.test(u)?'g-win':/Macintosh|Mac OS X/.test(u)?macKind():null;
@@ -207,6 +257,18 @@ footer .sp{flex:1}
    return gl.getExtension('WEBGL_compressed_texture_astc')?'g-arm':'g-intel'}catch(e){return null}}
  if(!id)return;var el=document.getElementById(id);if(!el)return;el.classList.add('rec');
  var b=el.querySelector('b');if(b){var t=document.createElement('em');t.className='best';t.textContent='Best for you';b.parentNode.insertBefore(t,b)}})();
+</script>
+<script>
+(function(){var d=document.getElementById('how'),box=document.getElementById('howin'),T={'g-ios':'t-ios','g-android':'t-android','g-win':'t-win','g-arm':'t-mac','g-intel':'t-mac'};
+ function copy(btn){var c=btn.parentNode.querySelector('code').textContent,done=function(){btn.textContent='Copied!';setTimeout(function(){btn.textContent='Copy'},1600)};
+   if(navigator.clipboard)navigator.clipboard.writeText(c).then(done,function(){});else{var r=document.createRange();r.selectNodeContents(btn.previousSibling);var s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('copy');done()}}
+ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.cp');if(b)copy(b)});
+ // Let the download start as normal, and show that platform's steps on top of the page.
+ document.querySelectorAll('.g').forEach(function(a){a.addEventListener('click',function(){var t=document.getElementById(T[a.id]);if(!t||!d.showModal)return;
+   box.innerHTML='';box.appendChild(t.content.cloneNode(true));var ok=document.createElement('button');ok.className='ok';ok.type='button';ok.textContent='Got it';ok.onclick=function(){d.close()};box.appendChild(ok);
+   setTimeout(function(){if(!d.open)d.showModal();d.scrollTop=0},150)})});
+ d.querySelector('.x').onclick=function(){d.close()};
+ d.addEventListener('click',function(e){if(e.target===d)d.close()});})();
 </script>
 </body>
 </html>
