@@ -26,6 +26,7 @@ namespace Atlas
         public bool Priv, Loading, Suspended, LowMemory;
         public WebView2 View;
         public ImageSource Icon;
+        public MainWindow.TabUi Ui;
         public DateTime HiddenAt = DateTime.UtcNow;
     }
 
@@ -45,17 +46,65 @@ namespace Atlas
         };
         static readonly string[] Blocked =
         {
-            "doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com", "googletagmanager.com",
-            "googletagservices.com", "adservice.google.com", "amazon-adsystem.com", "adnxs.com", "adsrvr.org", "criteo.com", "criteo.net",
-            "taboola.com", "outbrain.com", "scorecardresearch.com", "quantserve.com", "rubiconproject.com", "pubmatic.com", "openx.net",
-            "casalemedia.com", "moatads.com", "hotjar.com", "chartbeat.com", "ads-twitter.com", "yieldmo.com", "sharethrough.com",
-            "smartadserver.com", "33across.com", "media.net", "adform.net", "zedo.com", "popads.net", "propellerads.com", "mgid.com",
-            "revcontent.com", "teads.tv", "indexww.com", "bidswitch.net", "mathtag.com", "crwdcntrl.net", "demdex.net", "omtrdc.net",
-            "adsafeprotected.com", "clarity.ms"
-        };
+            // BLOCKLIST START (generated from tools/blocklist.txt by tools/blocklist.py)
+            "doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com",
+            "googletagmanager.com", "googletagservices.com", "adservice.google.com", "amazon-adsystem.com",
+            "adnxs.com", "adsrvr.org", "criteo.com", "criteo.net",
+            "taboola.com", "outbrain.com", "rubiconproject.com", "pubmatic.com",
+            "openx.net", "casalemedia.com", "indexww.com", "bidswitch.net",
+            "33across.com", "media.net", "adform.net", "advertising.com",
+            "zedo.com", "popads.net", "propellerads.com", "mgid.com",
+            "revcontent.com", "teads.tv", "yieldmo.com", "sharethrough.com",
+            "smartadserver.com", "adroll.com", "contextweb.com", "gumgum.com",
+            "lijit.com", "sovrn.com", "triplelift.com", "3lift.com",
+            "sonobi.com", "spotxchange.com", "spotx.tv", "springserve.com",
+            "tremorhub.com", "yieldlab.net", "adition.com", "smaato.net",
+            "inmobi.com", "adcolony.com", "applovin.com", "vungle.com",
+            "chartboost.com", "adzerk.net", "zemanta.com", "nativo.com",
+            "onetag-sys.com", "emxdgt.com", "districtm.io", "id5-sync.com",
+            "adsymptotic.com", "serving-sys.com", "flashtalking.com", "innovid.com",
+            "doubleverify.com", "adsafeprotected.com", "moatads.com", "ads.yahoo.com",
+            "analytics.yahoo.com", "ads.tiktok.com", "analytics.tiktok.com", "ads.linkedin.com",
+            "px.ads.linkedin.com", "ads-twitter.com", "analytics.twitter.com", "ct.pinterest.com",
+            "tr.snapchat.com", "sc-static.net", "connect.facebook.net", "bat.bing.com",
+            "scorecardresearch.com", "quantserve.com", "quantcount.com", "crwdcntrl.net",
+            "demdex.net", "everesttech.net", "omtrdc.net", "mathtag.com",
+            "bluekai.com", "exelator.com", "krxd.net", "tapad.com",
+            "agkn.com", "rlcdn.com", "liadm.com", "bidr.io",
+            "adsco.re", "hotjar.com", "clarity.ms", "mouseflow.com",
+            "crazyegg.com", "luckyorange.com", "inspectlet.com", "fullstory.com",
+            "heapanalytics.com", "chartbeat.com", "api.amplitude.com", "api2.amplitude.com",
+            "cdn.amplitude.com", "cdn.segment.com", "api.segment.io", "api-js.mixpanel.com",
+            "cdn.mxpnl.com", "logx.optimizely.com", "js-agent.newrelic.com", "nr-data.net",
+            "stats.wp.com", "pixel.wp.com"
+            // BLOCKLIST END
+};
         // Google refuses sign-in from embedded browsers but allows Firefox, so only its sign-in pages see Firefox.
         const string FirefoxUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0";
         static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+        static readonly HashSet<string> BlockedSet = new HashSet<string>(Blocked);
+
+        static string HostOf(string url)
+        {
+            var i = url.IndexOf("://", StringComparison.Ordinal);
+            if (i < 0) return "";
+            var start = i + 3;
+            var end = url.IndexOfAny(new[] { '/', ':', '?', '#' }, start);
+            return (end < 0 ? url.Substring(start) : url.Substring(start, end - start)).ToLowerInvariant();
+        }
+
+        /// The block-list entry a host falls under (ads.example.com → example.com), or null.
+        static string BlockedSuffix(string host)
+        {
+            while (host.Length > 0)
+            {
+                if (BlockedSet.Contains(host)) return host;
+                var dot = host.IndexOf('.');
+                if (dot < 0) return null;
+                host = host.Substring(dot + 1);
+            }
+            return null;
+        }
 
         static Settings S => Store.S;
         readonly List<Tab> tabs = new List<Tab>();
@@ -398,7 +447,9 @@ namespace Atlas
             Theme.Apply(Resources, S.Wp, S.Accent);
             Theme.Paint(wallpaper, S.Wp);
             Background = wallpaper.Background;
+            foreach (var t in tabs) if (t.Ui != null) { t.Ui.Look = null; t.Ui.IconSig = null; }
             RenderAll();
+            if (favPanel != null) RenderFavs();
         }
 
         // ================= Tabs =================
@@ -591,8 +642,12 @@ namespace Atlas
                     foreach (var h in new[] { "sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform" }) e.Request.Headers.RemoveHeader(h);
                     return;
                 }
-                if (S.BlockAds && e.ResourceContext != CoreWebView2WebResourceContext.Document)
-                    e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
+                if (!S.BlockAds || e.ResourceContext == CoreWebView2WebResourceContext.Document) return;
+                // A network's own website is left alone (only other sites can't load it).
+                var net = BlockedSuffix(HostOf(uri));
+                var page = HostOf(core.Source);
+                if (net == null || page == net || page.EndsWith("." + net)) return;
+                e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
             };
             core.NavigationStarting += (s, e) =>
             {
@@ -694,7 +749,7 @@ namespace Atlas
             if (cur == null || !IsWeb(cur.Url)) return;
             var i = S.Favs.FindIndex(f => f[1] == cur.Url);
             if (i >= 0) S.Favs.RemoveAt(i); else S.Favs.Add(new[] { string.IsNullOrEmpty(cur.Title) ? Host(cur.Url) : cur.Title, cur.Url });
-            Changed(); RenderAll();
+            Changed(); RenderAll(); RenderFavs();
         }
 
         void Zoom(double d)
@@ -736,62 +791,91 @@ namespace Atlas
             Dispatcher.BeginInvoke(new Action(() => { renderQueued = false; RenderTabs(); RenderToolbar(); }), DispatcherPriority.Render);
         }
 
-        void RenderAll() { if (home == null) return; RenderTabs(); RenderToolbar(); RenderFavs(); RenderHomeBits(); }
+        void RenderAll() { if (home == null) return; RenderTabs(); RenderToolbar(); RenderHomeBits(); }
+
+        /// Parts of one tab's button, kept between redraws so a title change updates one text, not the whole strip.
+        internal sealed class TabUi { public Border Box; public ContentControl Icon; public TextBlock Title; public string IconSig, Look; }
+        Button plusBtn;
 
         void RenderTabs()
         {
             var width = S.TabWidth == "s" ? 150 : S.TabWidth == "l" ? 280 : 220;
-            tabStrip.Children.Clear();
+            var want = new List<UIElement>(tabs.Count + 1);
             foreach (var t in tabs)
             {
+                var ui = t.Ui ?? (t.Ui = MakeTabUi(t));
                 var title = t.Title.Length > 0 ? t.Title : t.Url.Length > 0 ? Host(t.Url) : "New Tab";
-                var g = new Grid { Height = 32 };
-                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                g.ColumnDefinitions.Add(new ColumnDefinition());
-                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                UIElement icon;
-                if (t.Icon != null) icon = new Image { Source = t.Icon, Width = 16, Height = 16, Opacity = t.Loading ? .45 : 1 };
-                else
+                if (ui.Title.Text != title) { ui.Title.Text = title; ui.Box.ToolTip = title; }
+                ui.Box.Width = width;
+                var iconSig = (t.Icon != null ? t.Icon.GetHashCode().ToString() : Host(t.Url)) + (t.Loading ? "~" : "");
+                if (ui.IconSig != iconSig)
                 {
-                    var l = Label(t.Url.Length > 0 ? (Host(t.Url).FirstOrDefault().ToString().ToUpperInvariant().Trim() is var c && c.Length > 0 ? c : "•") : "+", 12, bold: true);
-                    l.Width = 16; l.TextAlignment = TextAlignment.Center; l.Opacity = t.Loading ? .45 : 1;
-                    icon = l;
+                    ui.IconSig = iconSig;
+                    if (t.Icon != null) ui.Icon.Content = new Image { Source = t.Icon, Width = 16, Height = 16 };
+                    else
+                    {
+                        var h = Host(t.Url);
+                        var l = Label(t.Url.Length > 0 ? (h.Length > 0 ? h.Substring(0, 1).ToUpperInvariant() : "\u2022") : "+", 12, bold: true);
+                        l.TextAlignment = TextAlignment.Center;
+                        ui.Icon.Content = l;
+                    }
+                    ui.Icon.Opacity = t.Loading ? .45 : 1;
                 }
-                ((FrameworkElement)icon).Margin = new Thickness(12, 0, 8, 0);
-                ((FrameworkElement)icon).VerticalAlignment = VerticalAlignment.Center;
-                g.Children.Add(icon);
-                var tt = Label(title, 12.5);
-                tt.TextWrapping = TextWrapping.NoWrap; tt.TextTrimming = TextTrimming.CharacterEllipsis; tt.VerticalAlignment = VerticalAlignment.Center;
-                Grid.SetColumn(tt, 1); g.Children.Add(tt);
-                var x = new Button { Content = Glyph("", 9), Style = Res<Style>("Btn"), Width = 24, Height = 24, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0), Margin = new Thickness(4, 0, 6, 0), Tag = "7", ToolTip = "Close tab" };
-                var tab = t;
-                x.Click += (s, e) => CloseTab(tab);
-                Grid.SetColumn(x, 2); g.Children.Add(x);
-
-                var b = new Border { Width = width, Height = 32, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 4, 0), Child = g, BorderThickness = new Thickness(1), ToolTip = title, Cursor = Cursors.Hand };
-                if (t == cur)
+                var look = (t == cur ? "on" : "off") + (t.Priv ? "p" : "");
+                if (ui.Look != look)
                 {
-                    b.SetResourceReference(Border.BackgroundProperty, "Frost2");
-                    b.SetResourceReference(Border.BorderBrushProperty, "Rim");
-                    if (t.Priv) b.Background = Theme.B("#66C9BEF0");
+                    ui.Look = look;
+                    if (t == cur)
+                    {
+                        ui.Box.SetResourceReference(Border.BackgroundProperty, "Frost2");
+                        ui.Box.SetResourceReference(Border.BorderBrushProperty, "Rim");
+                        if (t.Priv) ui.Box.Background = Theme.B("#66C9BEF0");
+                    }
+                    else
+                    {
+                        ui.Box.Background = t.Priv ? Theme.B("#33B8A9E0") : Brushes.Transparent;
+                        ui.Box.BorderBrush = Brushes.Transparent;
+                    }
                 }
-                else
-                {
-                    b.Background = t.Priv ? Theme.B("#33B8A9E0") : Brushes.Transparent;
-                    b.BorderBrush = Brushes.Transparent;
-                    b.MouseEnter += (s, e) => b.SetResourceReference(Border.BackgroundProperty, "Hover");
-                    b.MouseLeave += (s, e) => b.Background = tab.Priv ? Theme.B("#33B8A9E0") : Brushes.Transparent;
-                }
-                b.MouseDown += (s, e) =>
-                {
-                    if (e.ChangedButton == MouseButton.Middle) { CloseTab(tab); e.Handled = true; }
-                    else if (e.ChangedButton == MouseButton.Left && !(e.OriginalSource is DependencyObject d && IsInside(d, x))) Select(tab);
-                };
-                tabStrip.Children.Add(b);
+                want.Add(ui.Box);
             }
-            var plus = IconButton("", () => NewTab(priv: cur?.Priv ?? false), "New tab (Ctrl+T)");
-            plus.Height = 32; plus.Width = 32;
-            tabStrip.Children.Add(plus);
+            if (plusBtn == null)
+            {
+                plusBtn = IconButton("\uE710", () => NewTab(priv: cur?.Priv ?? false), "New tab (Ctrl+T)");
+                plusBtn.Height = 32; plusBtn.Width = 32;
+            }
+            want.Add(plusBtn);
+            // Only touch the strip when tabs were added, closed or moved.
+            var same = tabStrip.Children.Count == want.Count;
+            for (int i = 0; same && i < want.Count; i++) same = tabStrip.Children[i] == want[i];
+            if (!same) { tabStrip.Children.Clear(); foreach (var e in want) tabStrip.Children.Add(e); }
+        }
+
+        TabUi MakeTabUi(Tab t)
+        {
+            var ui = new TabUi();
+            var g = new Grid { Height = 32 };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            ui.Icon = new ContentControl { Width = 16, Height = 16, Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Focusable = false };
+            g.Children.Add(ui.Icon);
+            ui.Title = Label("", 12.5);
+            ui.Title.TextWrapping = TextWrapping.NoWrap; ui.Title.TextTrimming = TextTrimming.CharacterEllipsis; ui.Title.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(ui.Title, 1); g.Children.Add(ui.Title);
+            var x = new Button { Content = Glyph("\uE711", 9), Style = Res<Style>("Btn"), Width = 24, Height = 24, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0), Margin = new Thickness(4, 0, 6, 0), Tag = "7", ToolTip = "Close tab" };
+            x.Click += (s, e) => CloseTab(t);
+            Grid.SetColumn(x, 2); g.Children.Add(x);
+            var b = new Border { Height = 32, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 4, 0), Child = g, BorderThickness = new Thickness(1), Cursor = Cursors.Hand };
+            b.MouseEnter += (s, e) => { if (t != cur) b.SetResourceReference(Border.BackgroundProperty, "Hover"); };
+            b.MouseLeave += (s, e) => { if (t != cur) b.Background = t.Priv ? Theme.B("#33B8A9E0") : Brushes.Transparent; };
+            b.MouseDown += (s, e) =>
+            {
+                if (e.ChangedButton == MouseButton.Middle) { CloseTab(t); e.Handled = true; }
+                else if (e.ChangedButton == MouseButton.Left && !(e.OriginalSource is DependencyObject d && IsInside(d, x))) Select(t);
+            };
+            ui.Box = b;
+            return ui;
         }
 
         static bool IsInside(DependencyObject d, DependencyObject parent)
@@ -880,19 +964,9 @@ namespace Atlas
             g.Children.Add(letter);
             if (url != null)
             {
-                try
-                {
-                    var img = new BitmapImage();
-                    img.BeginInit();
-                    img.UriSource = new Uri("https://www.google.com/s2/favicons?sz=64&domain=" + Uri.EscapeDataString(Host(url)));
-                    img.DecodePixelWidth = 56;
-                    img.CacheOption = BitmapCacheOption.OnLoad;
-                    img.EndInit();
-                    var im = new Image { Source = img, Width = 28, Height = 28, Visibility = Visibility.Hidden };
-                    img.DownloadCompleted += (s, e) => { im.Visibility = Visibility.Visible; letter.Visibility = Visibility.Collapsed; };
-                    g.Children.Add(im);
-                }
-                catch { }
+                var im = new Image { Width = 28, Height = 28, Visibility = Visibility.Hidden };
+                g.Children.Add(im);
+                _ = LoadSiteIcon(Host(url), im, letter);
             }
             face.Child = g;
             var cap = Label(label, 12);
@@ -902,6 +976,31 @@ namespace Atlas
             var b = new Button { Content = st, Style = Res<Style>("Btn"), Padding = new Thickness(4, 10, 4, 8), Margin = new Thickness(4), Tag = "16", ToolTip = url };
             b.Click += (s, e) => click();
             return b;
+        }
+
+        /// Site icons for favorites: downloaded once into %LOCALAPPDATA%\Atlas\icons, then read from disk.
+        static readonly Dictionary<string, ImageSource> iconCache = new Dictionary<string, ImageSource>();
+        async Task LoadSiteIcon(string host, Image im, UIElement letter)
+        {
+            if (host.Length == 0) return;
+            if (!iconCache.TryGetValue(host, out var src))
+            {
+                var file = Path.Combine(Store.Dir, "icons", host + ".png");
+                try
+                {
+                    if (!File.Exists(file))
+                    {
+                        var bytes = await Http.GetByteArrayAsync("https://www.google.com/s2/favicons?sz=64&domain=" + Uri.EscapeDataString(host));
+                        Directory.CreateDirectory(Path.GetDirectoryName(file));
+                        File.WriteAllBytes(file, bytes);
+                    }
+                    var bmp = new BitmapImage();
+                    bmp.BeginInit(); bmp.CacheOption = BitmapCacheOption.OnLoad; bmp.DecodePixelWidth = 56; bmp.UriSource = new Uri(file); bmp.EndInit(); bmp.Freeze();
+                    src = iconCache[host] = bmp;
+                }
+                catch { return; }
+            }
+            im.Source = src; im.Visibility = Visibility.Visible; letter.Visibility = Visibility.Collapsed;
         }
 
         // ================= Menus =================

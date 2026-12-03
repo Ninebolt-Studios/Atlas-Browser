@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
 
     private class Tab(var url: String, var title: String = "") {
         var view: WebView? = null
+        @Volatile var host = ""   // the page's site, read by the ad blocker on its own thread
         var hiddenAt = 0L
     }
 
@@ -118,14 +119,39 @@ class MainActivity : ComponentActivity() {
         "m" to "https://www.google.com/maps/search/", "g" to "https://www.google.com/search?q="
     )
     private val blocked = hashSetOf(
+        // BLOCKLIST START (generated from tools/blocklist.txt by tools/blocklist.py)
         "doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com",
         "googletagmanager.com", "googletagservices.com", "adservice.google.com", "amazon-adsystem.com",
-        "adnxs.com", "adsrvr.org", "criteo.com", "criteo.net", "taboola.com", "outbrain.com",
-        "scorecardresearch.com", "quantserve.com", "rubiconproject.com", "pubmatic.com", "openx.net",
-        "casalemedia.com", "moatads.com", "hotjar.com", "chartbeat.com", "ads-twitter.com",
-        "yieldmo.com", "smartadserver.com", "33across.com", "media.net", "adform.net", "popads.net",
-        "propellerads.com", "mgid.com", "revcontent.com", "teads.tv", "indexww.com", "bidswitch.net",
-        "mathtag.com", "demdex.net", "omtrdc.net", "adsafeprotected.com", "clarity.ms"
+        "adnxs.com", "adsrvr.org", "criteo.com", "criteo.net",
+        "taboola.com", "outbrain.com", "rubiconproject.com", "pubmatic.com",
+        "openx.net", "casalemedia.com", "indexww.com", "bidswitch.net",
+        "33across.com", "media.net", "adform.net", "advertising.com",
+        "zedo.com", "popads.net", "propellerads.com", "mgid.com",
+        "revcontent.com", "teads.tv", "yieldmo.com", "sharethrough.com",
+        "smartadserver.com", "adroll.com", "contextweb.com", "gumgum.com",
+        "lijit.com", "sovrn.com", "triplelift.com", "3lift.com",
+        "sonobi.com", "spotxchange.com", "spotx.tv", "springserve.com",
+        "tremorhub.com", "yieldlab.net", "adition.com", "smaato.net",
+        "inmobi.com", "adcolony.com", "applovin.com", "vungle.com",
+        "chartboost.com", "adzerk.net", "zemanta.com", "nativo.com",
+        "onetag-sys.com", "emxdgt.com", "districtm.io", "id5-sync.com",
+        "adsymptotic.com", "serving-sys.com", "flashtalking.com", "innovid.com",
+        "doubleverify.com", "adsafeprotected.com", "moatads.com", "ads.yahoo.com",
+        "analytics.yahoo.com", "ads.tiktok.com", "analytics.tiktok.com", "ads.linkedin.com",
+        "px.ads.linkedin.com", "ads-twitter.com", "analytics.twitter.com", "ct.pinterest.com",
+        "tr.snapchat.com", "sc-static.net", "connect.facebook.net", "bat.bing.com",
+        "scorecardresearch.com", "quantserve.com", "quantcount.com", "crwdcntrl.net",
+        "demdex.net", "everesttech.net", "omtrdc.net", "mathtag.com",
+        "bluekai.com", "exelator.com", "krxd.net", "tapad.com",
+        "agkn.com", "rlcdn.com", "liadm.com", "bidr.io",
+        "adsco.re", "hotjar.com", "clarity.ms", "mouseflow.com",
+        "crazyegg.com", "luckyorange.com", "inspectlet.com", "fullstory.com",
+        "heapanalytics.com", "chartbeat.com", "api.amplitude.com", "api2.amplitude.com",
+        "cdn.amplitude.com", "cdn.segment.com", "api.segment.io", "api-js.mixpanel.com",
+        "cdn.mxpnl.com", "logx.optimizely.com", "js-agent.newrelic.com", "nr-data.net",
+        "stats.wp.com", "pixel.wp.com"
+        // BLOCKLIST END
+
     )
     private val defaultFavs = listOf(
         "Wikipedia" to "https://en.m.wikipedia.org", "YouTube" to "https://m.youtube.com",
@@ -399,8 +425,13 @@ class MainActivity : ComponentActivity() {
                 if (request.isForMainFrame || !blockAds) return null
                 var host = request.url.host ?: return null
                 // Walk up the domain (ads.example.com → example.com) checking the block list: a few hash lookups.
+                // A network's own website is left alone (only other sites can't load it).
                 while (true) {
-                    if (host in blocked) return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                    if (host in blocked) {
+                        val page = tab.host
+                        return if (page == host || page.endsWith(".$host")) null
+                        else WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                    }
                     val dot = host.indexOf('.')
                     if (dot < 0 || host.indexOf('.', dot + 1) < 0) return null
                     host = host.substring(dot + 1)
@@ -408,7 +439,7 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onPageStarted(v: WebView, url: String, favicon: Bitmap?) {
-                if (url.startsWith("http")) tab.url = url
+                if (url.startsWith("http")) { tab.url = url; tab.host = Uri.parse(url).host ?: "" }
                 if (v == currentView()) showUrl()
             }
 
@@ -802,9 +833,12 @@ class MainActivity : ComponentActivity() {
         setOnClickListener { onClick() }
     }
 
-    /** Site icons are fetched once and kept in the cache folder. */
+    private val icons = HashMap<String, Bitmap>()
+
+    /** Site icons are fetched once, kept in the cache folder, and held in memory while Atlas runs. */
     private fun loadIcon(host: String, img: ImageView, letter: View) {
         if (host.isEmpty()) return
+        icons[host]?.let { img.setImageBitmap(it); letter.visibility = View.GONE; return }
         val f = File(cacheDir, "icons/$host.png")
         work.execute {
             if (!f.exists()) runCatching {
@@ -815,7 +849,7 @@ class MainActivity : ComponentActivity() {
                 c.disconnect()
             }
             val bmp = if (f.exists()) BitmapFactory.decodeFile(f.path) else null
-            if (bmp != null) main.post { img.setImageBitmap(bmp); letter.visibility = View.GONE }
+            if (bmp != null) main.post { icons[host] = bmp; img.setImageBitmap(bmp); letter.visibility = View.GONE }
         }
     }
 

@@ -71,11 +71,12 @@ object Look {
     }
 
     /** A small preview tile of a wallpaper. */
-    fun swatch(wp: String, size: Int): Bitmap {
+    private val swatches = HashMap<String, Bitmap>()
+    fun swatch(wp: String, size: Int): Bitmap = swatches.getOrPut("$wp/$size") {
         val set = sets[wp] ?: sets.getValue("aurora")
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         paint(Canvas(bmp), set, size.toFloat(), size.toFloat())
-        return bmp
+        bmp
     }
 
     private fun paint(cv: Canvas, set: Set, w: Float, h: Float) {
