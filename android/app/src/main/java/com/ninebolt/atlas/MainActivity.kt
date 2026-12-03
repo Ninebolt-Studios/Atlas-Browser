@@ -19,6 +19,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -78,6 +79,7 @@ class MainActivity : ComponentActivity() {
         "Google" to "https://www.google.com/search?q=",
         "Bing" to "https://www.bing.com/search?q=",
         "Brave" to "https://search.brave.com/search?q=",
+        "Startpage" to "https://www.startpage.com/do/search?query=",
         "Ecosia" to "https://www.ecosia.org/search?q="
     )
     private val shortcuts = mapOf(
@@ -99,6 +101,47 @@ class MainActivity : ComponentActivity() {
         "propellerads.com", "mgid.com", "revcontent.com", "teads.tv", "indexww.com", "bidswitch.net",
         "mathtag.com", "demdex.net", "omtrdc.net", "adsafeprotected.com", "clarity.ms"
     )
+
+    // Engine names as the other Atlas apps (and saves) call them.
+    private val engineKeys = mapOf("ddg" to "DuckDuckGo", "google" to "Google", "bing" to "Bing", "brave" to "Brave", "startpage" to "Startpage", "ecosia" to "Ecosia")
+
+    /**
+     * Lets the new-tab page (and only it) read and change a few things for first-run setup and auto-save.
+     * Every call checks that the page asking is Atlas's own home page, never a website.
+     */
+    private inner class Bridge {
+        @Volatile var pageUrl = ""
+        private fun ok() = pageUrl.startsWith(home)
+
+        @JavascriptInterface fun getEngine(): String {
+            if (!ok()) return ""
+            val name = prefs.getString("engine", "DuckDuckGo")
+            return engineKeys.entries.firstOrNull { it.value == name }?.key ?: "ddg"
+        }
+
+        @JavascriptInterface fun setEngine(key: String) {
+            if (!ok()) return
+            engineKeys[key]?.let { prefs.edit().putString("engine", it).apply() }
+        }
+
+        @JavascriptInterface fun getTabs(): String {
+            if (!ok()) return "[]"
+            return prefs.getString("tabInfo", "[]") ?: "[]"
+        }
+
+        @JavascriptInterface fun openTabs(json: String) {
+            if (!ok()) return
+            val urls = runCatching { JSONArray(json) }.getOrNull() ?: return
+            runOnUiThread {
+                val have = tabs.mapNotNull { it.view.url }.toSet()
+                for (i in 0 until minOf(urls.length(), 20)) {
+                    val u = urls.optString(i)
+                    if (u.startsWith("http") && u !in have) newTab(u, select = false)
+                }
+                saveSession()
+            }
+        }
+    }
 
     private var mobileUA: String? = null
     private val DESKTOP_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -257,7 +300,13 @@ class MainActivity : ComponentActivity() {
             userAgentString = if (prefs.getBoolean("desktop", false)) DESKTOP_UA else mobileUA
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
+        val bridge = Bridge()
+        view.addJavascriptInterface(bridge, "AtlasApp")
         view.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(v: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                bridge.pageUrl = url
+            }
+
             override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
                 val scheme = uri.scheme?.lowercase() ?: return false
@@ -285,6 +334,7 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onPageFinished(v: WebView, url: String) {
+                bridge.pageUrl = v.url ?: url
                 if (v == currentView()) { showUrl(); progress.visibility = View.INVISIBLE }
                 saveSession()
             }
@@ -397,8 +447,14 @@ class MainActivity : ComponentActivity() {
 
     private fun saveSession() {
         val urls = JSONArray()
-        tabs.mapNotNull { it.view.url }.filter { it.startsWith("http") }.forEach { urls.put(it) }
-        prefs.edit().putString("session", urls.toString()).apply()
+        val info = JSONArray()
+        tabs.forEach { t ->
+            val u = t.view.url ?: return@forEach
+            if (!u.startsWith("http")) return@forEach
+            urls.put(u)
+            info.put(JSONObject().put("url", u).put("title", t.title))
+        }
+        prefs.edit().putString("session", urls.toString()).putString("tabInfo", info.toString()).apply()
     }
 
     // ---------- Address bar ----------

@@ -33,12 +33,34 @@ body.wp #f span,body.wp h2,body.wp p,body.wp .top{color:var(--fg);text-shadow:0 
 #wps button.on{border-color:var(--fg)}
 #wps .ph{width:auto;padding:0 14px;background:var(--field);color:var(--dim);font:inherit;font-size:13px}
 #wps .ph.on{background:var(--fg);color:#000}
+#sv .r{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 14px;border-radius:12px;background:var(--field);margin-bottom:8px;font-size:15px;width:100%;border:0;color:var(--fg);font-family:inherit;text-align:left}
+#sv .r small{color:var(--dim);font-size:12.5px}
+#sv .n{color:var(--dim);font-size:13px;margin:6px 0 0}
+.fi{display:block;width:100%;height:46px;border-radius:12px;border:1px solid #2c2c2e;background:var(--field);color:var(--fg);padding:0 14px;font:inherit;font-size:16px;margin-top:10px}
+.bt{display:block;width:100%;height:50px;border-radius:14px;border:0;background:var(--fg);color:#000;font:inherit;font-weight:600;font-size:16px;margin-top:12px}
+.bt.g{background:var(--field);color:var(--fg)}
+.lnk{display:block;margin:14px auto 0;background:none;border:0;color:var(--hi);font:inherit;font-size:14px}
+.err{color:#ff6961;font-size:13.5px;min-height:18px;margin:10px 0 0}
+#su{position:fixed;inset:0;z-index:50;background:#000;overflow:auto;display:none}
+#su.on{display:block}
+#su .in{max-width:460px;margin:0 auto;padding:56px 22px 40px}
+#su h1{font-size:28px;letter-spacing:-.02em;margin:18px 0 6px}
+#su .d{color:var(--dim);font-size:15px;margin:0 0 20px}
+#su .lg{width:64px;height:64px;border-radius:16px;background:#0c0c0c;border:1px solid #222;display:grid;place-items:center;font-size:34px;font-weight:700}
+#su .lg b{color:var(--hi)}
+.ch{display:flex;justify-content:space-between;align-items:center;width:100%;padding:14px 16px;border-radius:14px;border:2px solid transparent;background:var(--field);color:var(--fg);font:inherit;font-size:16px;margin-bottom:8px;text-align:left}
+.ch.on{border-color:var(--hi)}
+.sw{display:flex;gap:10px;flex-wrap:wrap}.sw button{width:56px;height:56px;border-radius:14px;border:2px solid transparent}.sw button.on{border-color:var(--fg)}
+.dots{display:flex;gap:6px;justify-content:center;margin-top:26px}.dots i{width:7px;height:7px;border-radius:4px;background:#3a3a3c}.dots i.on{background:var(--fg)}
+.tg{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-radius:14px;background:var(--field);font-size:16px}
+.tg input{width:22px;height:22px;accent-color:var(--hi)}
 p{color:#636366;font-size:13.5px;margin-top:34px}
 p b{color:var(--dim)}
 </style>
 </head>
 <body>
 <div id="bg"></div>
+<div id="su"><div class="in" id="sui"></div></div>
 <div class="w">
   <div class="top"><i>a<b>.</b></i>Atlas</div>
   <h2>Favorites<button id="ed">Edit</button></h2>
@@ -47,6 +69,8 @@ p b{color:var(--dim)}
   <h2>Wallpaper</h2>
   <div id="wps"></div>
   <input type="file" id="wpf" accept="image/*" hidden>
+  <h2>Auto-save</h2>
+  <div id="sv"></div>
   <p>Tip: type <b>yt</b>, <b>w</b>, <b>gh</b>, <b>r</b> or <b>g</b>, a space, then your search to go straight to YouTube, Wikipedia, GitHub, Reddit or Google.</p>
 </div>
 <script>
@@ -90,6 +114,100 @@ window.DEFAULT_FAVS=[['Wikipedia','https://en.m.wikipedia.org'],['YouTube','http
       var d=c.toDataURL('image/jpeg',.8);if(!s('wpimg',d))d=c.toDataURL('image/jpeg',.55),s('wpimg',d);
       if(g('wpimg','')===d){wp='photo';s('wp','photo');applyWp()}$('wpf').value=''};img.src=r.result};r.readAsDataURL(f)};
   applyWp();
+
+  // ---------- Auto-save: the same encrypted saves as the web, Mac and Windows apps ----------
+  // Unlocked by a save name + password. The server only ever sees a hash and encrypted data.
+  var SYNC='https://atlas-sync.browser-atlas.workers.dev',N=window.AtlasApp||null;
+  var ENG={ddg:'DuckDuckGo',google:'Google',bing:'Bing',brave:'Brave',startpage:'Startpage',ecosia:'Ecosia'};
+  function gj(k,d){try{var v=localStorage.getItem('atlas.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}}
+  function sj(k,v){try{localStorage.setItem('atlas.'+k,JSON.stringify(v))}catch(e){}}
+  function engine(){var e=N&&N.getEngine();return ENG[e]?e:'ddg'}
+  function nTabs(){try{return JSON.parse(N?N.getTabs():'[]')}catch(e){return[]}}
+  var secret=function(n,p){return 'u:'+String(n).trim().toLowerCase()+'\n'+p};
+  var KC=null,code=gj('syncCode','');
+  var b64=function(u8){var s='';for(var i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+  var unb64=function(t){t=t.replace(/-/g,'+').replace(/_/g,'/');var s=atob(t+'==='.slice((t.length+3)%4));return Uint8Array.from(s,function(c){return c.charCodeAt(0)})};
+  async function K(c){c=c||code;if(KC&&KC.code===c)return KC;var en=new TextEncoder();
+    var id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',en.encode('atlas-vault:'+c)))).map(function(b){return b.toString(16).padStart(2,'0')}).join('');
+    var base=await crypto.subtle.importKey('raw',en.encode(c),'PBKDF2',false,['deriveKey']);
+    var key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:en.encode('atlas-sync-v1'),iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    return KC={code:c,id:id,key:key}}
+  async function seal(o,k){var iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k.key,new TextEncoder().encode(JSON.stringify(o))));var a=new Uint8Array(12+ct.length);a.set(iv);a.set(ct,12);return b64(a)}
+  async function unseal(d,k){var u=unb64(d);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},k.key,u.slice(12))))}
+  function getV(k){return fetch(SYNC+'/v1/vault/'+k.id,{cache:'no-store'})}
+  // What this phone has right now, merged over the last save so other devices' tabs aren't lost.
+  function snapshot(){var base=gj('remote',{})||{},now=Date.now();
+    var mine=nTabs().filter(function(t){return /^https?:/.test(t.url)}).map(function(t,i){return{id:'a'+now.toString(36)+i,kind:'site',label:t.title||host(t.url),url:t.url,t:now}});
+    var tabs=mine.concat((Array.isArray(base.tabs)?base.tabs:[]).filter(function(t){return t&&!mine.some(function(m){return m.url===t.url})})).slice(0,40);
+    var d=Object.assign({},base,{app:'atlas',v:1,at:now,favs:favs.map(function(f){return{name:f[0],url:f[1]}}),tabs:tabs,engine:engine(),wp:wp});
+    d.wpimg=wp==='photo'?g('wpimg',''):'';return d}
+  // A fingerprint of what's synced, so a change on this phone (even in a tab) is noticed.
+  function sig(){return JSON.stringify([favs,engine(),wp,wp==='photo'?g('wpimg','').length:0,nTabs().map(function(t){return t.url}).sort()])}
+  function noteChanges(){var s2=sig();if(s2!==g('lastSig','')){s('lastSig',s2);sj('changedAt',Date.now())}}
+  function applyRemote(d,updated,openTabs){if(!d||d.app!=='atlas')return;sj('remote',d);
+    if(Array.isArray(d.favs)){favs=d.favs.filter(function(f){return f&&/^https?:/.test(f.url)}).map(function(f){return[f.name||host(f.url),f.url]});save()}
+    if(ENG[d.engine]&&N)N.setEngine(d.engine);
+    if(d.wp==='photo'&&d.wpimg){s('wpimg',d.wpimg);s('wp','photo')}else if(d.wp&&WP[d.wp])s('wp',d.wp);
+    if(openTabs&&N&&Array.isArray(d.tabs))N.openTabs(JSON.stringify(d.tabs.map(function(t){return t&&t.url}).filter(function(u){return /^https?:/.test(u||'')}).slice(0,20)));
+    sj('setupDone',true);sj('changedAt',updated);sj('syncAt',updated);s('lastSig',sig());location.reload()}
+  async function push(){if(!code)return;try{var k=await K(),updated=gj('changedAt',0)||Date.now(),snap=snapshot();
+    var r=await fetch(SYNC+'/v1/vault/'+k.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:await seal(snap,k),updated:updated})});
+    if(r.status===409){var v=await r.json();return applyRemote(await unseal(v.data,k),v.updated)}
+    if(r.ok){sj('syncAt',updated);sj('remote',snap)}}catch(e){}svUI()}
+  async function pull(){if(!code)return;try{var k=await K(),r=await getV(k);if(r.status===404)return push();if(!r.ok)return;
+    var v=await r.json(),local=gj('changedAt',0);
+    if(v.updated>local&&v.updated!==gj('syncAt',0))return applyRemote(await unseal(v.data,k),v.updated);
+    if(local>v.updated)return push();sj('syncAt',v.updated)}catch(e){}svUI()}
+  async function loadSave(n,p){n=String(n||'').trim();if(!n||!p)throw new Error('Type your save name and password.');
+    var c=secret(n,p),k=await K(c),r;try{r=await getV(k)}catch(e){throw new Error('Couldn\'t reach your save. Check your internet.')}
+    if(r.status===404)throw new Error('No save with that name and password. Check them and try again.');
+    if(!r.ok)throw new Error('Couldn\'t reach your save. Try again in a moment.');
+    var v=await r.json(),d;try{d=await unseal(v.data,k)}catch(e){throw new Error('That didn\'t unlock the save. Check your password.')}
+    code=c;sj('syncCode',c);s('saveName',n);applyRemote(d,v.updated,true)}
+  async function makeSave(n,p){n=String(n||'').trim();if(n.length<3)throw new Error('Use at least 3 letters for the save name.');if(String(p||'').length<6)throw new Error('Use at least 6 characters for the password.');
+    var c=secret(n,p),k=await K(c),r;try{r=await getV(k)}catch(e){throw new Error('Couldn\'t reach saves. Check your internet.')}
+    if(r.ok){if(confirm('You already have a save called "'+n+'". Load it on this phone?'))return loadSave(n,p);throw new Error('Pick a different save name or password.')}
+    code=c;sj('syncCode',c);s('saveName',n);sj('changedAt',Date.now());await push()}
+
+  // Settings on the new-tab page.
+  var svMode='';
+  function svUI(){var el=$('sv'),nm=g('saveName','');
+    if(!code){el.innerHTML=svMode?'<input class="fi" id="svn" placeholder="Save name" autocapitalize="off" autocomplete="username"><input class="fi" id="svp" type="password" placeholder="Password" autocomplete="'+(svMode==='make'?'new-password':'current-password')+'"><button class="bt" id="svGo">'+(svMode==='make'?'Make save':'Continue')+'</button><button class="lnk" id="svX">Cancel</button><p class="err" id="sve"></p>'
+      :'<button class="r" id="svM">Make a save<small>→</small></button><button class="r" id="svH">Continue from a save<small>→</small></button><p class="n">Pick a save name and a password. Atlas saves your tabs, favorites and settings by itself, encrypted. Type the same name and password on your iPhone, iPad, Mac or PC to continue there.</p>';return}
+    var at=gj('syncAt',0);
+    el.innerHTML='<div class="r">Saved as <b>'+esc(nm||'your save')+'</b><small>'+(at?new Date(at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Not saved yet')+'</small></div><button class="r" id="svNow">Save now<small>→</small></button><button class="r" id="svOff">Turn off on this phone<small>→</small></button>'}
+  $('sv').onclick=async function(e){var b=e.target.closest('button');if(!b)return;
+    if(b.id==='svM'||b.id==='svH'){svMode=b.id==='svM'?'make':'have';svUI();$('svn').focus()}
+    if(b.id==='svX'){svMode='';svUI()}
+    if(b.id==='svGo'){b.disabled=true;b.textContent='One moment…';try{svMode==='make'?await makeSave($('svn').value,$('svp').value):await loadSave($('svn').value,$('svp').value);svMode='';svUI()}catch(err){b.disabled=false;b.textContent=svMode==='make'?'Make save':'Continue';$('sve').textContent=err.message}}
+    if(b.id==='svNow'){b.firstChild.textContent='Saving…';sj('changedAt',Math.max(gj('changedAt',0),gj('syncAt',0)));await pull();svUI()}
+    if(b.id==='svOff'&&confirm('Turn off auto-save on this phone? Your stuff stays here and in your save.')){code='';sj('syncCode','');s('saveName','');svUI()}};
+
+  // ---------- First-run setup ----------
+  var S2={e:engine(),cloud:true},step=0;
+  function dots(n){var h='<div class="dots">';for(var i=1;i<=3;i++)h+='<i class="'+(i===n?'on':'')+'"></i>';return h+'</div>'}
+  function setup(){var el=$('sui'),h='';
+    if(step===0)h='<div class="lg">a<b>.</b></div><h1>Welcome to Atlas</h1><p class="d">A small, fast browser. Want to start fresh, or pick up where you left off on another device?</p><button class="bt" data-go="1">Start fresh</button><button class="bt g" data-go="load">Continue from a save</button>';
+    if(step==='load')h='<h1>Continue from a save</h1><p class="d">Type the save name and password you made on your other device.</p><input class="fi" id="sun" placeholder="Save name" autocapitalize="off" autocomplete="username"><input class="fi" id="sup" type="password" placeholder="Password" autocomplete="current-password"><p class="err" id="sue"></p><button class="bt" id="suLoad">Continue</button><button class="lnk" data-go="0">Back</button>';
+    if(step===1)h='<h1>Search with</h1><p class="d">What you type in the address bar searches here.</p>'+Object.keys(ENG).map(function(k){return '<button class="ch'+(k===S2.e?' on':'')+'" data-e="'+k+'">'+ENG[k]+'<span>'+(k===S2.e?'✓':'')+'</span></button>'}).join('')+'<button class="bt" data-go="2">Next</button>'+dots(1);
+    if(step===2)h='<h1>Pick a wallpaper</h1><p class="d">Shows on every new tab. You can use your own photo later.</p><div class="sw">'+Object.keys(WP).map(function(k){return '<button data-wp="'+k+'" class="'+(k===wp?'on':'')+'" style="background:'+WP[k]+'" aria-label="'+k+'"></button>'}).join('')+'</div><button class="bt" data-go="3">Next</button>'+dots(2);
+    if(step===3)h='<h1>Auto-save</h1><p class="d">Saves your tabs, favorites and settings by itself, so you can continue on your iPhone, iPad, Mac or PC.</p><label class="tg">Turn on auto-save<input type="checkbox" id="suc"'+(S2.cloud?' checked':'')+'></label>'
+      +(S2.cloud?'<input class="fi" id="sun" placeholder="Save name (like your first name)" autocapitalize="off" autocomplete="username"><input class="fi" id="sup" type="password" placeholder="Password (6+ characters)" autocomplete="new-password"><p class="d" style="margin:10px 0 0;font-size:13px">Don\'t forget your password. It\'s the only way to open your save.</p>':'')
+      +'<p class="err" id="sue"></p><button class="bt" id="suDone">Start browsing</button>'+dots(3);
+    el.innerHTML=h}
+  $('sui').onclick=async function(e){var b=e.target.closest('button,input');if(!b)return;var go=b.getAttribute('data-go');
+    if(go!=null){step=go==='load'?'load':+go;setup();var f=$('sun');if(f)f.focus();return}
+    if(b.dataset.e){S2.e=b.dataset.e;if(N)N.setEngine(S2.e);setup()}
+    if(b.dataset.wp){wp=b.dataset.wp;s('wp',wp);applyWp();setup()}
+    if(b.id==='suc'){S2.cloud=b.checked;setup()}
+    if(b.id==='suLoad'){b.disabled=true;b.textContent='One moment…';try{await loadSave($('sun').value,$('sup').value)}catch(err){b.disabled=false;b.textContent='Continue';$('sue').textContent=err.message}}
+    if(b.id==='suDone'){if(S2.cloud){b.disabled=true;b.textContent='One moment…';try{await makeSave($('sun').value,$('sup').value)}catch(err){b.disabled=false;b.textContent='Start browsing';$('sue').textContent=err.message;return}}
+      sj('setupDone',true);s('lastSig',sig());$('su').classList.remove('on');svUI()}};
+  // People who used Atlas before this update already have favorites or tabs: don't make them set up again.
+  if(!gj('setupDone',false)&&localStorage.getItem('atlas.favs')==null&&nTabs().filter(function(t){return /^https?:/.test(t.url)}).length===0){setup();$('su').classList.add('on')}
+  else{sj('setupDone',true);noteChanges();svUI();pull()}
+  var _save=save;save=function(){_save();noteChanges()};
+  var _apply=applyWp;applyWp=function(){_apply();noteChanges()};
 })();
 </script>
 </body>
