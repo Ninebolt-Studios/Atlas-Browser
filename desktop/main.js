@@ -105,17 +105,21 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+let blockAds = true;
+
 function setUpBlocking(ses) {
   ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
     let block = false;
     try {
-      if (details.resourceType !== 'mainFrame') block = isBlocked(new URL(details.url).hostname);
+      if (blockAds && details.resourceType !== 'mainFrame') block = isBlocked(new URL(details.url).hostname);
     } catch {}
     callback({ cancel: block });
   });
 }
 
 ipcMain.handle('private-partition', () => 'atlas-private-' + Date.now());
+ipcMain.on('set-block-ads', (_e, on) => { blockAds = !!on; });
+ipcMain.handle('clear-data', () => session.fromPartition('persist:atlas').clearStorageData());
 
 app.whenReady().then(() => {
   setUpBlocking(session.fromPartition('persist:atlas'));

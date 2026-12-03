@@ -243,7 +243,7 @@ function options(){seg('oAccent',ACC,S.accent,'accent',1);seg('oText',TXT,S.text
 function autoClose(){const ms=(CLOSE[S.autoClose]||CLOSE.never)[1];if(!ms)return;const keep=S.tabs.filter(t=>!t.t||Date.now()-t.t<ms);if(keep.length!==S.tabs.length){S.tabs=keep;saveTabs()}}
 const chip=(t,i)=>`<span class="tc${i===0?' cur':''}"><a class="lk" href="${esc(via(t.url))}"${tgt()} data-o="${t.id}"><i>${t.kind==='search'?QI:ico(t.url)}</i><b>${esc(t.label)}</b></a><button data-x="${t.id}" aria-label="Close tab">×</button></span>`;
 function render(){const l=tabs();
-  $('tbar').hidden=!S.tabBar||!l.length;$('tbar').innerHTML=l.map(chip).join('')+'<button class="tc nt" id="tbNew" aria-label="New tab">+</button>';
+  $('tbar').hidden=!S.tabBar;$('tbar').innerHTML=l.map(chip).join('')+'<button class="tc nt" id="tbNew" aria-label="New tab">+</button>';
   $('fw').hidden=!S.homeFavs;
   $('tb').textContent=l.length;$('tw').hidden=!l.length||!S.homeTabs;$('all').textContent=l.length>3?'Show all '+l.length:'';
   $('tp').innerHTML=l.slice(0,3).map(row).join('');
@@ -435,7 +435,7 @@ autoClose();
 render();
 maybeRemind();
 if(!ls.g('setupDone',false))openSetup();
-if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;let rl=0;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=1;location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}
 })();
 </script>
 </body>

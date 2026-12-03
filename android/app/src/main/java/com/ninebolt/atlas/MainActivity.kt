@@ -28,6 +28,8 @@ import android.webkit.WebViewClient
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.text.TextUtils
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -56,6 +58,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var address: EditText
     private lateinit var tabCount: TextView
     private lateinit var progress: ProgressBar
+    private lateinit var tabStrip: HorizontalScrollView
+    private lateinit var tabRow: LinearLayout
     private val prefs by lazy { getSharedPreferences("atlas", Context.MODE_PRIVATE) }
 
     private val home = "file:///android_asset/home.html"
@@ -87,6 +91,9 @@ class MainActivity : ComponentActivity() {
         "propellerads.com", "mgid.com", "revcontent.com", "teads.tv", "indexww.com", "bidswitch.net",
         "mathtag.com", "demdex.net", "omtrdc.net", "adsafeprotected.com", "clarity.ms"
     )
+
+    private var mobileUA: String? = null
+    private val DESKTOP_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -199,8 +206,18 @@ class MainActivity : ComponentActivity() {
             addView(tabCount)
             addView(iconButton("⋯") { showMenu() })
         }
+        tabRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(8), dp(6), dp(8), 0)
+        }
+        tabStrip = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            setBackgroundColor(Color.BLACK)
+            addView(tabRow)
+        }
         root.addView(progress)
         root.addView(container)
+        root.addView(tabStrip)
         root.addView(bar)
         return root
     }
@@ -228,7 +245,8 @@ class MainActivity : ComponentActivity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             allowFileAccess = false
             // Look like regular Chrome so sites (Google sign-in, YouTube) treat Atlas as a normal browser.
-            userAgentString = userAgentString.replace("; wv", "").replace(Regex(" Version/\\S+"), "")
+            mobileUA = userAgentString.replace("; wv", "").replace(Regex(" Version/\\S+"), "")
+            userAgentString = if (prefs.getBoolean("desktop", false)) DESKTOP_UA else mobileUA
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
         view.webViewClient = object : WebViewClient() {
@@ -252,7 +270,7 @@ class MainActivity : ComponentActivity() {
 
             override fun shouldInterceptRequest(v: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val host = request.url.host ?: return null
-                if (!request.isForMainFrame && blocked.any { host == it || host.endsWith(".$it") }) {
+                if (prefs.getBoolean("blockAds", true) && !request.isForMainFrame && blocked.any { host == it || host.endsWith(".$it") }) {
                     return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
                 }
                 return null
@@ -272,6 +290,7 @@ class MainActivity : ComponentActivity() {
 
             override fun onReceivedTitle(v: WebView, title: String?) {
                 tabs.firstOrNull { it.view == v }?.title = title ?: ""
+                refreshTabBar()
             }
 
             // Links that open a new window become a new tab.
@@ -317,7 +336,44 @@ class MainActivity : ComponentActivity() {
         saveSession()
     }
 
-    private fun updateCount() { tabCount.text = tabs.size.toString() }
+    private fun updateCount() { tabCount.text = tabs.size.toString(); refreshTabBar() }
+
+    private fun tabLabel(t: Tab): String {
+        val url = t.view.url ?: ""
+        return t.title.ifBlank { if (url.startsWith("file:") || url.isEmpty()) "New Tab" else Uri.parse(url).host?.removePrefix("www.") ?: url }
+    }
+
+    /** The row of open tabs above the address bar: tap to switch, hold to close. */
+    private fun refreshTabBar() {
+        if (!::tabRow.isInitialized) return
+        tabStrip.visibility = if (prefs.getBoolean("tabBar", true)) View.VISIBLE else View.GONE
+        tabRow.removeAllViews()
+        tabs.forEachIndexed { i, t ->
+            tabRow.addView(TextView(this).apply {
+                text = tabLabel(t)
+                textSize = 13f
+                maxWidth = dp(170)
+                isSingleLine = true
+                ellipsize = TextUtils.TruncateAt.END
+                setTextColor(if (i == current) Color.WHITE else Color.parseColor("#AEAEB2"))
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#1C1C1E")); cornerRadius = dp(15).toFloat()
+                    if (i == current) setStroke(dp(1), accent)
+                }
+                setPadding(dp(14), dp(7), dp(14), dp(7))
+                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) }
+                setOnClickListener { select(i) }
+                setOnLongClickListener { closeTab(i); true }
+            })
+        }
+        tabRow.addView(TextView(this).apply {
+            text = "+"; textSize = 17f; setTextColor(Color.parseColor("#AEAEB2"))
+            background = GradientDrawable().apply { setColor(Color.parseColor("#1C1C1E")); cornerRadius = dp(15).toFloat() }
+            setPadding(dp(14), dp(4), dp(14), dp(4))
+            setOnClickListener { newTab(home) }
+        })
+        tabStrip.post { tabRow.getChildAt(current)?.let { tabStrip.smoothScrollTo(maxOf(0, it.left - dp(40)), 0) } }
+    }
 
     private fun showUrl() {
         if (address.hasFocus()) return
@@ -379,7 +435,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showMenu() {
-        val items = arrayOf("New tab", "Reopen closed tab", "Reload", "Forward", "Share", "Add to favorites", "Search engine", "Clear browsing data")
+        val items = arrayOf("New tab", "Reopen closed tab", "Reload", "Forward", "Share", "Add to favorites", "Settings", "Clear browsing data")
         dark().setItems(items) { _, which ->
             val v = currentView()
             when (which) {
@@ -391,7 +447,7 @@ class MainActivity : ComponentActivity() {
                     startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), "Share"))
                 }
                 5 -> v?.url?.takeIf { it.startsWith("http") }?.let { addFavorite(tabs[current].title.ifBlank { Uri.parse(it).host ?: it }, it) }
-                6 -> pickEngine()
+                6 -> showSettings()
                 7 -> {
                     CookieManager.getInstance().removeAllCookies(null)
                     tabs.forEach { it.view.clearCache(true); it.view.clearHistory() }
@@ -399,6 +455,28 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }.show()
+    }
+
+    private fun showSettings() {
+        val labels = arrayOf("Block ads & trackers", "Tab bar above the address bar", "Desktop sites")
+        val keys = arrayOf("blockAds", "tabBar", "desktop")
+        val defaults = booleanArrayOf(true, true, false)
+        val checked = BooleanArray(keys.size) { prefs.getBoolean(keys[it], defaults[it]) }
+        dark().setTitle("Settings")
+            .setMultiChoiceItems(labels, checked) { _, which, on ->
+                prefs.edit().putBoolean(keys[which], on).apply()
+                when (keys[which]) {
+                    "tabBar" -> refreshTabBar()
+                    "desktop" -> tabs.forEach { t ->
+                        t.view.settings.userAgentString = if (on) DESKTOP_UA else (mobileUA ?: t.view.settings.userAgentString)
+                        t.view.reload()
+                    }
+                    "blockAds" -> currentView()?.reload()
+                }
+            }
+            .setPositiveButton("Search engine…") { _, _ -> pickEngine() }
+            .setNegativeButton("Done", null)
+            .show()
     }
 
     private fun pickEngine() {

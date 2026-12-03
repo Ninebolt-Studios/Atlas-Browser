@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmClearData = false
     @State private var message: String?
+    @AppStorage("tabBar") private var showTabBar = true
 
     var body: some View {
         NavigationStack {
@@ -39,6 +40,7 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Toggle("Tab Bar", isOn: $showTabBar)
                     Toggle("Block Ads & Trackers", isOn: $store.blockAds)
                     Picker("Sleep Unused Tabs", selection: $store.sleepAfterMinutes) {
                         Text("After 10 Minutes").tag(10)

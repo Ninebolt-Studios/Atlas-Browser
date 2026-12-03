@@ -46,6 +46,7 @@ struct BrowserScreen: View {
     @FocusState private var addressFocused: Bool
     @State private var addressText = ""
     @State private var keyboardUp = false
+    @AppStorage("tabBar") private var showTabBar = true
 
     /// iPhone (and iPad split view): bars at the bottom, within thumb reach.
     /// iPad full screen: one toolbar across the top.
@@ -55,6 +56,9 @@ struct BrowserScreen: View {
         VStack(spacing: 0) {
             if !compact {
                 topBar
+                if showTabBar && !addressFocused {
+                    tabStrip.padding(.bottom, 8).background(barBackground)
+                }
                 Divider()
             }
             content
@@ -179,6 +183,9 @@ struct BrowserScreen: View {
 
     private var bottomBar: some View {
         VStack(spacing: 6) {
+            if showTabBar && !addressFocused {
+                tabStrip.padding(.horizontal, -12)
+            }
             HStack(spacing: 10) {
                 addressField
                 if addressFocused {
@@ -206,6 +213,31 @@ struct BrowserScreen: View {
         .padding(.bottom, 4)
         .background(barBackground)
         .animation(.snappy(duration: 0.2), value: addressFocused)
+    }
+
+    /// A scrollable row of open tabs: tap to switch, x to close, + for a new tab.
+    private var tabStrip: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(store.tabs.filter { $0.isPrivate == tab.isPrivate }) { t in
+                        TabChip(tab: t, isCurrent: t.id == tab.id)
+                            .id(t.id)
+                    }
+                    Button { store.newTab(isPrivate: tab.isPrivate) } label: {
+                        Image(systemName: "plus")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 36, height: 30)
+                            .background(Color(white: 0.11), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 12)
+            }
+            .onAppear { proxy.scrollTo(tab.id) }
+            .onChange(of: tab.id) { withAnimation { proxy.scrollTo(tab.id) } }
+        }
     }
 
     private var barBackground: some View {
@@ -536,5 +568,38 @@ struct Toast: View {
             .padding(.vertical, 10)
             .background(.regularMaterial, in: Capsule())
             .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+    }
+}
+
+
+/// One tab in the tab bar.
+struct TabChip: View {
+    @EnvironmentObject private var store: BrowserStore
+    @ObservedObject var tab: BrowserTab
+    let isCurrent: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            SiteIcon(url: tab.url, title: tab.displayTitle, size: 16)
+            Text(tab.displayTitle)
+                .font(.footnote.weight(isCurrent ? .semibold : .regular))
+                .foregroundStyle(isCurrent ? .primary : .secondary)
+                .lineLimit(1)
+                .frame(maxWidth: 140, alignment: .leading)
+            Button { store.close(tab) } label: {
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.tertiary)
+                    .frame(width: 20, height: 20)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 4)
+        .frame(height: 30)
+        .background(Color(white: 0.11), in: Capsule())
+        .overlay(Capsule().stroke(isCurrent ? Color.atlas : .clear, lineWidth: 1))
+        .contentShape(Capsule())
+        .onTapGesture { store.select(tab) }
     }
 }

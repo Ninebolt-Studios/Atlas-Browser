@@ -20,8 +20,18 @@
   const S = {
     engine: ENGINES[store.get('engine')] ? store.get('engine') : 'ddg',
     favs: store.get('favs', [['Wikipedia', 'https://en.wikipedia.org'], ['YouTube', 'https://www.youtube.com'], ['GitHub', 'https://github.com'], ['Ninebolt', 'https://ninebolt-studios.github.io/Ninebolt-Studios-Website/']]),
-    tabs: [], cur: null, closed: [], editing: false
+    tabs: [], cur: null, closed: [], editing: false,
+    blockAds: store.get('blockAds', true), restore: store.get('restore', true), accent: store.get('accent', 'blue'),
+    zoom: store.get('zoom', 1), tabWidth: store.get('tabWidth', 'm')
   };
+  const ACC = { blue: '#4d7cff', purple: '#a78bfa', green: '#30d158', orange: '#ff9f0a', pink: '#ff375f', white: '#f5f5f7' };
+  const TABW = { s: '150px', m: '220px', l: '280px' };
+  function applyLook() {
+    document.documentElement.style.setProperty('--hi', ACC[S.accent] || ACC.blue);
+    document.documentElement.style.setProperty('--tabw', TABW[S.tabWidth] || TABW.m);
+  }
+  applyLook();
+  if (A.setBlockAds) A.setBlockAds(S.blockAds);
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const icon = (u) => `https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(host(u))}`;
@@ -57,6 +67,7 @@
     const v = document.createElement('webview');
     v.setAttribute('partition', partition);
     v.setAttribute('allowpopups', '');
+    v.addEventListener('dom-ready', () => { if (!v.dataset.z) { v.dataset.z = 1; try { v.setZoomFactor(S.zoom); } catch {} } });
     v.src = tab.url;
     tab.view = v;
     const upd = () => { if (tab.id === S.cur) toolbar(); renderTabs(); };
@@ -138,6 +149,19 @@
     $('pv').classList.toggle('on', !!(t && t.priv));
     $('pv').textContent = t && t.priv ? 'Private tab: on' : 'Private tab';
   }
+  function renderSettings() {
+    const sw = (k, on, label, sub) => `<div class="row"><div>${label}${sub ? `<small>${sub}</small>` : ''}</div><button class="sw${on ? ' on' : ''}" data-t="${k}"></button></div>`;
+    const seg = (k, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button data-s="${k}" data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    $('set').innerHTML =
+      sw('blockAds', S.blockAds, 'Block ads & trackers', 'Stops them before they load.') +
+      sw('restore', S.restore, 'Reopen tabs on start', 'Bring back last session\'s tabs.') +
+      `<div class="row"><div>Accent</div><div class="seg">${Object.keys(ACC).map((k) => `<button class="dot${k === S.accent ? ' on' : ''}" data-s="accent" data-v="${k}" style="background:${ACC[k]}" title="${k}"></button>`).join('')}</div></div>` +
+      `<div class="row"><div>Page zoom<small>For newly opened tabs.</small></div>${seg('zoom', [[0.8, '80%'], [0.9, '90%'], [1, '100%'], [1.1, '110%'], [1.25, '125%']], S.zoom)}</div>` +
+      `<div class="row"><div>Tab width</div>${seg('tabWidth', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']], S.tabWidth)}</div>` +
+      `<div class="row"><div>Search engine</div><div>${ENGINES[S.engine][0]}</div></div>` +
+      `<div class="row"><div>Clear cookies & site data<small>Signs you out of websites.</small></div><button class="warn" id="clr">Clear</button></div>` +
+      `<div class="row"><div>Reset Atlas<small>Favorites and settings go back to default.</small></div><button class="warn" id="rst">Reset</button></div>`;
+  }
   function render() { renderTabs(); toolbar(); renderHome(); }
 
   // ---------- Events ----------
@@ -178,6 +202,16 @@
     $('an').value = $('au').value = ''; $('add').classList.remove('on'); renderHome();
   };
   $('eng').onchange = () => { S.engine = $('eng').value; store.set('engine', S.engine); };
+  $('sb').onclick = () => { $('set').classList.toggle('on'); renderSettings(); if ($('set').classList.contains('on')) $('set').scrollIntoView({ behavior: 'smooth' }); };
+  $('set').onclick = async (e) => {
+    const t = e.target.closest('[data-t]'), s = e.target.closest('[data-s]');
+    if (t) { const k = t.dataset.t; S[k] = !S[k]; store.set(k, S[k]); if (k === 'blockAds' && A.setBlockAds) A.setBlockAds(S.blockAds); }
+    else if (s) { const k = s.dataset.s; S[k] = k === 'zoom' ? +s.dataset.v : s.dataset.v; store.set(k, S[k]); applyLook(); }
+    else if (e.target.id === 'clr') { if (!confirm('Clear cookies and website data? You will be signed out of websites.')) return; if (A.clearData) await A.clearData(); e.target.textContent = 'Cleared'; return; }
+    else if (e.target.id === 'rst') { if (!confirm('Reset Atlas favorites and settings?')) return; Object.keys(localStorage).filter((k) => k.startsWith('atlas.')).forEach((k) => localStorage.removeItem(k)); location.reload(); return; }
+    else return;
+    renderSettings();
+  };
   $('pv').onclick = () => newTab('', { priv: !(current() && current().priv) });
 
   const zoom = (d) => { const t = current(); if (!t || !t.view) return; const z = d === 0 ? 1 : Math.min(3, Math.max(0.3, t.view.getZoomFactor() + d)); t.view.setZoomFactor(z); };
@@ -206,7 +240,7 @@
 
   // ---------- Start: bring back last session's tabs ----------
   (async () => {
-    const saved = store.get('session', []);
+    const saved = S.restore ? store.get('session', []) : [];
     for (const s of saved) { const t = await newTab(s.url, { focus: false }); t.title = s.title || ''; }
     if (S.tabs.length) select(S.tabs[S.tabs.length - 1].id); else await newTab();
     render();
