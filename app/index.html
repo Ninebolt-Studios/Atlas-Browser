@@ -60,6 +60,23 @@ ul{list-style:none;margin:0;padding:0}
 .empty{color:var(--faint);padding:10px 0}
 .dock{position:sticky;bottom:0;padding:16px 0 calc(var(--sb) + 10px);background:linear-gradient(transparent,var(--bg) 18px)}
 .row{display:flex;gap:8px}
+#tbar{display:flex;gap:6px;overflow-x:auto;padding:0 0 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#tbar::-webkit-scrollbar{display:none}
+.tc{flex:none;display:flex;align-items:center;max-width:180px;height:34px;padding:0 2px 0 10px;border-radius:17px;background:var(--field);border:1px solid var(--line)}
+.tc a{display:flex;align-items:center;gap:7px;min-width:0;color:inherit;text-decoration:none;font-size:13.5px;-webkit-touch-callout:none}
+.tc i{width:16px;height:16px;border-radius:4px;display:grid;place-items:center;overflow:hidden;font:600 9px/1 inherit;font-style:normal;color:var(--dim);background:#2c2c2e;flex:none}
+.tc i img{width:100%;height:100%;object-fit:contain}.tc i svg{width:9px;height:9px}
+.tc b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc>button{width:26px;height:26px;color:var(--faint);font-size:15px;flex:none}
+.tc.nt{padding:0 13px;color:var(--dim);font-size:18px}
+.tc.cur{border-color:var(--hi)}
+body.wp .tc{background:rgba(28,28,30,.62);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.seg{display:flex;gap:6px;flex-wrap:wrap;padding:8px 0 14px;border-bottom:1px solid var(--line)}
+.seg button{padding:6px 13px;border-radius:14px;background:var(--field);border:1px solid var(--line);font-size:14px}
+.seg button.on{border-color:var(--hi);color:var(--hi)}
+.seg button.sw{width:32px;height:32px;padding:0;border-radius:16px;border:2px solid transparent}
+.seg button.sw.on{border-color:var(--fg)}
+.lbl{margin:14px 0 0;font-size:15px}
 form{flex:1;min-width:0;display:flex;align-items:center;height:50px;padding:0 6px 0 16px;background:var(--field);border:1px solid var(--edge);border-radius:25px}
 form:focus-within{border-color:var(--hi)}
 #q{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;font-size:17px;-webkit-user-select:text;user-select:text}
@@ -119,11 +136,12 @@ textarea.f{height:96px;resize:none;font-size:13px;font-family:var(--mono)}
   <div class="top"><img src="atlas-192.png" alt="">Atlas<span class="pv m" id="pv" hidden>Private</span></div>
   <main>
     <div id="tw"><h2>Tabs<button id="all"></button></h2><ul id="tp"></ul></div>
-    <h2>Favorites<button id="ed">Edit</button></h2>
-    <div class="favs" id="fv"></div>
+    <div id="fw"><h2>Favorites<button id="ed">Edit</button></h2>
+    <div class="favs" id="fv"></div></div>
   </main>
   <div class="dock">
     <div id="bk" hidden><span>Back up your tabs &amp; favorites?</span><button class="s" id="bkS">Save</button><button class="x" id="bkX" aria-label="Not now">×</button></div>
+    <div id="tbar" aria-label="Open tabs"></div>
     <div style="position:relative"><ul id="sg" hidden></ul>
     <div class="row">
       <form id="f" autocomplete="off" role="search"><input id="q" type="search" enterkeyhint="go" placeholder="Search or type a URL" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Search or type a URL"><button id="go" aria-label="Go">→</button></form>
@@ -139,10 +157,20 @@ textarea.f{height:96px;resize:none;font-size:13px;font-family:var(--mono)}
   <div id="en"></div>
   <p class="n" style="margin:18px 0 0;color:var(--fg)">Wallpaper</p>
   <div class="wps" id="wps"></div><input type="file" id="wpf" accept="image/*" hidden>
+  <p class="sec">Appearance</p>
+  <p class="lbl">Accent colour</p><div class="seg" id="oAccent"></div>
+  <p class="lbl">Text size</p><div class="seg" id="oText"></div>
+  <p class="sec">Home</p>
+  <button class="o2" data-k="tabBar"><span>Tab bar above the search bar</span><span class="m"></span></button>
+  <button class="o2" data-k="homeTabs"><span>Show tabs on the start page</span><span class="m"></span></button>
+  <button class="o2" data-k="homeFavs"><span>Show favorites</span><span class="m"></span></button>
+  <p class="sec">Tabs</p>
+  <p class="lbl">Close tabs I haven't opened in</p><div class="seg" id="oClose"></div>
   <button class="o2" data-k="tabsOnReturn"><span>Show tabs when you come back</span><span class="m"></span></button>
   <button class="o2" data-k="live"><span>Live suggestions</span><span class="m"></span></button>
   <button class="o2" data-k="safari"><span>Open sites in Safari</span><span class="m"></span></button>
   <button class="o2" id="ch"><span>Clear history</span><span class="m">→</span></button>
+  <button class="o2" id="reset"><span style="color:#ff453a">Reset Atlas</span><span class="m">→</span></button>
   <p class="sec">Cloud sync</p>
   <div id="sy"></div>
   <p class="sec">Backup</p>
@@ -174,7 +202,7 @@ const ls={g(k,d){try{const v=localStorage.getItem('kite.'+k);return v==null?d:JS
 const $=id=>document.getElementById(id),q=$('q');
 const oldFav=ls.g('favs',null);
 const S={e:E[ls.g('engine')]?ls.g('engine'):'ddg',fav:oldFav?oldFav.map(f=>[f.name,f.url]):FAV,tabs:ls.g('tabs',[]),pt:[],hist:ls.g('recent',[]),p:ls.g('private',false),
-  wp:ls.g('wp','black'),cloud:true,autoBackup:ls.g('autoBackup',true),tabsOnReturn:ls.g('tabsOnReturn',true),live:ls.g('live',false),safari:ls.g('newTab',false),ed:false,open:null,sg:[]};
+  wp:ls.g('wp','black'),accent:ls.g('accent','blue'),textSize:ls.g('textSize','m'),tabBar:ls.g('tabBar',true),homeTabs:ls.g('homeTabs',true),homeFavs:ls.g('homeFavs',true),autoClose:ls.g('autoClose','never'),cloud:true,autoBackup:ls.g('autoBackup',true),tabsOnReturn:ls.g('tabsOnReturn',true),live:ls.g('live',false),safari:ls.g('newTab',false),ed:false,open:null,sg:[]};
 const QI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg>';
 const ico=u=>{const h=host(u);let hn='';try{hn=new URL(u).hostname}catch{}const L=(h[0]||'•').toUpperCase().replace(/[^A-Z0-9]/,'•');
   return`<img alt="" loading="lazy" src="https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(hn)}" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='https://icons.duckduckgo.com/ip3/${encodeURIComponent(hn)}.ico'}else this.replaceWith(document.createTextNode('${L}'))">`};
@@ -206,8 +234,18 @@ function go(t,viaLink){if(!t)return;
   if(S.tabsOnReturn){clearTimeout(rt);rt=setTimeout(()=>{if(!S.open)sheet('tabs')},700)}}
 const tgt=()=>S.safari?' target="_blank" rel="noopener"':'';
 const row=t=>`<li class="r"><a class="lk" href="${esc(via(t.url))}"${tgt()} data-o="${t.id}"><i>${t.kind==='search'?QI:ico(t.url)}</i><b>${esc(t.label)}</b></a><button class="x" data-x="${t.id}" aria-label="Close">×</button></li>`;
+const ACC={blue:'#4d7cff',purple:'#a78bfa',green:'#30d158',orange:'#ff9f0a',pink:'#ff5c8a',white:'#f5f5f7'};
+const TXT={s:['Small',.9],m:['Normal',1],l:['Large',1.12]};
+const CLOSE={never:['Never',0],day:['A day',864e5],week:['A week',6048e5],month:['A month',2592e6]};
+function applyLook(){document.documentElement.style.setProperty('--hi',ACC[S.accent]||ACC.blue);document.documentElement.style.zoom=(TXT[S.textSize]||TXT.m)[1]}
+function seg(id,map,cur,key,swatch){$(id).innerHTML=Object.keys(map).map(k=>swatch?`<button class="sw ${k===cur?'on':''}" data-o2="${key}:${k}" aria-label="${k}" style="background:${map[k]}"></button>`:`<button class="${k===cur?'on':''}" data-o2="${key}:${k}">${map[k][0]}</button>`).join('')}
+function options(){seg('oAccent',ACC,S.accent,'accent',1);seg('oText',TXT,S.textSize,'textSize');seg('oClose',CLOSE,S.autoClose,'autoClose')}
+function autoClose(){const ms=(CLOSE[S.autoClose]||CLOSE.never)[1];if(!ms)return;const keep=S.tabs.filter(t=>!t.t||Date.now()-t.t<ms);if(keep.length!==S.tabs.length){S.tabs=keep;saveTabs()}}
+const chip=(t,i)=>`<span class="tc${i===0?' cur':''}"><a class="lk" href="${esc(via(t.url))}"${tgt()} data-o="${t.id}"><i>${t.kind==='search'?QI:ico(t.url)}</i><b>${esc(t.label)}</b></a><button data-x="${t.id}" aria-label="Close tab">×</button></span>`;
 function render(){const l=tabs();
-  $('tb').textContent=l.length;$('tw').hidden=!l.length;$('all').textContent=l.length>3?'Show all '+l.length:'';
+  $('tbar').hidden=!S.tabBar||!l.length;$('tbar').innerHTML=l.map(chip).join('')+'<button class="tc nt" id="tbNew" aria-label="New tab">+</button>';
+  $('fw').hidden=!S.homeFavs;
+  $('tb').textContent=l.length;$('tw').hidden=!l.length||!S.homeTabs;$('all').textContent=l.length>3?'Show all '+l.length:'';
   $('tp').innerHTML=l.slice(0,3).map(row).join('');
   $('tl').innerHTML=l.length?l.map(row).join(''):'<li class="empty">No tabs. Search or tap a favorite.</li>';
   $('tt').textContent=S.p?'Private tabs':'Tabs';
@@ -220,6 +258,7 @@ function tabClick(e){const x=e.target.closest('[data-x]'),o=e.target.closest('[d
   if(x){const id=x.dataset.x;if(S.p)S.pt=S.pt.filter(t=>t.id!==id);else S.tabs=S.tabs.filter(t=>t.id!==id);saveTabs();render()}
   else if(o){const t=tabs().find(t=>t.id===o.dataset.o);if(t){close_();go({k:t.kind==='site'?'u':'s',l:t.label,u:t.url},true)}else e.preventDefault()}}
 $('tp').onclick=tabClick;$('tl').onclick=tabClick;
+$('tbar').onclick=e=>{if(e.target.closest('#tbNew')){q.focus();return}tabClick(e)};
 $('fv').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const i=b.dataset.f;
   if(i==='+')return sheet('add');
   if(S.ed){S.fav.splice(+i,1);ls.s('favs',S.fav.map(f=>({name:f[0],url:f[1]})));changed();if(!S.fav.length)S.ed=false;return render()}
@@ -253,14 +292,18 @@ $('sc').onclick=close_;document.querySelectorAll('[data-c]').forEach(b=>b.onclic
 $('tb').onclick=$('all').onclick=()=>sheet('tabs');
 $('ca').onclick=()=>{if(S.p)S.pt=[];else S.tabs=[];saveTabs();render()};
 $('nt').onclick=()=>{close_();setTimeout(()=>q.focus(),300)};
-function settings(){syncUI();$('wps').innerHTML=Object.keys(WP).map(k=>`<button data-w="${k}" aria-label="${k}" class="${S.wp===k?'on':''}" style="background:${WP[k]}"></button>`).join('')+`<button data-w="photo" class="ph ${S.wp==='photo'?'on':''}">Your photo</button>`;$('en').innerHTML=Object.keys(E).map(k=>`<button class="o2" data-e="${k}" aria-checked="${k===S.e}"><span>${E[k][0]}</span><span class="m">${k===S.e?'✓':''}</span></button>`).join('');
+function settings(){syncUI();options();$('wps').innerHTML=Object.keys(WP).map(k=>`<button data-w="${k}" aria-label="${k}" class="${S.wp===k?'on':''}" style="background:${WP[k]}"></button>`).join('')+`<button data-w="photo" class="ph ${S.wp==='photo'?'on':''}">Your photo</button>`;$('en').innerHTML=Object.keys(E).map(k=>`<button class="o2" data-e="${k}" aria-checked="${k===S.e}"><span>${E[k][0]}</span><span class="m">${k===S.e?'✓':''}</span></button>`).join('');
   document.querySelectorAll('[data-k]').forEach(b=>{const on=S[b.dataset.k];b.setAttribute('aria-checked',on);b.lastChild.textContent=''})}
-$('set').onclick=e=>{const w=e.target.closest('[data-w]');
+$('set').onclick=e=>{const o=e.target.closest('[data-o2]');
+  if(o){const[k,v]=o.dataset.o2.split(':');S[k]=v;ls.s(k,v);applyLook();if(k==='autoClose'){autoClose();render()}options();changed();return}
+  const w=e.target.closest('[data-w]');
   if(w){if(w.dataset.w==='photo')$('wpf').click();else{S.wp=w.dataset.w;ls.s('wp',S.wp);applyWp();settings()}return}
   const en=e.target.closest('[data-e]'),k=e.target.closest('[data-k]');
   if(en){S.e=en.dataset.e;ls.s('engine',S.e)}
   if(k){const key=k.dataset.k;S[key]=!S[key];ls.s(key==='safari'?'newTab':key,S[key])}
   if(en||k){settings();render();changed()}};
+$('reset').onclick=()=>{if(!confirm('Reset Atlas? This removes your tabs, favorites, history and settings from this device. (Your cloud sync and backups are not deleted.)'))return;
+  try{Object.keys(localStorage).filter(k=>k.startsWith('kite.')).forEach(k=>localStorage.removeItem(k))}catch{}location.replace('./')};
 $('ch').onclick=()=>{S.hist=[];ls.s('recent',[]);$('ch').lastChild.textContent='Cleared'};
 $('stb').onclick=$('eb').onclick=()=>sheet('set');
 $('pb').onclick=()=>{S.p=!S.p;ls.s('private',S.p);if(!S.p)S.pt=[];render()};
@@ -278,7 +321,7 @@ $('wpf').onchange=()=>{const f=$('wpf').files[0];if(!f)return;const img=new Imag
     if(ls.g('wpimg','')===d){S.wp='photo';ls.s('wp','photo');applyWp();settings()}$('wpf').value=''};img.src=url};
 // ---------- Backup & restore: a copy that lives outside Atlas, so deleting Atlas loses nothing ----------
 function snapshot(){return{app:'atlas',v:1,at:Date.now(),favs:S.fav.map(f=>({name:f[0],url:f[1]})),tabs:S.tabs,recent:S.hist,engine:S.e,wp:S.wp,
-  wpimg:S.wp==='photo'?ls.g('wpimg',''):'',tabsOnReturn:S.tabsOnReturn,live:S.live,newTab:S.safari,autoBackup:S.autoBackup}}
+  wpimg:S.wp==='photo'?ls.g('wpimg',''):'',tabsOnReturn:S.tabsOnReturn,live:S.live,newTab:S.safari,autoBackup:S.autoBackup,accent:S.accent,textSize:S.textSize,tabBar:S.tabBar,homeTabs:S.homeTabs,homeFavs:S.homeFavs,autoClose:S.autoClose}}
 function backedUp(){ls.s('lastBackup',Date.now());$('bk').hidden=true}
 async function saveBackup(){
   const name='Atlas Backup '+new Date().toISOString().slice(0,10)+'.json',json=JSON.stringify(snapshot());
@@ -296,7 +339,7 @@ function restore(d){
   if(!d||d.app!=='atlas'||!Array.isArray(d.favs))throw new Error('That isn\'t an Atlas backup.');
   ls.s('favs',d.favs);ls.s('tabs',Array.isArray(d.tabs)?d.tabs:[]);ls.s('recent',Array.isArray(d.recent)?d.recent:[]);
   if(E[d.engine])ls.s('engine',d.engine);if(d.wp)ls.s('wp',d.wp);if(d.wpimg)ls.s('wpimg',d.wpimg);
-  ['tabsOnReturn','live','newTab','autoBackup'].forEach(k=>{if(typeof d[k]==='boolean')ls.s(k,d[k])});
+  ['tabsOnReturn','live','newTab','autoBackup','tabBar','homeTabs','homeFavs'].forEach(k=>{if(typeof d[k]==='boolean')ls.s(k,d[k])});['accent','textSize','autoClose'].forEach(k=>{if(typeof d[k]==='string')ls.s(k,d[k])});
   ls.s('setupDone',true);ls.s('lastBackup',Date.now());ls.s('changedAt',0);location.replace('./')}
 $('bSave').onclick=saveBackup;
 $('bCode').onclick=async()=>{const c=await makeCode();try{await navigator.clipboard.writeText(c);$('bCode').lastChild.textContent='Copied'}catch{prompt('Copy this backup code and keep it somewhere safe (like Notes):',c)}backedUp()};
@@ -327,7 +370,7 @@ const vault=async()=>SYNC+'/v1/vault/'+(await K()).id;
 function applyRemote(d,updated){
   if(!d||d.app!=='atlas')return;ls.s('favs',d.favs||[]);ls.s('tabs',d.tabs||[]);ls.s('recent',d.recent||[]);
   if(E[d.engine])ls.s('engine',d.engine);if(d.wp)ls.s('wp',d.wp);if(d.wpimg)ls.s('wpimg',d.wpimg);
-  ['tabsOnReturn','live','newTab','autoBackup'].forEach(k=>{if(typeof d[k]==='boolean')ls.s(k,d[k])});
+  ['tabsOnReturn','live','newTab','autoBackup','tabBar','homeTabs','homeFavs'].forEach(k=>{if(typeof d[k]==='boolean')ls.s(k,d[k])});['accent','textSize','autoClose'].forEach(k=>{if(typeof d[k]==='string')ls.s(k,d[k])});
   ls.s('setupDone',true);ls.s('changedAt',updated);ls.s('syncAt',updated);location.replace('./')}
 async function pull(){if(!SYNC||!sy.code||S.p)return;try{
   const r=await fetch(await vault(),{cache:'no-store'});
@@ -387,6 +430,8 @@ $('bSetup').onclick=()=>{close_();openSetup()};
 const _wpchange=$('wpf').onchange;$('wpf').onchange=function(){_wpchange.call(this);setTimeout(()=>{settings();if($('setup').className==='o')setupPage()},900)};
 
 applyWp();
+applyLook();
+autoClose();
 render();
 maybeRemind();
 if(!ls.g('setupDone',false))openSetup();
