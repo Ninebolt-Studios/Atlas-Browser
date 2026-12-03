@@ -6,7 +6,8 @@ const MAX_BYTES = 2_000_000;
 
 function cors(req) {
   const o = req.headers.get('Origin') || '';
-  const allow = ORIGINS.some((r) => r.test(o)) ? o : 'https://ninebolt-studios.github.io';
+  // "null" is the Atlas Android app's built-in pages. Vaults are end-to-end encrypted, so this exposes nothing.
+  const allow = o === 'null' || ORIGINS.some((r) => r.test(o)) ? o : 'https://ninebolt-studios.github.io';
   return {
     'Access-Control-Allow-Origin': allow,
     'Access-Control-Allow-Methods': 'GET, PUT, DELETE, OPTIONS',

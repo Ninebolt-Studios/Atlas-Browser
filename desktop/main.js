@@ -8,6 +8,13 @@ app.userAgentFallback = app.userAgentFallback
   .replace(/\sElectron\/\S+/, '')
   .replace(/\satlas(-browser)?\/\S+/i, '');
 
+// Google refuses to sign in from embedded Chromium ("This browser or app may not be secure"),
+// but allows Firefox. So on Google's sign-in pages only, Atlas presents itself as Firefox.
+const FIREFOX_UA = process.platform === 'darwin'
+  ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14.7; rv:133.0) Gecko/20100101 Firefox/133.0'
+  : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0';
+const isGoogleSignIn = (u) => /^https:\/\/accounts\.google\.com\//i.test(u || '');
+
 // Common ad and tracker networks, blocked before they load.
 const BLOCKED = [
   'doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'google-analytics.com',
@@ -66,6 +73,13 @@ app.on('web-contents-created', (_e, contents) => {
     if (!/^(https?|about|data|blob|file):/i.test(url)) { event.preventDefault(); shell.openExternal(url); }
   });
   contents.on('context-menu', (_e, p) => contextMenu(contents, p));
+  contents.on('did-start-navigation', (e, url, _inPlace, isMain) => {
+    const u = (e && e.url) || url;
+    const main = e && typeof e.isMainFrame === 'boolean' ? e.isMainFrame : isMain;
+    if (!main) return;
+    const want = isGoogleSignIn(u) ? FIREFOX_UA : app.userAgentFallback;
+    if (contents.getUserAgent() !== want) contents.setUserAgent(want);
+  });
 });
 
 // Right-click menu inside pages.
@@ -150,6 +164,12 @@ function buildMenu() {
 let blockAds = true;
 
 function setUpBlocking(ses) {
+  ses.webRequest.onBeforeSendHeaders({ urls: ['https://accounts.google.com/*'] }, (d, callback) => {
+    const h = d.requestHeaders;
+    h['User-Agent'] = FIREFOX_UA;
+    for (const k of Object.keys(h)) if (/^sec-ch-ua/i.test(k)) delete h[k];
+    callback({ requestHeaders: h });
+  });
   ses.webRequest.onBeforeRequest({ urls: BLOCK_PATTERNS }, (details, callback) => {
     callback({ cancel: blockAds && details.resourceType !== 'mainFrame' });
   });
