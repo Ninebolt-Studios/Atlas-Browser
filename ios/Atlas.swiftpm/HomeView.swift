@@ -12,9 +12,26 @@ struct HomeView: View {
         Array(store.tabs.filter { $0.isPrivate == isPrivate && $0.url != nil }.prefix(5))
     }
 
+    @AppStorage("wallpaper") private var wallpaper = Wallpaper.aurora.rawValue
+    /// Graphite and photo wallpapers are dark, so text on them turns white.
+    private var darkWallpaper: Bool { wallpaper == Wallpaper.black.rawValue || wallpaper == Wallpaper.photo.rawValue }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                TimelineView(.everyMinute) { context in
+                    VStack(spacing: 4) {
+                        Text(context.date, format: .dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
+                            .font(.system(size: 76, weight: .light, design: .rounded))
+                            .monospacedDigit()
+                        Text(context.date, format: .dateTime.weekday(.wide).month(.wide).day())
+                            .font(.system(.headline, design: .rounded))
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 10)
+                    .padding(.bottom, 14)
+                }
                 if isPrivate {
                     Text("Private")
                         .font(.subheadline.weight(.semibold))
@@ -63,6 +80,7 @@ struct HomeView: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .background(WallpaperBackground(isPrivate: isPrivate))
+        .environment(\.colorScheme, darkWallpaper && !isPrivate ? .dark : .light)
     }
 }
 
@@ -132,7 +150,7 @@ struct SiteIcon: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
-                .fill(Color(white: 0.11))
+                .fill(Color.white.opacity(0.7))
             if let host = url?.host(), let iconURL = URL(string: "https://icons.duckduckgo.com/ip3/\(host).ico") {
                 AsyncImage(url: iconURL) { phase in
                     if let image = phase.image {
@@ -165,13 +183,13 @@ struct LetterIcon: View {
             .font(.system(size: size * 0.42, weight: .semibold))
             .foregroundStyle(.secondary)
             .frame(width: size, height: size)
-            .background(Color(white: 0.11), in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+            .background(Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
     }
 }
 
 extension Color {
     /// Atlas's one accent colour: the blue dot from the icon.
-    static let atlas = Color(red: 0.30, green: 0.49, blue: 1.0)
+    static let atlas = Color(red: 0.18, green: 0.42, blue: 1.0)
 }
 
 struct AtlasMark: View {
@@ -183,10 +201,10 @@ struct AtlasMark: View {
             .font(.system(size: size * 0.46, weight: .semibold))
             .foregroundStyle(isPrivate ? Color(red: 0.56, green: 0.69, blue: 1) : Color.atlas)
             .frame(width: size, height: size)
-            .background(Color.black, in: RoundedRectangle(cornerRadius: size * 0.27, style: .continuous))
+            .background(Color.white, in: RoundedRectangle(cornerRadius: size * 0.27, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-                    .stroke(Color.white.opacity(0.15), lineWidth: 1)
+                    .stroke(Color.black.opacity(0.08), lineWidth: 1)
             )
     }
 }
@@ -257,7 +275,7 @@ struct SuggestionsView: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .background(Color.black)
+        .background(Color(.systemGroupedBackground))
         .scrollDismissesKeyboard(.immediately)
         .foregroundStyle(.primary)
     }

@@ -159,7 +159,7 @@ final class SaveSync: ObservableObject {
     private func signature(_ store: BrowserStore) -> String {
         let favs = store.bookmarks.map { $0.title + "|" + $0.url.absoluteString }.joined(separator: ",")
         let tabs = openURLs(store).sorted().joined(separator: ",")
-        let wp = defaults.string(forKey: "wallpaper") ?? "black"
+        let wp = defaults.string(forKey: "wallpaper") ?? "aurora"
         return [favs, store.engine.rawValue, wp, String(defaults.integer(forKey: "wallpaperVersion")), tabs].joined(separator: "\n")
     }
 
@@ -193,7 +193,7 @@ final class SaveSync: ObservableObject {
         d["at"] = t
         d["favs"] = store.bookmarks.map { ["name": $0.title, "url": $0.url.absoluteString] }
         d["engine"] = Self.engineKeys[store.engine] ?? "ddg"
-        let wp = defaults.string(forKey: "wallpaper") ?? "black"
+        let wp = defaults.string(forKey: "wallpaper") ?? "aurora"
         d["wp"] = wp
         d["wpimg"] = ""
         if wp == "photo", let data = try? Data(contentsOf: Wallpaper.photoURL), let small = Self.shrink(data) {

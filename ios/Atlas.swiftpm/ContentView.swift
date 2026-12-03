@@ -29,13 +29,13 @@ struct ContentView: View {
             }
             .environmentObject(store)
             .tint(.atlas)
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(.light)
         }
         .fullScreenCover(isPresented: Binding(get: { !setupDone }, set: { if !$0 { setupDone = true } })) {
             SetupView()
                 .environmentObject(store)
                 .tint(.atlas)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(.light)
         }
         .onChange(of: scenePhase) {
             if scenePhase != .active { store.saveSession() }
@@ -115,7 +115,7 @@ struct BrowserScreen: View {
         .sheet(item: $tab.readerArticle) { article in
             ReaderView(article: article) { url in store.open(url) }
                 .tint(.atlas)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(.light)
         }
     }
 
@@ -245,7 +245,7 @@ struct BrowserScreen: View {
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .frame(width: 36, height: 30)
-                            .background(Color(white: 0.11), in: Capsule())
+                            .background(Color.white.opacity(0.7), in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -258,7 +258,7 @@ struct BrowserScreen: View {
 
     private var barBackground: some View {
         ZStack {
-            Rectangle().fill(Color.black)
+            Rectangle().fill(.regularMaterial)
             if tab.isPrivate {
                 Rectangle().fill(Color.purple.opacity(0.14))
             }
@@ -613,7 +613,7 @@ struct TabChip: View {
         .padding(.leading, 10)
         .padding(.trailing, 4)
         .frame(height: 30)
-        .background(Color(white: 0.11), in: Capsule())
+        .background(Color.white.opacity(0.7), in: Capsule())
         .overlay(Capsule().stroke(isCurrent ? Color.atlas : .clear, lineWidth: 1))
         .contentShape(Capsule())
         .onTapGesture { store.select(tab) }

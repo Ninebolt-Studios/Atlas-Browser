@@ -5,7 +5,7 @@ struct SetupView: View {
     @EnvironmentObject private var store: BrowserStore
     @ObservedObject private var saves = SaveSync.shared
     @AppStorage("setupDone") private var setupDone = false
-    @AppStorage("wallpaper") private var wallpaper = Wallpaper.black.rawValue
+    @AppStorage("wallpaper") private var wallpaper = Wallpaper.aurora.rawValue
 
     private enum Step { case welcome, load, engine, wallpaper, autosave }
     @State private var step = Step.welcome
@@ -23,8 +23,13 @@ struct SetupView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     content
                 }
-                .frame(maxWidth: 460, alignment: .leading)
-                .padding(.horizontal, 24)
+                .frame(maxWidth: 440, alignment: .leading)
+                .padding(24)
+                // One frosted pane over the wallpaper.
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).stroke(Color.white.opacity(0.8), lineWidth: 1))
+                .shadow(color: Color(hex: 0x1E283C).opacity(0.1), radius: 24, y: 10)
+                .padding(.horizontal, 16)
                 .padding(.top, 60)
                 .padding(.bottom, 40)
                 .frame(maxWidth: .infinity)
@@ -47,7 +52,7 @@ struct SetupView: View {
                 .font(.system(size: 34, weight: .semibold))
                 .foregroundStyle(Color.atlas)
                 .frame(width: 68, height: 68)
-                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             title("Welcome to Atlas")
             detail("A small, fast browser. Want to start fresh, or pick up where you left off on another device?")
             primary("Start Fresh") { go(.engine) }
@@ -76,7 +81,7 @@ struct SetupView: View {
                     }
                     .padding(.horizontal, 16)
                     .frame(height: 52)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .stroke(store.engine == engine ? Color.atlas : .clear, lineWidth: 2))
                 }
@@ -96,7 +101,7 @@ struct SetupView: View {
                             .frame(height: 60)
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(wallpaper == wp.rawValue ? Color.white : Color.white.opacity(0.15), lineWidth: wallpaper == wp.rawValue ? 2 : 1))
+                                .stroke(wallpaper == wp.rawValue ? Color.primary : Color.white.opacity(0.8), lineWidth: wallpaper == wp.rawValue ? 2 : 1))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(wp.rawValue.capitalized)
@@ -111,7 +116,7 @@ struct SetupView: View {
             Toggle("Turn on auto-save", isOn: $autosave)
                 .padding(.horizontal, 16)
                 .frame(height: 52)
-                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             if autosave {
                 fields(newPassword: true)
                 Text("Don't forget your password. It's the only way to open your save.")
@@ -203,10 +208,10 @@ struct SetupView: View {
         Button(action: action) {
             Text(label)
                 .font(.headline)
-                .foregroundStyle(.black)
+                .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .frame(height: 52)
-                .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(Color(hex: 0x1D1F23), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
         .padding(.top, 14)
@@ -216,10 +221,10 @@ struct SetupView: View {
         Button(action: action) {
             Text(label)
                 .font(.headline)
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .frame(maxWidth: .infinity)
                 .frame(height: 52)
-                .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
         .padding(.top, 10)
@@ -228,7 +233,7 @@ struct SetupView: View {
     private func dots(_ n: Int) -> some View {
         HStack(spacing: 6) {
             ForEach(1...3, id: \.self) { i in
-                Circle().fill(i == n ? Color.white : Color.white.opacity(0.25)).frame(width: 7, height: 7)
+                Circle().fill(i == n ? Color.primary : Color.primary.opacity(0.2)).frame(width: 7, height: 7)
             }
         }
         .frame(maxWidth: .infinity)
@@ -241,7 +246,7 @@ private struct SetupFieldStyle: TextFieldStyle {
         configuration
             .padding(.horizontal, 14)
             .frame(height: 50)
-            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 

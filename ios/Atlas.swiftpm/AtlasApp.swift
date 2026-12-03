@@ -9,7 +9,7 @@ struct AtlasApp: App {
             ContentView()
                 .environmentObject(store)
                 .tint(.atlas)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(.light)
         }
         .commands {
             BrowserCommands(store: store)

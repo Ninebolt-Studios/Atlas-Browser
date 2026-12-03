@@ -15,25 +15,31 @@ enum Wallpaper: String, CaseIterable, Identifiable {
         return dir.appendingPathComponent("wallpaper.jpg")
     }
 
+    /// Soft shapes (sky, sunlight, leaves) that show through Atlas's frosted glass.
     @ViewBuilder var fill: some View {
         switch self {
-        case .black, .photo:
-            Color.black
+        case .black:
+            Self.scene(0x1F2227, [(0x6B7280, 0.2, 0.15, 0.55), (0x4B5563, 0.85, 0.6, 0.5), (0x374151, 0.3, 0.95, 0.6)])
         case .dusk:
-            LinearGradient(stops: [.init(color: Color(hex: 0x2A2350), location: 0), .init(color: Color(hex: 0x0D0B1C), location: 0.55), .init(color: .black, location: 1)],
-                           startPoint: .topLeading, endPoint: .bottom)
+            Self.scene(0xD9D2EA, [(0xFFD6A5, 0.78, 0.14, 0.45), (0xB8A9E0, 0.18, 0.3, 0.55), (0xE6A8C8, 0.85, 0.7, 0.5), (0x7D6BB3, 0.25, 1.0, 0.6)])
         case .ember:
-            RadialGradient(stops: [.init(color: Color(hex: 0x5A2410), location: 0), .init(color: Color(hex: 0x1A0A05), location: 0.45), .init(color: .black, location: 0.8)],
-                           center: UnitPoint(x: 0.2, y: 0), startRadius: 0, endRadius: 700)
+            Self.scene(0xEFD9C3, [(0xFFF1C9, 0.8, 0.12, 0.45), (0xF2B880, 0.15, 0.35, 0.55), (0xE08E6D, 0.88, 0.72, 0.5), (0xB5714F, 0.3, 1.0, 0.6)])
         case .ocean:
-            LinearGradient(stops: [.init(color: Color(hex: 0x0E3550), location: 0), .init(color: Color(hex: 0x06131D), location: 0.55), .init(color: .black, location: 1)],
-                           startPoint: .top, endPoint: .bottom)
+            Self.scene(0xCFE2F1, [(0xFFFFFF, 0.75, 0.1, 0.45), (0x8FC3EA, 0.15, 0.25, 0.55), (0x5F9FD6, 0.9, 0.65, 0.5), (0x3F7FB8, 0.3, 1.0, 0.6)])
         case .forest:
-            LinearGradient(stops: [.init(color: Color(hex: 0x163D27), location: 0), .init(color: Color(hex: 0x08140D), location: 0.55), .init(color: .black, location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-        case .aurora:
-            LinearGradient(stops: [.init(color: Color(hex: 0x103B3A), location: 0), .init(color: Color(hex: 0x1F1946), location: 0.45), .init(color: .black, location: 1)],
-                           startPoint: .topLeading, endPoint: .bottom)
+            Self.scene(0xD7E6D3, [(0xFFFBE6, 0.78, 0.1, 0.45), (0x7FB07A, 0.12, 0.4, 0.55), (0x5E9A6B, 0.9, 0.62, 0.5), (0x3F7A4F, 0.35, 1.0, 0.6)])
+        case .aurora, .photo:
+            Self.scene(0xDFE7EE, [(0xFFFBE8, 0.78, 0.08, 0.42), (0xA7CBE8, 0.1, 0.22, 0.52), (0x86B38A, 0.92, 0.55, 0.48), (0x6F9F78, 0.08, 0.75, 0.5), (0xC9B49A, 0.6, 1.0, 0.55)])
+        }
+    }
+
+    private static func scene(_ base: UInt32, _ blobs: [(UInt32, CGFloat, CGFloat, CGFloat)]) -> some View {
+        ZStack {
+            Color(hex: base)
+            ForEach(Array(blobs.enumerated()), id: \.offset) { _, b in
+                EllipticalGradient(colors: [Color(hex: b.0), Color(hex: b.0).opacity(0)],
+                                   center: UnitPoint(x: b.1, y: b.2), startRadiusFraction: 0, endRadiusFraction: b.3)
+            }
         }
     }
 
@@ -65,20 +71,21 @@ final class PhotoCache {
 
 struct WallpaperBackground: View {
     var isPrivate = false
-    @AppStorage("wallpaper") private var wallpaper = Wallpaper.black.rawValue
+    @AppStorage("wallpaper") private var wallpaper = Wallpaper.aurora.rawValue
     @AppStorage("wallpaperVersion") private var version = 0
 
     var body: some View {
-        let wp = Wallpaper(rawValue: wallpaper) ?? .black
+        let wp = Wallpaper(rawValue: wallpaper) ?? .aurora
         ZStack {
             if isPrivate {
-                Color.black
+                Wallpaper.dusk.fill
+                Color(hex: 0x7C5CFF).opacity(0.12)
             } else if wp == .photo, let image = PhotoCache.shared.get() {
                 Color.black
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
-                    .overlay(Color.black.opacity(0.35))
+                    .overlay(Color.black.opacity(0.18))
                     .id(version)
             } else {
                 wp.fill
@@ -90,7 +97,7 @@ struct WallpaperBackground: View {
 
 /// The wallpaper picker shown in Settings.
 struct WallpaperPicker: View {
-    @AppStorage("wallpaper") private var wallpaper = Wallpaper.black.rawValue
+    @AppStorage("wallpaper") private var wallpaper = Wallpaper.aurora.rawValue
     @AppStorage("wallpaperVersion") private var version = 0
     @State private var item: PhotosPickerItem?
 
@@ -105,7 +112,7 @@ struct WallpaperPicker: View {
                                 .frame(width: 46, height: 46)
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .stroke(wallpaper == wp.rawValue ? Color.white : Color.white.opacity(0.12), lineWidth: wallpaper == wp.rawValue ? 2 : 1))
+                                    .stroke(wallpaper == wp.rawValue ? Color.primary : Color.white.opacity(0.8), lineWidth: wallpaper == wp.rawValue ? 2 : 1))
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(wp.rawValue.capitalized)
