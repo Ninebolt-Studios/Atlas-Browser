@@ -13,7 +13,7 @@ namespace Atlas
     /// The frosted-glass look: soft wallpaper blobs behind milky, see-through panels.
     static class Theme
     {
-        public static readonly string[] Wallpapers = { "aurora", "dusk", "ember", "ocean", "forest", "black" };
+        public static readonly string[] Wallpapers = { "live", "aurora", "dusk", "ember", "ocean", "forest", "sunset", "rose", "mint", "midnight", "black" };
         public static readonly Dictionary<string, string> Accents = new Dictionary<string, string>
         {
             ["blue"] = "#2F6BFF", ["purple"] = "#8B6CF6", ["green"] = "#23A64A", ["orange"] = "#F08C00", ["pink"] = "#F0365A", ["white"] = "#1D1F23"
@@ -28,10 +28,14 @@ namespace Atlas
             ["ember"] = ("#EFD9C3", new[] { (.80, .12, .40, .30, "#FFF1C9"), (.15, .35, .45, .35, "#F2B880"), (.88, .72, .40, .32, "#E08E6D"), (.30, 1.0, .55, .35, "#B5714F") }),
             ["ocean"] = ("#CFE2F1", new[] { (.75, .10, .40, .30, "#FFFFFF"), (.15, .25, .45, .35, "#8FC3EA"), (.90, .65, .40, .32, "#5F9FD6"), (.30, 1.0, .55, .35, "#3F7FB8") }),
             ["forest"] = ("#D7E6D3", new[] { (.78, .10, .40, .30, "#FFFBE6"), (.12, .40, .42, .34, "#7FB07A"), (.90, .62, .38, .30, "#5E9A6B"), (.35, 1.0, .55, .38, "#3F7A4F") }),
+            ["sunset"] = ("#F6D7C3", new[] { (.80, .10, .40, .30, "#FFE9A8"), (.15, .30, .45, .35, "#F59E8B"), (.90, .65, .40, .32, "#E2779A"), (.30, 1.0, .55, .35, "#8E6BBF") }),
+            ["rose"] = ("#F3DCE3", new[] { (.80, .10, .40, .30, "#FFF4F6"), (.15, .30, .45, .35, "#F2B5C6"), (.90, .65, .40, .32, "#D98BA5"), (.30, 1.0, .55, .35, "#B76E8C") }),
+            ["mint"] = ("#D9EFE8", new[] { (.80, .10, .40, .30, "#F7FFF9"), (.15, .30, .45, .35, "#9ED9C3"), (.90, .65, .40, .32, "#6CC2A8"), (.30, 1.0, .55, .35, "#3E9C86") }),
+            ["midnight"] = ("#12172B", new[] { (.20, .15, .40, .30, "#3B4A8C"), (.85, .60, .35, .28, "#5B3F8C"), (.30, .95, .50, .35, "#1F5C7A") }),
             ["black"] = ("#1F2227", new[] { (.20, .15, .40, .30, "#6B7280"), (.85, .60, .35, .28, "#4B5563"), (.30, .95, .50, .35, "#374151") })
         };
 
-        public static bool IsDark(string wp) => wp == "black" || wp == "photo";
+        public static bool IsDark(string wp) => wp == "black" || wp == "midnight" || wp == "photo";
 
         public static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
         public static SolidColorBrush B(string hex) { var b = new SolidColorBrush(C(hex)); b.Freeze(); return b; }
@@ -56,14 +60,43 @@ namespace Atlas
                 }
                 catch { wp = "aurora"; }
             }
+            if (wp == "live") { PaintLive(host); return; }
             if (!Sets.TryGetValue(wp, out var set)) set = Sets["aurora"];
             host.Background = B(set.bg);
             foreach (var (x, y, rx, ry, c) in set.blobs) host.Children.Add(new Rectangle { Fill = Blob(x, y, rx, ry, c) });
             host.CacheMode = new BitmapCache();
         }
 
+        /// The animated wallpaper: aurora colors that slowly drift around (a few frames a second, so it costs almost nothing).
+        static void PaintLive(Grid host)
+        {
+            host.CacheMode = null;
+            host.Background = B("#DCE4F0");
+            var blobs = new[] { (.78, .08, .38, .30, "#FFF4D6"), (.10, .22, .44, .34, "#A7C4F0"), (.92, .55, .38, .32, "#B49BE8"), (.08, .75, .42, .32, "#7FC8B4"), (.60, 1.0, .52, .32, "#F2A9C4") };
+            var rnd = new Random(7);
+            foreach (var (x, y, rx, ry, c) in blobs)
+            {
+                var col = C(c);
+                var b = new RadialGradientBrush { Center = new Point(x, y), GradientOrigin = new Point(x, y), RadiusX = rx, RadiusY = ry };
+                b.GradientStops.Add(new GradientStop(col, 0));
+                b.GradientStops.Add(new GradientStop(Color.FromArgb(115, col.R, col.G, col.B), .4));
+                b.GradientStops.Add(new GradientStop(Color.FromArgb(0, col.R, col.G, col.B), .7));
+                var to = new Point(Math.Max(0, Math.Min(1, x + (rnd.NextDouble() - .5) * .5)), Math.Max(0, Math.Min(1, y + (rnd.NextDouble() - .5) * .4)));
+                var secs = 14 + rnd.Next(10);
+                foreach (var prop in new[] { RadialGradientBrush.CenterProperty, RadialGradientBrush.GradientOriginProperty })
+                {
+                    var a = new System.Windows.Media.Animation.PointAnimation(new Point(x, y), to, TimeSpan.FromSeconds(secs))
+                    { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever, EasingFunction = new System.Windows.Media.Animation.SineEase() };
+                    System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(a, 15);
+                    b.BeginAnimation(prop, a);
+                }
+                host.Children.Add(new Rectangle { Fill = b });
+            }
+        }
+
         public static Brush Swatch(string wp)
         {
+            if (wp == "live") wp = "dusk";
             if (!Sets.TryGetValue(wp, out var set)) return B("#888888");
             var g = new DrawingGroup();
             g.Children.Add(new GeometryDrawing(B(set.bg), null, new RectangleGeometry(new Rect(0, 0, 1, 1))));

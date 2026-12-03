@@ -16,8 +16,15 @@ namespace Atlas
             new[] { "Wikipedia", "https://en.wikipedia.org" }, new[] { "YouTube", "https://www.youtube.com" },
             new[] { "GitHub", "https://github.com" }, new[] { "Ninebolt", "https://ninebolt-studios.github.io/Ninebolt-Studios-Website/" }
         };
-        public List<string[]> Hist { get; set; } = new List<string[]>();   // [url, title], newest first
-        public List<string[]> Session { get; set; } = new List<string[]>(); // [url, title]
+        public List<string[]> Hist { get; set; } = new List<string[]>();   // [url, title, last visit (UTC ticks), visits], newest first
+        public List<string[]> Session { get; set; } = new List<string[]>(); // [url, title, group]
+        public List<string> Groups { get; set; } = new List<string>();      // tab groups besides the main one ("")
+        public string Group { get; set; } = "";
+        public bool DarkSites { get; set; }
+        public bool AutoHideBar { get; set; } = true;
+        public int ReaderTheme { get; set; }
+        public int ReaderFont { get; set; }
+        public double ReaderSize { get; set; } = 1;
         public bool BlockAds { get; set; } = true;
         public bool Restore { get; set; } = true;
         public string Accent { get; set; } = "blue";
@@ -49,6 +56,8 @@ namespace Atlas
             if (S.Favs == null) S.Favs = new List<string[]>();
             if (S.Hist == null) S.Hist = new List<string[]>();
             if (S.Session == null) S.Session = new List<string[]>();
+            if (S.Groups == null) S.Groups = new List<string>();
+            if (S.Group == null || !S.Groups.Contains(S.Group)) S.Group = "";
         }
 
         /// Writes a moment later, so a burst of changes costs one small write.

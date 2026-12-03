@@ -11,6 +11,8 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media.Animation;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shell;
@@ -22,8 +24,8 @@ namespace Atlas
 {
     sealed class Tab
     {
-        public string Url = "", Title = "";
-        public bool Priv, Loading, Suspended, LowMemory;
+        public string Url = "", Title = "", Group = "", DarkId;
+        public bool Priv, Loading, Suspended, LowMemory, Closing;
         public WebView2 View;
         public ImageSource Icon;
         public MainWindow.TabUi Ui;
@@ -140,8 +142,19 @@ namespace Atlas
         int sugSel = -1, sugSeq;
         TextBox sugFor;
         bool settingText;
+        // Newer parts: groups, reader, downloads, history, toolbar that tucks away
+        Button groupBtn, downloadsBtn;
+        TextBlock groupLabel;
+        Grid readerLayer;
+        WebView2 readerView;
+        string[] readerArticle; // title, byline, html, page url
+        Border historyPanel;
+        readonly Popup toast = new Popup { AllowsTransparency = true, Placement = PlacementMode.Custom, StaysOpen = true, IsHitTestVisible = false };
+        readonly DispatcherTimer toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.6) };
+        bool barsShown = true;
+        int wheelH;
 
-        public MainWindow(string startUrl)
+        public MainWindow(string startUrl, string action = null)
         {
             Title = "Atlas";
             Width = Math.Min(1280, SystemParameters.WorkArea.Width - 40);
@@ -166,7 +179,12 @@ namespace Atlas
             PreviewKeyDown += OnKey;
             Closing += (s, e) => { SaveSession(); Store.SaveNow(); };
             Activated += (s, e) => { if (lastPull < DateTime.UtcNow.AddSeconds(-30)) { lastPull = DateTime.UtcNow; _ = Pull(); } };
-            LocationChanged += (s, e) => sugPop.IsOpen = false;
+            LocationChanged += (s, e) => { sugPop.IsOpen = false; toast.IsOpen = false; };
+            SourceInitialized += (s, e) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WndProc);
+            toastTimer.Tick += (s, e) => { toastTimer.Stop(); toast.IsOpen = false; };
+
+            // EasyList + EasyPrivacy: load the last download, refresh it once a week.
+            Task.Run(() => Filters.Load()).ContinueWith(_ => Dispatcher.BeginInvoke(new Action(() => { if (Filters.Stale) _ = UpdateFilters(false); })));
 
             // Clock on the home page (ticks only while the home page shows).
             var clock = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(15) };
@@ -179,9 +197,11 @@ namespace Atlas
             saver.Start();
 
             // Bring back last session's tabs (they load only when opened).
-            if (S.Restore) foreach (var t in S.Session) if (t.Length > 0 && IsWeb(t[0])) NewTab(t[0], focus: false, title: t.Length > 1 ? t[1] : "");
+            if (S.Restore) foreach (var t in S.Session) if (t.Length > 0 && IsWeb(t[0])) NewTab(t[0], focus: false, title: t.Length > 1 ? t[1] : "", group: t.Length > 2 && S.Groups.Contains(t[2]) ? t[2] : "");
             if (startUrl != null) NewTab(startUrl);
-            else if (tabs.Count > 0) Select(tabs[tabs.Count - 1]);
+            else if (action == "private") NewTab(priv: true);
+            else if (action == "new") NewTab();
+            else if (Visible().Count > 0) Select(Visible().Last());
             else NewTab();
 
             if (!S.SetupDone) OpenSetup();
@@ -215,6 +235,8 @@ namespace Atlas
             WindowChrome.SetIsHitTestVisibleInChrome(tabScroll, true);
             DockPanel.SetDock(tabScroll, Dock.Left);
             top.Children.Add(tabScroll);
+            top.Background = Brushes.Transparent;
+            top.MouseEnter += (s, e) => SetBars(true);
             layout.Children.Add(top);
 
             // Row 1: the toolbar.
@@ -228,6 +250,9 @@ namespace Atlas
             updateBtn.SetResourceReference(ForegroundProperty, "Accent");
             updateBtn.Click += (s, e) => NewTab("https://atlas.browser-atlas.workers.dev/#get");
             var menuBtn = IconButton("", ShowMenu, "More");
+            downloadsBtn = IconButton("\uE896", ShowDownloads, "Downloads (Ctrl+J)");
+            downloadsBtn.Visibility = Visibility.Collapsed;
+            var readerBtn = IconButton("\uE736", () => _ = ToggleReader(), "Reader view (F9)");
 
             addr = new TextBox { Style = Res<Style>("Field"), Margin = new Thickness(4, 0, 10, 0) };
             addr.GotKeyboardFocus += (s, e) => { settingText = true; addr.Text = cur?.Url ?? ""; settingText = false; addr.Dispatcher.BeginInvoke(new Action(addr.SelectAll)); };
@@ -245,11 +270,12 @@ namespace Atlas
             addrBox.SetResourceReference(Border.BackgroundProperty, "Frost2");
 
             var bar = new Grid { Margin = new Thickness(6, 0, 6, 0) };
-            foreach (var w in new[] { 0, 0, 0, 1, 0, 0, 0 }) bar.ColumnDefinitions.Add(new ColumnDefinition { Width = w == 1 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
-            var parts = new UIElement[] { backBtn, fwdBtn, reloadBtn, addrBox, starBtn, updateBtn, menuBtn };
+            foreach (var w in new[] { 0, 0, 0, 1, 0, 0, 0, 0, 0 }) bar.ColumnDefinitions.Add(new ColumnDefinition { Width = w == 1 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+            var parts = new UIElement[] { backBtn, fwdBtn, reloadBtn, addrBox, readerBtn, starBtn, downloadsBtn, updateBtn, menuBtn };
             for (int i = 0; i < parts.Length; i++) { Grid.SetColumn(parts[i], i); bar.Children.Add(parts[i]); }
             toolbar = GlassBox(bar, 14);
             toolbar.Height = 46; toolbar.Margin = new Thickness(8, 2, 8, 8);
+            toolbar.ToolTip = null;
             Grid.SetRow(toolbar, 1);
             layout.Children.Add(toolbar);
 
@@ -280,6 +306,9 @@ namespace Atlas
             BuildHome();
             Grid.SetRow(home, 3);
             layout.Children.Add(home);
+            BuildReader();
+            Grid.SetRow(readerLayer, 3);
+            layout.Children.Add(readerLayer);
 
             Grid.SetRow(setupLayer, 1); Grid.SetRowSpan(setupLayer, 3);
             setupLayer.SetResourceReference(Panel.BackgroundProperty, "Frost");
@@ -292,6 +321,8 @@ namespace Atlas
             var sugBox = new Border { CornerRadius = new CornerRadius(14), Padding = new Thickness(6), Background = Theme.B("#F7F9FAFC"), BorderBrush = Theme.B("#14000000"), BorderThickness = new Thickness(1), Child = sugList, Margin = new Thickness(0, 6, 0, 0) };
             TextElement_SetDark(sugBox);
             sugPop.Child = sugBox;
+            toast.PlacementTarget = toolbar;
+            toast.CustomPopupPlacementCallback = (popup, target, offset) => new[] { new CustomPopupPlacement(new Point((target.Width - popup.Width) / 2, target.Height + 10), PopupPrimaryAxis.None) };
         }
 
         static void TextElement_SetDark(FrameworkElement e) => TextElement.SetForeground(e, Theme.B("#1D1F23"));
@@ -355,13 +386,19 @@ namespace Atlas
                 settingsPanel.Visibility = settingsPanel.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
                 if (settingsPanel.Visibility == Visibility.Visible) { RenderSettings(); settingsPanel.BringIntoView(); }
             });
-            foreach (var b in new[] { editBtn, privBtn, engineBtn, setBtn }) { b.Margin = new Thickness(4); actions.Children.Add(b); }
+            var histBtn = TextButton("History", () => { if (historyPanel.Visibility == Visibility.Visible) historyPanel.Visibility = Visibility.Collapsed; else ShowHistory(); });
+            foreach (var b in new[] { editBtn, privBtn, engineBtn, histBtn, setBtn }) { b.Margin = new Thickness(4); actions.Children.Add(b); }
             col.Children.Add(actions);
 
             settingsPanel = GlassBox(new StackPanel(), 20, strong: true);
             settingsPanel.Padding = new Thickness(20, 8, 20, 8); settingsPanel.Margin = new Thickness(0, 16, 0, 0); settingsPanel.MaxWidth = 640;
             settingsPanel.Visibility = Visibility.Collapsed;
             col.Children.Add(settingsPanel);
+
+            historyPanel = GlassBox(new StackPanel(), 20, strong: true);
+            historyPanel.Padding = new Thickness(20, 12, 20, 12); historyPanel.Margin = new Thickness(0, 16, 0, 0); historyPanel.MaxWidth = 640;
+            historyPanel.Visibility = Visibility.Collapsed;
+            col.Children.Add(historyPanel);
 
             home = new ScrollViewer { Content = col, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
         }
@@ -482,9 +519,9 @@ namespace Atlas
             if (cur == null) NewTab(u); else Load(cur, u);
         }
 
-        Tab NewTab(string url = "", bool priv = false, bool focus = true, string title = "")
+        Tab NewTab(string url = "", bool priv = false, bool focus = true, string title = "", string group = null)
         {
-            var t = new Tab { Url = url ?? "", Title = title ?? "", Priv = priv };
+            var t = new Tab { Url = url ?? "", Title = title ?? "", Priv = priv, Group = group ?? S.Group };
             var at = cur != null && focus ? tabs.IndexOf(cur) + 1 : tabs.Count;
             tabs.Insert(at, t);
             if (focus) Select(t);
@@ -503,7 +540,9 @@ namespace Atlas
 
         void Select(Tab t)
         {
-            if (cur != t) CloseFind();
+            if (cur != t) { CloseFind(); CloseReader(); }
+            if (t != null && t.Group != S.Group) { S.Group = t.Group; Store.Save(); }
+            SetBars(true);
             var old = cur;
             cur = t;
             if (old != null && old != t) old.HiddenAt = DateTime.UtcNow;
@@ -514,24 +553,58 @@ namespace Atlas
                 try { t.View.CoreWebView2.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal; } catch { }
                 t.LowMemory = false; t.Suspended = false;
             }
+            var wasHome = home.Visibility == Visibility.Visible;
             home.Visibility = t == null || t.Url.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (home.Visibility == Visibility.Visible) Tick();
+            if (home.Visibility == Visibility.Visible)
+            {
+                Tick();
+                if (!wasHome || old != t) home.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { EasingFunction = new CubicEase() });
+            }
             RenderAll();
             if (t?.View != null && t.Url.Length > 0 && !addr.IsKeyboardFocusWithin) Dispatcher.BeginInvoke(new Action(FocusPage), DispatcherPriority.Input);
         }
 
         void FocusPage() { if (cur?.View != null && cur.View.Visibility == Visibility.Visible) cur.View.Focus(); }
 
+        List<Tab> Visible() => tabs.Where(x => x.Group == S.Group).ToList();
+
+        /// Closes a tab with a quick shrink-and-fade.
+        void CloseTabAnimated(Tab t)
+        {
+            var box = t.Ui?.Box;
+            if (t.Closing) return;
+            if (box == null || !box.IsLoaded) { CloseTab(t); return; }
+            t.Closing = true;
+            var sc = new ScaleTransform(1, 1);
+            box.LayoutTransform = sc;
+            var d = TimeSpan.FromMilliseconds(130);
+            var shrink = new DoubleAnimation(1, 0, d) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
+            shrink.Completed += (s, e) => CloseTab(t);
+            box.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, d));
+            sc.BeginAnimation(ScaleTransform.ScaleXProperty, shrink);
+        }
+
         void CloseTab(Tab t)
         {
+            var vis = Visible();
+            var vi = vis.IndexOf(t);
             var i = tabs.IndexOf(t);
             if (i < 0) return;
             tabs.RemoveAt(i);
             if (t.Url.Length > 0 && !t.Priv) closedTabs.Push(t.Url);
             DisposeView(t);
-            if (tabs.Count == 0) { cur = null; NewTab(); return; }
-            if (cur == t) Select(tabs[Math.Min(i, tabs.Count - 1)]);
+            vis.Remove(t);
+            if (vis.Count == 0) { if (cur == t) cur = null; NewTab(); return; }
+            if (cur == t) Select(vis[Math.Max(0, Math.Min(vi, vis.Count - 1))]);
             RenderTabs(); SaveSession();
+        }
+
+        void SwitchTab(int by)
+        {
+            var vis = Visible();
+            if (vis.Count < 2) return;
+            var i = vis.IndexOf(cur);
+            Select(vis[(i + by + vis.Count) % vis.Count]);
         }
 
         void DisposeView(Tab t)
@@ -544,21 +617,25 @@ namespace Atlas
 
         void SaveSession()
         {
-            S.Session = tabs.Where(t => !t.Priv && IsWeb(t.Url)).Select(t => new[] { t.Url, t.Title }).ToList();
+            S.Session = tabs.Where(t => !t.Priv && IsWeb(t.Url)).Select(t => new[] { t.Url, t.Title, t.Group }).ToList();
             Store.Save();
             Changed(false);
         }
 
-        void AddHistory(string url, string title)
+        void AddHistory(string url, string title, bool visit = false)
         {
             if (!IsWeb(url)) return;
             var old = S.Hist.FindIndex(h => h[0] == url);
             var prevTitle = old >= 0 ? S.Hist[old][1] : "";
+            var visits = old >= 0 ? Visits(S.Hist[old]) : 0;
             if (old >= 0) S.Hist.RemoveAt(old);
-            S.Hist.Insert(0, new[] { url, string.IsNullOrEmpty(title) ? prevTitle : title });
-            if (S.Hist.Count > 400) S.Hist.RemoveRange(400, S.Hist.Count - 400);
+            S.Hist.Insert(0, new[] { url, string.IsNullOrEmpty(title) ? prevTitle : title, DateTime.UtcNow.Ticks.ToString(), (visits + (visit || old < 0 ? 1 : 0)).ToString() });
+            if (S.Hist.Count > 1000) S.Hist.RemoveRange(1000, S.Hist.Count - 1000);
             Store.Save();
         }
+
+        static int Visits(string[] h) => h.Length > 3 && int.TryParse(h[3], out var n) ? n : 1;
+        static DateTime? Visited(string[] h) => h.Length > 2 && long.TryParse(h[2], out var t) && t > 0 ? new DateTime(t, DateTimeKind.Utc).ToLocalTime() : (DateTime?)null;
 
         async Task SaveMemory()
         {
@@ -627,12 +704,17 @@ namespace Atlas
             var normalUA = set.UserAgent;
             v.ZoomFactor = S.Zoom;
 
-            foreach (var d in Blocked)
+            var bigList = Filters.Count > 0;
+            if (bigList) core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+            else
             {
-                core.AddWebResourceRequestedFilter("*://" + d + "/*", CoreWebView2WebResourceContext.All);
-                core.AddWebResourceRequestedFilter("*://*." + d + "/*", CoreWebView2WebResourceContext.All);
+                foreach (var d in Blocked)
+                {
+                    core.AddWebResourceRequestedFilter("*://" + d + "/*", CoreWebView2WebResourceContext.All);
+                    core.AddWebResourceRequestedFilter("*://*." + d + "/*", CoreWebView2WebResourceContext.All);
+                }
+                core.AddWebResourceRequestedFilter("https://accounts.google.com/*", CoreWebView2WebResourceContext.All);
             }
-            core.AddWebResourceRequestedFilter("https://accounts.google.com/*", CoreWebView2WebResourceContext.All);
             core.WebResourceRequested += (s, e) =>
             {
                 var uri = e.Request.Uri;
@@ -643,11 +725,13 @@ namespace Atlas
                     return;
                 }
                 if (!S.BlockAds || e.ResourceContext == CoreWebView2WebResourceContext.Document) return;
-                // A network's own website is left alone (only other sites can't load it).
-                var net = BlockedSuffix(HostOf(uri));
+                var host = HostOf(uri);
                 var page = HostOf(core.Source);
-                if (net == null || page == net || page.EndsWith("." + net)) return;
-                e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
+                // A network's own website is left alone (only other sites can't load it).
+                var net = BlockedSuffix(host);
+                var block = net != null && page != net && !page.EndsWith("." + net);
+                if (!block && bigList) block = Filters.ShouldBlock(host, page);
+                if (block) e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Blocked", "");
             };
             core.NavigationStarting += (s, e) =>
             {
@@ -661,12 +745,46 @@ namespace Atlas
                 var want = u.StartsWith("https://accounts.google.com/", StringComparison.OrdinalIgnoreCase) ? FirefoxUA : normalUA;
                 if (set.UserAgent != want) set.UserAgent = want;
                 t.Loading = true; Render();
+                if (t == cur) SetBars(true);
             };
             core.NavigationCompleted += (s, e) => { t.Loading = false; Render(); };
+            core.DOMContentLoaded += (s, e) =>
+            {
+                // Hides the empty boxes ads leave behind (EasyList's page rules).
+                if (!S.BlockAds || Filters.Count == 0) return;
+                var css = Filters.CssFor(HostOf(core.Source));
+                if (css.Length > 0) _ = core.ExecuteScriptAsync(Scripts.HideCss(css));
+            };
+            core.WebMessageReceived += (s, e) =>
+            {
+                string m;
+                try { m = e.TryGetWebMessageAsString(); } catch { return; }
+                if (t != cur || !S.AutoHideBar) return;
+                if (m == "atlas:bars:hide") SetBars(false); else if (m == "atlas:bars:show") SetBars(true);
+            };
+            core.DownloadStarting += (s, e) =>
+            {
+                e.Handled = true; // our own downloads list instead of Edge's
+                TrackDownload(e.DownloadOperation, e.ResultFilePath);
+            };
+            core.ContextMenuRequested += (s, e) =>
+            {
+                var target = e.ContextMenuTarget;
+                if (!target.HasLinkUri || !IsWeb(target.LinkUri)) return;
+                var link = target.LinkUri;
+                var en = core.Environment;
+                var preview = en.CreateContextMenuItem("Preview link", null, CoreWebView2ContextMenuItemKind.Command);
+                preview.CustomItemSelected += (a, b) => Dispatcher.BeginInvoke(new Action(() => ShowPreview(link, t.Priv)));
+                var bg = en.CreateContextMenuItem("Open in background tab", null, CoreWebView2ContextMenuItemKind.Command);
+                bg.CustomItemSelected += (a, b) => Dispatcher.BeginInvoke(new Action(() => { NewTab(link, priv: t.Priv, focus: false); Toast("Opened in a background tab"); }));
+                e.MenuItems.Insert(0, preview);
+                e.MenuItems.Insert(1, bg);
+                e.MenuItems.Insert(2, en.CreateContextMenuItem("", null, CoreWebView2ContextMenuItemKind.Separator));
+            };
             core.SourceChanged += (s, e) =>
             {
                 t.Url = core.Source;
-                if (!t.Priv) AddHistory(t.Url, t.Title);
+                if (!t.Priv) AddHistory(t.Url, t.Title, visit: true);
                 Render(); SaveSession();
             };
             core.DocumentTitleChanged += (s, e) =>
@@ -697,7 +815,7 @@ namespace Atlas
                 var def = e.GetDeferral();
                 try
                 {
-                    var nt = new Tab { Url = e.Uri ?? "", Priv = t.Priv };
+                    var nt = new Tab { Url = e.Uri ?? "", Priv = t.Priv, Group = t.Group };
                     tabs.Insert(tabs.IndexOf(t) + 1, nt);
                     var background = e.WindowFeatures == null || !e.IsUserInitiated ? false : Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
                     if (!background) Select(nt); else RenderTabs();
@@ -710,6 +828,13 @@ namespace Atlas
             };
             core.WindowCloseRequested += (s, e) => CloseTab(t);
             core.ContainsFullScreenElementChanged += (s, e) => SetFullScreen(core.ContainsFullScreenElement);
+            try
+            {
+                await core.AddScriptToExecuteOnDocumentCreatedAsync(Scripts.ScrollWatch);
+                if (S.DarkSites) t.DarkId = await core.AddScriptToExecuteOnDocumentCreatedAsync(Scripts.DarkMode);
+            }
+            catch { }
+            if (t.View != v) return;
 
             if (cur == t) v.Visibility = Visibility.Visible;
             if (t.Url.Length > 0 && !newWindowPending) core.Navigate(t.Url);
@@ -800,9 +925,22 @@ namespace Atlas
         void RenderTabs()
         {
             var width = S.TabWidth == "s" ? 150 : S.TabWidth == "l" ? 280 : 220;
-            var want = new List<UIElement>(tabs.Count + 1);
+            var want = new List<UIElement>(tabs.Count + 2);
+            if (groupBtn == null)
+            {
+                groupLabel = Label("", 12.5, bold: true);
+                var gp = new StackPanel { Orientation = Orientation.Horizontal };
+                var gi = Glyph("\uE8FD", 13); gi.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
+                gp.Children.Add(gi); gp.Children.Add(groupLabel);
+                groupBtn = new Button { Content = gp, Style = Res<Style>("Btn"), Height = 32, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(0, 0, 4, 0), ToolTip = "Tab groups" };
+                groupBtn.Click += (s, e) => ShowGroupMenu(groupBtn);
+            }
+            var gname = S.Group.Length > 0 ? S.Group : "";
+            groupLabel.Text = gname; groupLabel.Margin = new Thickness(gname.Length > 0 ? 6 : 0, 0, 0, 0);
+            if (S.Groups.Count > 0 || S.Group.Length > 0) want.Add(groupBtn);
             foreach (var t in tabs)
             {
+                if (t.Group != S.Group) continue;
                 var ui = t.Ui ?? (t.Ui = MakeTabUi(t));
                 var title = t.Title.Length > 0 ? t.Title : t.Url.Length > 0 ? Host(t.Url) : "New Tab";
                 if (ui.Title.Text != title) { ui.Title.Text = title; ui.Box.ToolTip = title; }
@@ -842,6 +980,7 @@ namespace Atlas
             if (plusBtn == null)
             {
                 plusBtn = IconButton("\uE710", () => NewTab(priv: cur?.Priv ?? false), "New tab (Ctrl+T)");
+                plusBtn.MouseRightButtonUp += (s, e) => { ShowGroupMenu(plusBtn); e.Handled = true; };
                 plusBtn.Height = 32; plusBtn.Width = 32;
             }
             want.Add(plusBtn);
@@ -864,15 +1003,28 @@ namespace Atlas
             ui.Title.TextWrapping = TextWrapping.NoWrap; ui.Title.TextTrimming = TextTrimming.CharacterEllipsis; ui.Title.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(ui.Title, 1); g.Children.Add(ui.Title);
             var x = new Button { Content = Glyph("\uE711", 9), Style = Res<Style>("Btn"), Width = 24, Height = 24, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0), Margin = new Thickness(4, 0, 6, 0), Tag = "7", ToolTip = "Close tab" };
-            x.Click += (s, e) => CloseTab(t);
+            x.Click += (s, e) => CloseTabAnimated(t);
             Grid.SetColumn(x, 2); g.Children.Add(x);
             var b = new Border { Height = 32, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 4, 0), Child = g, BorderThickness = new Thickness(1), Cursor = Cursors.Hand };
             b.MouseEnter += (s, e) => { if (t != cur) b.SetResourceReference(Border.BackgroundProperty, "Hover"); };
             b.MouseLeave += (s, e) => { if (t != cur) b.Background = t.Priv ? Theme.B("#33B8A9E0") : Brushes.Transparent; };
             b.MouseDown += (s, e) =>
             {
-                if (e.ChangedButton == MouseButton.Middle) { CloseTab(t); e.Handled = true; }
+                if (e.ChangedButton == MouseButton.Middle) { CloseTabAnimated(t); e.Handled = true; }
                 else if (e.ChangedButton == MouseButton.Left && !(e.OriginalSource is DependencyObject d && IsInside(d, x))) Select(t);
+            };
+            b.MouseRightButtonUp += (s, e) => { TabMenu(t, b); e.Handled = true; };
+            // Opening animation: the tab grows into the strip.
+            var sc = new ScaleTransform(0.3, 1);
+            b.LayoutTransform = sc; b.Opacity = 0;
+            var shown = false;
+            b.Loaded += (s, e) =>
+            {
+                if (t.Closing || shown) return;
+                shown = true;
+                var d = TimeSpan.FromMilliseconds(180);
+                sc.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.3, 1, d) { EasingFunction = new CubicEase() });
+                b.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, d));
             };
             ui.Box = b;
             return ui;
@@ -1030,10 +1182,16 @@ namespace Atlas
             Add("Zoom out", "Ctrl+-", () => Zoom(-.1));
             Add("Actual size", "Ctrl+0", () => Zoom(0));
             Add("Print", "Ctrl+P", () => _ = cur?.View?.CoreWebView2?.ExecuteScriptAsync("print()"));
+            Add("Reader view", "F9", () => _ = ToggleReader());
+            var dark = new MenuItem { Header = "Dark websites", IsCheckable = true, IsChecked = S.DarkSites };
+            dark.Click += (s, e) => SetDarkSites(!S.DarkSites);
+            m.Items.Add(dark);
             m.Items.Add(new Separator());
-            Add("Downloads", "Ctrl+J", () => { try { cur?.View?.CoreWebView2?.OpenDefaultDownloadDialog(); } catch { Process.Start("explorer.exe", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + "\\Downloads"); } });
+            Add("Tab groups…", "", () => ShowGroupMenu(groupBtn != null && groupBtn.IsVisible ? (UIElement)groupBtn : plusBtn));
+            Add("History", "Ctrl+H", ShowHistory);
+            Add("Downloads", "Ctrl+J", ShowDownloads);
             Add("Developer tools", "F12", () => cur?.View?.CoreWebView2?.OpenDevToolsWindow());
-            Add("Settings", "", () => { NewTab(); settingsPanel.Visibility = Visibility.Visible; RenderSettings(); });
+            Add("Settings", "", () => { HomeTab(); settingsPanel.Visibility = Visibility.Visible; RenderSettings(); settingsPanel.BringIntoView(); });
             m.IsOpen = true;
         }
 
@@ -1078,6 +1236,14 @@ namespace Atlas
             }
 
             Row("Block ads & trackers", "Stops them before they load.", Switch(S.BlockAds, v => { S.BlockAds = v; Store.Save(); }));
+            var lists = new StackPanel { Orientation = Orientation.Horizontal };
+            Button upd = null;
+            upd = TextButton(filtersBusy ? "Updating…" : "Update", async () => { upd.IsEnabled = false; upd.Content = "Updating…"; await UpdateFilters(true); RenderSettings(); });
+            upd.MinHeight = 34; upd.IsEnabled = !filtersBusy;
+            lists.Children.Add(upd);
+            Row("EasyList + EasyPrivacy", Filters.Count > 0 ? Filters.Count.ToString("N0") + " rules · updated " + Filters.UpdatedAt.ToLocalTime().ToString("MMM d") : "Not downloaded yet: using the built-in list.", lists);
+            Row("Dark websites", "Turns bright sites dark. Sites that are already dark are left alone.", Switch(S.DarkSites, v => SetDarkSites(v)));
+            Row("Hide toolbar while scrolling", "More room for reading. Scroll up or point at the top to bring it back.", Switch(S.AutoHideBar, v => { S.AutoHideBar = v; Store.Save(); if (!v) SetBars(true); }));
             Row("Reopen tabs on start", "Bring back last session's tabs.", Switch(S.Restore, v => { S.Restore = v; Store.Save(); }));
 
             var acc = new WrapPanel();
@@ -1091,11 +1257,11 @@ namespace Atlas
             }
             Row("Accent", null, acc);
 
-            var wps = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, MaxWidth = 300 };
+            var wps = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, MaxWidth = 330 };
             foreach (var w in Theme.Wallpapers)
             {
                 var key = w;
-                var dot = new Button { Style = Res<Style>("Btn"), Width = 34, Height = 34, MinWidth = 0, MinHeight = 0, Margin = new Thickness(3), Tag = "10", Background = Theme.Swatch(w), BorderThickness = new Thickness(S.Wp == key ? 2 : 1), ToolTip = key };
+                var dot = new Button { Style = Res<Style>("Btn"), Width = 34, Height = 34, MinWidth = 0, MinHeight = 0, Margin = new Thickness(3), Tag = "10", Background = Theme.Swatch(w), BorderThickness = new Thickness(S.Wp == key ? 2 : 1), ToolTip = key == "live" ? "live (animated)" : key };
                 dot.SetResourceReference(BorderBrushProperty, S.Wp == key ? "Fg" : "Rim");
                 dot.Click += (s, e) => { S.Wp = key; Changed(); ApplyLook(); RenderSettings(); };
                 wps.Children.Add(dot);
@@ -1224,18 +1390,24 @@ namespace Atlas
             sugFor = box; sugSel = -1;
             if (q.Length == 0) { HideSug(); return; }
             var ql = q.ToLowerInvariant();
-            var local = new List<string[]>();
+            var local = new List<string[]>(); // [text, url, kind]
             var seen = new HashSet<string>();
-            foreach (var x in S.Favs.Select(f => new[] { f[0], f[1] }).Concat(S.Hist.Select(h => new[] { h[1], h[0] })))
+            string Key(string u) => System.Text.RegularExpressions.Regex.Replace(u, @"^https?://(www\.)?", "").TrimEnd('/');
+            bool Hit(string title, string url) => url.ToLowerInvariant().Contains(ql) || (title ?? "").ToLowerInvariant().Contains(ql);
+            // Tabs you already have open: jump to them instead of opening the page twice.
+            foreach (var t in tabs)
+                if (t != cur && IsWeb(t.Url) && Hit(t.Title, t.Url) && local.Count < 2 && seen.Add(Key(t.Url)))
+                    local.Add(new[] { t.Title.Length > 0 ? t.Title : Host(t.Url), t.Url, "tab" });
+            foreach (var f in S.Favs)
+                if (Hit(f[0], f[1]) && local.Count < 4 && seen.Add(Key(f[1]))) local.Add(new[] { f[0], f[1], "fav" });
+            // History: sites you visit most, and ones whose name starts with what you typed, come first.
+            var ranked = S.Hist.Where(h => Hit(h[1], h[0]))
+                .Select(h => (h, score: Visits(h) + (Host(h[0]).StartsWith(ql) ? 25 : 0) + ((Visited(h) ?? DateTime.MinValue) > DateTime.Now.AddDays(-3) ? 3 : 0)))
+                .OrderByDescending(x => x.score).Select(x => x.h);
+            foreach (var h in ranked)
             {
-                if (local.Count >= 3) break;
-                var key = System.Text.RegularExpressions.Regex.Replace(x[1], @"^https?://(www\.)?", "").TrimEnd('/');
-                if (seen.Contains(key)) continue;
-                if (x[1].ToLowerInvariant().Contains(ql) || (x[0] ?? "").ToLowerInvariant().Contains(ql))
-                {
-                    seen.Add(key);
-                    local.Add(new[] { string.IsNullOrEmpty(x[0]) ? Host(x[1]) : x[0], x[1] });
-                }
+                if (local.Count >= 5) break;
+                if (seen.Add(Key(h[0]))) local.Add(new[] { h[1].Length > 0 ? h[1] : Host(h[0]), h[0], "hist" });
             }
             sugItems = local;
             DrawSug(anchor);
@@ -1254,7 +1426,7 @@ namespace Atlas
                 await Dispatcher.BeginInvoke(new Action(() =>
                 {
                     if (seq != sugSeq || sugFor != box || !box.IsKeyboardFocusWithin) return;
-                    sugItems = local.Concat(remote.Where(r => r.ToLowerInvariant() != ql).Take(6 - local.Count).Select(r => new[] { r, null })).ToList();
+                    sugItems = local.Concat(remote.Where(r => r.ToLowerInvariant() != ql).Take(Math.Max(2, 7 - local.Count)).Select(r => new[] { r, null, "web" })).ToList();
                     DrawSug(anchor);
                 }));
             });
@@ -1271,14 +1443,15 @@ namespace Atlas
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
                 row.ColumnDefinitions.Add(new ColumnDefinition());
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var g = Glyph(it[1] != null ? "" : "", 13);
+                var kind = it.Length > 2 ? it[2] : "";
+                var g = Glyph(kind == "tab" ? "\uE8A7" : kind == "fav" ? "\uE734" : kind == "hist" ? "\uE81C" : it[1] != null ? "" : "", 13);
                 g.Foreground = Theme.B("#5D636B");
                 row.Children.Add(g);
                 var t = new TextBlock { Text = it[0], VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 13.5 };
                 Grid.SetColumn(t, 1); row.Children.Add(t);
                 if (it[1] != null)
                 {
-                    var h = new TextBlock { Text = Host(it[1]), VerticalAlignment = VerticalAlignment.Center, Foreground = Theme.B("#5D636B"), FontSize = 12, Margin = new Thickness(10, 0, 10, 0) };
+                    var h = new TextBlock { Text = kind == "tab" ? "Switch to tab" : Host(it[1]), VerticalAlignment = VerticalAlignment.Center, Foreground = Theme.B("#5D636B"), FontSize = 12, Margin = new Thickness(10, 0, 10, 0) };
                     Grid.SetColumn(h, 2); row.Children.Add(h);
                 }
                 var b = new Border { CornerRadius = new CornerRadius(9), Child = row, Background = i == sugSel ? Theme.B("#1A2F6BFF") : Brushes.Transparent, Cursor = Cursors.Hand };
@@ -1298,6 +1471,8 @@ namespace Atlas
         {
             var box = sugFor;
             HideSug();
+            var open = it.Length > 2 && it[2] == "tab" ? tabs.FirstOrDefault(t => t.Url == it[1]) : null;
+            if (open != null) { if (box == homeSearch) homeSearch.Clear(); Keyboard.ClearFocus(); Select(open); return; }
             Go(it[1] ?? it[0]);
             if (box == homeSearch) homeSearch.Clear();
             Keyboard.ClearFocus();
@@ -1334,8 +1509,12 @@ namespace Atlas
             bool H(Action a) { a(); e.Handled = true; return true; }
             if (ctrl && key == Key.T) { if (shift) H(Reopen); else H(() => NewTab(priv: cur?.Priv ?? false)); }
             else if (ctrl && shift && key == Key.N) H(() => NewTab(priv: true));
-            else if (ctrl && key == Key.W || ctrl && key == Key.F4) H(() => { if (cur != null) CloseTab(cur); });
-            else if (ctrl && key == Key.L || alt && key == Key.D || key == Key.F6) H(() => addr.Focus());
+            else if (ctrl && key == Key.W || ctrl && key == Key.F4) H(() => { if (cur != null) CloseTabAnimated(cur); });
+            else if (ctrl && key == Key.L || alt && key == Key.D || key == Key.F6) H(() => { SetBars(true); addr.Focus(); });
+            else if (ctrl && key == Key.H) H(ShowHistory);
+            else if (ctrl && key == Key.J) H(ShowDownloads);
+            else if (key == Key.F9) H(() => _ = ToggleReader());
+            else if (key == Key.Escape && readerLayer.Visibility == Visibility.Visible) H(CloseReader);
             else if (ctrl && key == Key.F) H(OpenFind);
             else if (ctrl && key == Key.R || key == Key.F5) H(() => cur?.View?.CoreWebView2?.Reload());
             else if (alt && key == Key.Left) H(() => cur?.View?.CoreWebView2?.GoBack());
@@ -1343,8 +1522,8 @@ namespace Atlas
             else if (ctrl && (key == Key.OemPlus || key == Key.Add)) H(() => Zoom(.1));
             else if (ctrl && (key == Key.OemMinus || key == Key.Subtract)) H(() => Zoom(-.1));
             else if (ctrl && (key == Key.D0 || key == Key.NumPad0)) H(() => Zoom(0));
-            else if (ctrl && key == Key.Tab && tabs.Count > 1) H(() => { var i = tabs.IndexOf(cur); Select(tabs[(i + (shift ? -1 : 1) + tabs.Count) % tabs.Count]); });
-            else if (ctrl && key >= Key.D1 && key <= Key.D9 && tabs.Count > 0) H(() => { var n = key - Key.D1; Select(key == Key.D9 || n >= tabs.Count ? tabs[tabs.Count - 1] : tabs[n]); });
+            else if (ctrl && key == Key.Tab) H(() => SwitchTab(shift ? -1 : 1));
+            else if (ctrl && key >= Key.D1 && key <= Key.D9) H(() => { var vis = Visible(); if (vis.Count == 0) return; var n = key - Key.D1; Select(key == Key.D9 || n >= vis.Count ? vis[vis.Count - 1] : vis[n]); });
             else if (ctrl && key == Key.D && cur != null) H(ToggleFavorite);
             else if (key == Key.F12) H(() => cur?.View?.CoreWebView2?.OpenDevToolsWindow());
             else if (key == Key.F11) H(() => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
@@ -1532,7 +1711,7 @@ namespace Atlas
             var mine = tabs.Where(t => !t.Priv && IsWeb(t.Url)).Select((t, i) => (object)new Dictionary<string, object>
             {
                 ["id"] = "w" + stamp + i, ["kind"] = "site", ["label"] = t.Title.Length > 0 ? t.Title : Host(t.Url), ["url"] = t.Url, ["t"] = now
-            }).ToList();
+            }.With(x => { if (t.Group.Length > 0) x["group"] = t.Group; })).ToList();
             var mineUrls = new HashSet<string>(tabs.Where(t => !t.Priv).Select(t => t.Url));
             var allTabs = mine.Concat(Store.Objects(b.TryGetValue("tabs", out var bt) ? bt : null).Where(t => !mineUrls.Contains(Store.Str(t, "url"))).Cast<object>()).Take(40).ToList();
             var recent = S.Hist.Take(40).Select(h => new Dictionary<string, object> { ["kind"] = "site", ["label"] = h[1].Length > 0 ? h[1] : Host(h[0]), ["url"] = h[0] })
@@ -1543,7 +1722,8 @@ namespace Atlas
             {
                 ["app"] = "atlas", ["v"] = 1, ["at"] = now,
                 ["favs"] = S.Favs.Select(f => (object)new Dictionary<string, object> { ["name"] = f[0], ["url"] = f[1] }).ToList(),
-                ["tabs"] = allTabs, ["recent"] = recent, ["engine"] = S.Engine, ["wp"] = S.Wp, ["accent"] = S.Accent
+                ["tabs"] = allTabs, ["recent"] = recent, ["engine"] = S.Engine, ["wp"] = S.Wp, ["accent"] = S.Accent,
+                ["groups"] = S.Groups.Cast<object>().ToList()
             };
             if (S.Wp == "photo" && File.Exists(Store.PhotoPath))
             {
@@ -1574,17 +1754,29 @@ namespace Atlas
                 else if (Theme.Wallpapers.Contains(wp)) S.Wp = wp;
                 var acc = Store.Str(d, "accent");
                 if (Theme.Accents.ContainsKey(acc)) S.Accent = acc;
+                // Tab groups: the save's list wins; tabs in a removed group go back to the main tabs.
+                if (d.TryGetValue("groups", out var gs) && gs is System.Collections.IEnumerable ge && !(gs is string))
+                {
+                    var list = ge.OfType<string>().Where(x => x.Trim().Length > 0).Distinct().ToList();
+                    if (!list.SequenceEqual(S.Groups))
+                    {
+                        foreach (var t in tabs) if (t.Group.Length > 0 && !list.Contains(t.Group)) t.Group = "";
+                        S.Groups = list;
+                        if (!list.Contains(S.Group)) S.Group = "";
+                    }
+                }
                 foreach (var r in Store.Objects(d.TryGetValue("recent", out var rec) ? rec : null))
                 {
                     var u = Store.Str(r, "url");
                     if (IsWeb(u) && !S.Hist.Any(h => h[0] == u)) S.Hist.Add(new[] { u, Store.Str(r, "label") });
                 }
-                if (S.Hist.Count > 400) S.Hist.RemoveRange(400, S.Hist.Count - 400);
+                if (S.Hist.Count > 1000) S.Hist.RemoveRange(1000, S.Hist.Count - 1000);
                 if (withTabs)
                     foreach (var t in Store.Objects(d.TryGetValue("tabs", out var tb) ? tb : null))
                     {
                         var u = Store.Str(t, "url");
-                        if (IsWeb(u) && !tabs.Any(x => x.Url == u)) NewTab(u, focus: false, title: Store.Str(t, "label"));
+                        var g = Store.Str(t, "group");
+                        if (IsWeb(u) && !tabs.Any(x => x.Url == u)) NewTab(u, focus: false, title: Store.Str(t, "label"), group: S.Groups.Contains(g) ? g : "");
                     }
                 S.ChangedAt = updated; S.SyncAt = updated;
                 Store.Save();
@@ -1673,6 +1865,584 @@ namespace Atlas
             }
             S.SaveCode = k.Code; S.SaveName = name; S.ChangedAt = NowMs(); Store.Save();
             await Push();
+        }
+
+        // ================= Toolbar that tucks away, toasts, horizontal swipe =================
+        void HomeTab() { if (cur == null || cur.Url.Length > 0) NewTab(); }
+
+        void SetBars(bool show)
+        {
+            if (toolbar == null || full) return;
+            if (!show && (addr.IsKeyboardFocusWithin || findBar.Visibility == Visibility.Visible || cur == null || cur.Url.Length == 0 || readerLayer.Visibility == Visibility.Visible)) return;
+            if (show == barsShown) return;
+            barsShown = show;
+            var d = TimeSpan.FromMilliseconds(200);
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            toolbar.BeginAnimation(HeightProperty, new DoubleAnimation(show ? 46 : 0, d) { EasingFunction = ease });
+            toolbar.BeginAnimation(MarginProperty, new ThicknessAnimation(show ? new Thickness(8, 2, 8, 8) : new Thickness(8, 0, 8, 2), d) { EasingFunction = ease });
+            toolbar.BeginAnimation(OpacityProperty, new DoubleAnimation(show ? 1 : 0, d));
+            toolbar.IsHitTestVisible = show;
+        }
+
+        void Toast(string text)
+        {
+            var b = new Border { Background = Theme.B("#E61D1F23"), CornerRadius = new CornerRadius(18), Padding = new Thickness(16, 8, 16, 8), Child = new TextBlock { Text = text, Foreground = Brushes.White, FontSize = 13 } };
+            b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            toast.IsOpen = false;
+            toast.Child = b; toast.Width = b.DesiredSize.Width; toast.Height = b.DesiredSize.Height;
+            toast.IsOpen = true;
+            toastTimer.Stop(); toastTimer.Start();
+        }
+
+        /// Touchpad two-finger swipe (horizontal wheel) over the toolbar or tabs switches tabs.
+        IntPtr WndProc(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled)
+        {
+            const int WM_MOUSEHWHEEL = 0x020E;
+            if (msg == WM_MOUSEHWHEEL && (toolbar.IsMouseOver || tabScroll.IsMouseOver))
+            {
+                wheelH += (short)((long)w >> 16);
+                if (Math.Abs(wheelH) >= 120) { SwitchTab(wheelH > 0 ? 1 : -1); wheelH = 0; }
+                handled = true;
+            }
+            return IntPtr.Zero;
+        }
+
+        /// Commands from the taskbar jump list (or from opening Atlas again while it's running).
+        public void HandleCommand(string m)
+        {
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Activate();
+            if (m == "new") NewTab();
+            else if (m == "private") NewTab(priv: true);
+            else if (IsWeb(m)) NewTab(m);
+        }
+
+        // ================= Ad block lists =================
+        bool filtersBusy;
+        async Task UpdateFilters(bool manual)
+        {
+            if (filtersBusy) return;
+            filtersBusy = true;
+            string err;
+            try { err = await Filters.Update(); } catch (Exception ex) { err = ex.Message; }
+            filtersBusy = false;
+            if (manual) Toast(err ?? "Block lists updated: " + Filters.Count.ToString("N0") + " rules");
+        }
+
+        // ================= Dark websites =================
+        async void SetDarkSites(bool on)
+        {
+            S.DarkSites = on; Store.Save();
+            Toast(on ? "Dark websites on" : "Dark websites off");
+            foreach (var t in tabs.ToList())
+            {
+                var c = t.View?.CoreWebView2;
+                if (c == null) continue;
+                try
+                {
+                    if (on && t.DarkId == null)
+                    {
+                        t.DarkId = await c.AddScriptToExecuteOnDocumentCreatedAsync(Scripts.DarkMode);
+                        _ = c.ExecuteScriptAsync(Scripts.DarkMode);
+                    }
+                    else if (!on && t.DarkId != null)
+                    {
+                        c.RemoveScriptToExecuteOnDocumentCreated(t.DarkId);
+                        t.DarkId = null;
+                        _ = c.ExecuteScriptAsync("(function(){var s=document.getElementById('__atlas_dark');if(s)s.remove();window.__atlasDark=false;})()");
+                    }
+                }
+                catch { }
+            }
+        }
+
+        // ================= Reader view =================
+        void BuildReader()
+        {
+            readerLayer = new Grid { Visibility = Visibility.Collapsed, Margin = new Thickness(8, 0, 8, 8) };
+            readerLayer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            readerLayer.RowDefinitions.Add(new RowDefinition());
+        }
+
+        async Task ToggleReader()
+        {
+            if (readerLayer.Visibility == Visibility.Visible) { CloseReader(); return; }
+            var c = cur?.View?.CoreWebView2;
+            if (c == null || !IsWeb(cur.Url)) { Toast("Open an article to use reader view"); return; }
+            string json;
+            try { json = await c.ExecuteScriptAsync(Scripts.ExtractArticle); } catch { return; }
+            var d = Vault.Json.DeserializeObject(json ?? "null") as Dictionary<string, object>;
+            var html = Store.Str(d, "html");
+            if (html.Length == 0) { Toast("Reader view isn't available on this page"); return; }
+            if (html.Length > 1500000) html = html.Substring(0, 1500000);
+            readerArticle = new[] { Store.Str(d, "title"), Store.Str(d, "byline"), html, cur.Url };
+            if (readerView == null)
+            {
+                var rv = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.White };
+                Grid.SetRow(rv, 1);
+                readerLayer.Children.Add(rv);
+                readerView = rv;
+                try { await rv.EnsureCoreWebView2Async(await Env()); }
+                catch { readerLayer.Children.Remove(rv); readerView = null; return; }
+                var rc = rv.CoreWebView2;
+                rc.Settings.IsStatusBarEnabled = true;
+                rc.NavigationStarting += (s, e) =>
+                {
+                    var u = e.Uri ?? "";
+                    if (!IsWeb(u)) return;
+                    e.Cancel = true;
+                    var t = cur;
+                    CloseReader();
+                    if (t != null) Load(t, u);
+                };
+                rc.NewWindowRequested += (s, e) => { e.Handled = true; if (IsWeb(e.Uri)) NewTab(e.Uri, focus: false); };
+            }
+            if (cur?.View != null) cur.View.Visibility = Visibility.Collapsed;
+            readerLayer.Visibility = Visibility.Visible;
+            RenderReader();
+        }
+
+        void RenderReader()
+        {
+            if (readerArticle == null) return;
+            // The little bar: themes, fonts, text size and Exit.
+            var oldBar = readerLayer.Children.OfType<Border>().FirstOrDefault();
+            if (oldBar != null) readerLayer.Children.Remove(oldBar);
+            var bar = new DockPanel { LastChildFill = false };
+            var exit = TextButton("Exit reader", CloseReader, glass: false); exit.MinHeight = 32;
+            DockPanel.SetDock(exit, Dock.Right); bar.Children.Add(exit);
+            var left = new StackPanel { Orientation = Orientation.Horizontal };
+            var ttl = Label("Reader", 13.5, bold: true); ttl.VerticalAlignment = VerticalAlignment.Center; ttl.Margin = new Thickness(8, 0, 12, 0);
+            left.Children.Add(ttl);
+            for (int i = 0; i < Scripts.ReaderThemes.Length; i++)
+            {
+                var k = i;
+                var th = Scripts.ReaderThemes[i];
+                var dot = new Button { Style = Res<Style>("Btn"), Width = 24, Height = 24, MinWidth = 0, MinHeight = 0, Margin = new Thickness(3, 0, 3, 0), Tag = "12", Background = Theme.B(th[1]), BorderThickness = new Thickness(S.ReaderTheme == i ? 2 : 1), BorderBrush = Theme.B(S.ReaderTheme == i ? "#2F6BFF" : "#33000000"), ToolTip = th[0] };
+                dot.Click += (s, e) => { S.ReaderTheme = k; Store.Save(); RenderReader(); };
+                left.Children.Add(dot);
+            }
+            left.Children.Add(new Border { Width = 12 });
+            for (int i = 0; i < Scripts.ReaderFonts.Length; i++)
+            {
+                var k = i;
+                var f = new Button { Content = Scripts.ReaderFonts[i][0], Style = Res<Style>(S.ReaderFont == i ? "Primary" : "Btn"), MinHeight = 28, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(2, 0, 2, 0), FontSize = 12.5 };
+                f.Click += (s, e) => { S.ReaderFont = k; Store.Save(); RenderReader(); };
+                left.Children.Add(f);
+            }
+            left.Children.Add(new Border { Width = 12 });
+            var smaller = IconButton("", () => { S.ReaderSize = Math.Max(.7, S.ReaderSize - .1); Store.Save(); RenderReader(); }, "Smaller text");
+            var bigger = IconButton("", () => { S.ReaderSize = Math.Min(1.8, S.ReaderSize + .1); Store.Save(); RenderReader(); }, "Bigger text");
+            left.Children.Add(smaller); left.Children.Add(bigger);
+            bar.Children.Add(left);
+            var box = GlassBox(bar, 14);
+            box.Padding = new Thickness(6); box.Margin = new Thickness(0, 0, 0, 8);
+            readerLayer.Children.Add(box);
+
+            var theme = Scripts.ReaderThemes[Math.Max(0, Math.Min(S.ReaderTheme, Scripts.ReaderThemes.Length - 1))];
+            var page = Scripts.ReaderPage(readerArticle[0], readerArticle[1], readerArticle[2], S.ReaderSize, S.ReaderTheme, S.ReaderFont);
+            // Pictures and links inside the article are relative to the original page.
+            page = page.Replace("<head>", "<head><base href=\"" + readerArticle[3].Replace("&", "&amp;").Replace("\"", "&quot;") + "\">");
+            if (readerView?.CoreWebView2 != null)
+            {
+                var col = Theme.C(theme[1]);
+                readerView.DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, col.R, col.G, col.B);
+                try { readerView.CoreWebView2.NavigateToString(page); } catch { }
+            }
+        }
+
+        void CloseReader()
+        {
+            if (readerLayer == null || readerLayer.Visibility != Visibility.Visible) return;
+            readerLayer.Visibility = Visibility.Collapsed;
+            if (cur?.View != null && cur.Url.Length > 0 && setupLayer.Visibility != Visibility.Visible) cur.View.Visibility = Visibility.Visible;
+        }
+
+        // ================= Downloads =================
+        sealed class Dl { public CoreWebView2DownloadOperation Op; public string Name, FilePath; public bool Done, Failed; public long Bytes, Total; }
+        readonly List<Dl> downloads = new List<Dl>();
+        Popup dlPop;
+        StackPanel dlList;
+        DateTime dlDrawn;
+
+        void TrackDownload(CoreWebView2DownloadOperation op, string path)
+        {
+            var d = new Dl { Op = op, FilePath = path, Name = Path.GetFileName(path), Total = (long)(op.TotalBytesToReceive ?? 0) };
+            downloads.Insert(0, d);
+            downloadsBtn.Visibility = Visibility.Visible;
+            Toast("Downloading " + d.Name);
+            op.BytesReceivedChanged += (s, e) =>
+            {
+                d.Bytes = op.BytesReceived; d.Total = (long)(op.TotalBytesToReceive ?? 0);
+                if ((DateTime.UtcNow - dlDrawn).TotalMilliseconds > 250) DrawDownloads();
+            };
+            op.StateChanged += (s, e) =>
+            {
+                if (op.State == CoreWebView2DownloadState.Completed)
+                {
+                    d.Done = true; d.FilePath = op.ResultFilePath; d.Name = Path.GetFileName(d.FilePath);
+                    try { d.Bytes = d.Total = new FileInfo(d.FilePath).Length; } catch { }
+                    Toast("Downloaded " + d.Name);
+                }
+                else if (op.State == CoreWebView2DownloadState.Interrupted) d.Failed = true;
+                DrawDownloads();
+            };
+            DrawDownloads();
+        }
+
+        static string FmtSize(long b) => b >= 1L << 30 ? (b / (double)(1L << 30)).ToString("0.0") + " GB" : b >= 1L << 20 ? (b / (double)(1L << 20)).ToString("0.0") + " MB" : b >= 1024 ? (b / 1024) + " KB" : b + " B";
+
+        void DrawDownloads()
+        {
+            dlDrawn = DateTime.UtcNow;
+            var active = downloads.Where(x => !x.Done && !x.Failed).ToList();
+            long bytes = active.Sum(x => x.Bytes), total = active.Sum(x => x.Total);
+            downloadsBtn.ToolTip = active.Count > 0 ? "Downloading " + active.Count + (active.Count == 1 ? " file" : " files") + (total > 0 ? " · " + (bytes * 100 / total) + "%" : "") : "Downloads (Ctrl+J)";
+            if (downloadsBtn.Content is TextBlock g) { if (active.Count > 0) g.SetResourceReference(TextBlock.ForegroundProperty, "Accent"); else g.ClearValue(TextBlock.ForegroundProperty); }
+            if (dlPop != null && dlPop.IsOpen) FillDownloads();
+        }
+
+        static string DownloadsFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+
+        void ShowDownloads()
+        {
+            SetBars(true);
+            downloadsBtn.Visibility = Visibility.Visible;
+            if (dlPop == null)
+            {
+                dlList = new StackPanel();
+                var box = new Border { CornerRadius = new CornerRadius(14), Padding = new Thickness(10), Background = Theme.B("#F7F9FAFC"), BorderBrush = Theme.B("#14000000"), BorderThickness = new Thickness(1), Width = 400, Margin = new Thickness(0, 6, 0, 0), Child = dlList };
+                TextElement_SetDark(box);
+                dlPop = new Popup { AllowsTransparency = true, StaysOpen = false, Placement = PlacementMode.Bottom, Child = box };
+            }
+            dlPop.PlacementTarget = downloadsBtn;
+            dlPop.HorizontalOffset = -360;
+            FillDownloads();
+            dlPop.IsOpen = true;
+        }
+
+        Button SmallBtn(string text, Action a)
+        {
+            var b = new Button { Content = text, Style = Res<Style>("Btn"), Foreground = Theme.B("#2F6BFF"), MinHeight = 26, Padding = new Thickness(8, 0, 8, 0), FontSize = 12.5 };
+            b.Click += (s, e) => a();
+            return b;
+        }
+
+        void FillDownloads()
+        {
+            dlList.Children.Clear();
+            var head = new DockPanel { Margin = new Thickness(6, 2, 0, 6) };
+            var clear = SmallBtn("Clear list", () => { downloads.RemoveAll(x => x.Done || x.Failed); FillDownloads(); DrawDownloads(); });
+            DockPanel.SetDock(clear, Dock.Right); head.Children.Add(clear);
+            head.Children.Add(new TextBlock { Text = "Downloads", FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            dlList.Children.Add(head);
+            if (downloads.Count == 0) dlList.Children.Add(new TextBlock { Text = "Files you download show up here.", Foreground = Theme.B("#5D636B"), Margin = new Thickness(6, 4, 6, 10) });
+            foreach (var d in downloads.Take(12))
+            {
+                var row = new StackPanel { Margin = new Thickness(6, 6, 6, 8) };
+                row.Children.Add(new TextBlock { Text = d.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+                var status = d.Done ? "Done · " + FmtSize(d.Bytes) : d.Failed ? "Stopped" : FmtSize(d.Bytes) + (d.Total > 0 ? " of " + FmtSize(d.Total) : "");
+                row.Children.Add(new TextBlock { Text = status, FontSize = 12, Foreground = Theme.B("#5D636B"), Margin = new Thickness(0, 2, 0, 2) });
+                if (!d.Done && !d.Failed)
+                    row.Children.Add(new ProgressBar { Height = 4, Maximum = 1, Value = d.Total > 0 ? d.Bytes / (double)d.Total : 0, IsIndeterminate = d.Total <= 0, Foreground = Theme.B("#2F6BFF"), Background = Theme.B("#1A000000"), BorderThickness = new Thickness(0), Margin = new Thickness(0, 2, 0, 4) });
+                var acts = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-8, 0, 0, 0) };
+                var dd = d;
+                if (d.Done)
+                {
+                    acts.Children.Add(SmallBtn("Open", () => { try { Process.Start(new ProcessStartInfo(dd.FilePath) { UseShellExecute = true }); } catch { Toast("That file couldn't be opened"); } }));
+                    acts.Children.Add(SmallBtn("Show in folder", () => { try { Process.Start("explorer.exe", "/select,\"" + dd.FilePath + "\""); } catch { } }));
+                }
+                else if (!d.Failed) acts.Children.Add(SmallBtn("Cancel", () => { try { dd.Op.Cancel(); } catch { } }));
+                acts.Children.Add(SmallBtn("Remove", () => { if (!dd.Done && !dd.Failed) try { dd.Op.Cancel(); } catch { } downloads.Remove(dd); FillDownloads(); DrawDownloads(); }));
+                row.Children.Add(acts);
+                dlList.Children.Add(new Border { Height = 1, Background = Theme.B("#14000000") });
+                dlList.Children.Add(row);
+            }
+            dlList.Children.Add(new Border { Height = 1, Background = Theme.B("#14000000") });
+            var folder = SmallBtn("Open Downloads folder", () => { try { Process.Start("explorer.exe", "\"" + DownloadsFolder + "\""); } catch { } });
+            folder.HorizontalAlignment = HorizontalAlignment.Left; folder.Margin = new Thickness(0, 6, 0, 0);
+            dlList.Children.Add(folder);
+        }
+
+        // ================= History =================
+        string histQuery = "";
+        StackPanel histList;
+
+        void ShowHistory()
+        {
+            HomeTab();
+            settingsPanel.Visibility = Visibility.Collapsed;
+            historyPanel.Visibility = Visibility.Visible;
+            var p = (StackPanel)historyPanel.Child;
+            p.Children.Clear();
+            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+            var close = TextButton("Close", () => historyPanel.Visibility = Visibility.Collapsed, glass: false); close.MinHeight = 32;
+            var clear = TextButton("Clear history", () =>
+            {
+                if (MessageBox.Show(this, "Clear your browsing history on this computer?", "Atlas", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+                S.Hist.Clear(); Store.Save(); FillHistory();
+            }, glass: false); clear.MinHeight = 32;
+            DockPanel.SetDock(close, Dock.Right); DockPanel.SetDock(clear, Dock.Right);
+            head.Children.Add(close); head.Children.Add(clear);
+            var t = Label("History", 20, bold: true); t.VerticalAlignment = VerticalAlignment.Center;
+            head.Children.Add(t);
+            p.Children.Add(head);
+            var q = new TextBox { Style = Res<Style>("Field"), Text = histQuery };
+            p.Children.Add(FieldBox(Placeholder(q, "Search: try \"recipe tuesday\" or \"yesterday\"")));
+            histList = new StackPanel();
+            p.Children.Add(histList);
+            q.TextChanged += (s, e) => { histQuery = q.Text; FillHistory(); };
+            FillHistory();
+            historyPanel.BringIntoView();
+            Dispatcher.BeginInvoke(new Action(() => q.Focus()), DispatcherPriority.Input);
+        }
+
+        static readonly string[] Filler = { "that", "the", "a", "site", "page", "from", "on", "last", "this", "i", "visited", "saw", "was", "in" };
+
+        /// Splits a history search into a day filter ("tuesday", "yesterday", "this week") and the words to match.
+        static (Func<DateTime, bool> day, List<string> words) ParseHistoryQuery(string q)
+        {
+            var words = q.ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+            Func<DateTime, bool> day = null;
+            var today = DateTime.Today;
+            foreach (var w in words.ToList())
+            {
+                Func<DateTime, bool> f = null;
+                if (w == "today") f = d => d == today;
+                else if (w == "yesterday") f = d => d == today.AddDays(-1);
+                else if (w == "week") f = d => d > today.AddDays(-7);
+                else
+                    for (int i = 0; i < 7; i++)
+                    {
+                        var dow = (DayOfWeek)i;
+                        var name = dow.ToString().ToLowerInvariant();
+                        if (w.Length >= 3 && name.StartsWith(w))
+                        {
+                            var target = today;
+                            while (target.DayOfWeek != dow) target = target.AddDays(-1);
+                            f = d => d == target;
+                            break;
+                        }
+                    }
+                if (f != null) { day = f; words.Remove(w); }
+            }
+            if (day != null) words.RemoveAll(w => Filler.Contains(w));
+            return (day, words);
+        }
+
+        static string DayTitle(DateTime d)
+        {
+            var days = (DateTime.Today - d.Date).Days;
+            return days == 0 ? "Today" : days == 1 ? "Yesterday" : days < 7 ? d.ToString("dddd") : d.ToString("dddd, MMMM d");
+        }
+
+        void FillHistory()
+        {
+            histList.Children.Clear();
+            var (day, words) = ParseHistoryQuery(histQuery);
+            string lastDay = null;
+            var shown = 0;
+            foreach (var h in S.Hist.ToList())
+            {
+                var when = Visited(h);
+                if (day != null && (when == null || !day(when.Value.Date))) continue;
+                var text = (h[0] + " " + h[1]).ToLowerInvariant();
+                if (words.Any(w => !text.Contains(w))) continue;
+                var title = when == null ? "Earlier" : DayTitle(when.Value);
+                if (title != lastDay)
+                {
+                    lastDay = title;
+                    var hd = Label(title, 12.5, dim: true, bold: true); hd.Margin = new Thickness(4, 12, 0, 4);
+                    histList.Children.Add(hd);
+                }
+                var g = new Grid { Margin = new Thickness(0, 1, 0, 1) };
+                g.ColumnDefinitions.Add(new ColumnDefinition());
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var sp = new StackPanel { Margin = new Thickness(8, 6, 8, 6) };
+                var tt = Label(h[1].Length > 0 ? h[1] : Host(h[0]), 13.5); tt.TextWrapping = TextWrapping.NoWrap; tt.TextTrimming = TextTrimming.CharacterEllipsis;
+                var sub = Label(Host(h[0]) + (when != null ? " · " + when.Value.ToString("h:mm tt") : ""), 12, dim: true); sub.TextWrapping = TextWrapping.NoWrap;
+                sp.Children.Add(tt); sp.Children.Add(sub);
+                g.Children.Add(sp);
+                var entry = h;
+                var x = new Button { Content = Glyph("", 9), Style = Res<Style>("Btn"), Width = 28, Height = 28, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0), Tag = "8", ToolTip = "Remove from history" };
+                x.Click += (s, e) => { S.Hist.Remove(entry); Store.Save(); FillHistory(); };
+                Grid.SetColumn(x, 1); g.Children.Add(x);
+                var row = new Border { Child = g, CornerRadius = new CornerRadius(10), Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = h[0] };
+                row.MouseEnter += (s, e) => row.SetResourceReference(Border.BackgroundProperty, "Hover");
+                row.MouseLeave += (s, e) => row.Background = Brushes.Transparent;
+                row.MouseLeftButtonUp += (s, e) => { if (!(e.OriginalSource is DependencyObject d && IsInside(d, x))) { historyPanel.Visibility = Visibility.Collapsed; Go(entry[0]); } };
+                histList.Children.Add(row);
+                if (++shown >= 300) break;
+            }
+            if (shown == 0) { var n = Label(S.Hist.Count == 0 ? "Sites you visit show up here." : "Nothing found.", 13, dim: true); n.Margin = new Thickness(4, 8, 0, 8); histList.Children.Add(n); }
+        }
+
+        // ================= Tab groups =================
+        static string GroupName(string g) => g.Length == 0 ? "Tabs" : g;
+
+        void ShowGroupMenu(UIElement anchor)
+        {
+            var m = new ContextMenu { PlacementTarget = anchor };
+            foreach (var g in new[] { "" }.Concat(S.Groups).ToList())
+            {
+                var key = g;
+                var n = tabs.Count(t => t.Group == g);
+                var i = new MenuItem { Header = GroupName(g), IsCheckable = true, IsChecked = S.Group == g, InputGestureText = n + (n == 1 ? " tab" : " tabs") };
+                i.Click += (s, e) => SwitchGroup(key);
+                m.Items.Add(i);
+            }
+            m.Items.Add(new Separator());
+            var add = new MenuItem { Header = "New group…" };
+            add.Click += (s, e) =>
+            {
+                var name = Ask("New tab group", "");
+                if (name == null) return;
+                if (!S.Groups.Contains(name)) S.Groups.Add(name);
+                SwitchGroup(name);
+            };
+            m.Items.Add(add);
+            if (S.Group.Length > 0)
+            {
+                var old = S.Group;
+                var ren = new MenuItem { Header = "Rename “" + old + "”…" };
+                ren.Click += (s, e) =>
+                {
+                    var name = Ask("Rename tab group", old);
+                    if (name == null || name == old || S.Groups.Contains(name)) return;
+                    foreach (var t in tabs) if (t.Group == old) t.Group = name;
+                    S.Groups[S.Groups.IndexOf(old)] = name;
+                    S.Group = name;
+                    RenderTabs(); SaveSession(); Changed();
+                };
+                m.Items.Add(ren);
+                var del = new MenuItem { Header = "Delete “" + old + "”" };
+                del.Click += (s, e) =>
+                {
+                    var n = tabs.Count(t => t.Group == old);
+                    var close = false;
+                    if (n > 0)
+                    {
+                        var r = MessageBox.Show(this, "Close the " + n + (n == 1 ? " tab" : " tabs") + " in “" + old + "” too?\n\nChoose No to move them to your main tabs.", "Atlas", MessageBoxButton.YesNoCancel);
+                        if (r == MessageBoxResult.Cancel) return;
+                        close = r == MessageBoxResult.Yes;
+                    }
+                    foreach (var t in tabs.Where(x => x.Group == old).ToList())
+                    {
+                        if (close) { tabs.Remove(t); DisposeView(t); if (cur == t) cur = null; }
+                        else t.Group = "";
+                    }
+                    S.Groups.Remove(old);
+                    SwitchGroup("");
+                    Changed();
+                };
+                m.Items.Add(del);
+            }
+            m.IsOpen = true;
+        }
+
+        void SwitchGroup(string g)
+        {
+            if (g.Length > 0 && !S.Groups.Contains(g)) g = "";
+            S.Group = g; Store.Save();
+            var last = tabs.LastOrDefault(t => t.Group == g);
+            if (last != null) Select(last); else NewTab();
+            RenderTabs(); SaveSession();
+            Toast(GroupName(g));
+        }
+
+        void TabMenu(Tab t, UIElement anchor)
+        {
+            var m = new ContextMenu { PlacementTarget = anchor };
+            void Add(ItemsControl parent, string h, Action a) { var i = new MenuItem { Header = h }; i.Click += (s, e) => a(); parent.Items.Add(i); }
+            Add(m, "Duplicate", () => { if (IsWeb(t.Url)) NewTab(t.Url, priv: t.Priv); });
+            if (!t.Priv)
+            {
+                var move = new MenuItem { Header = "Move to group" };
+                foreach (var g in new[] { "" }.Concat(S.Groups).Where(g => g != t.Group).ToList()) { var key = g; Add(move, GroupName(g), () => MoveToGroup(t, key)); }
+                if (move.Items.Count > 0) move.Items.Add(new Separator());
+                Add(move, "New group…", () => { var name = Ask("New tab group", ""); if (name == null) return; if (!S.Groups.Contains(name)) S.Groups.Add(name); MoveToGroup(t, name); });
+                m.Items.Add(move);
+            }
+            m.Items.Add(new Separator());
+            Add(m, "Close other tabs", () => { foreach (var x in Visible().Where(x => x != t)) CloseTab(x); });
+            Add(m, "Close tab", () => CloseTabAnimated(t));
+            m.IsOpen = true;
+        }
+
+        void MoveToGroup(Tab t, string g)
+        {
+            t.Group = g;
+            if (t == cur) { var vis = Visible(); if (vis.Count > 0) Select(vis.Last()); else { cur = null; NewTab(); } }
+            RenderTabs(); SaveSession(); Changed();
+            Toast("Moved to " + GroupName(g));
+        }
+
+        /// A tiny "type a name" box.
+        string Ask(string title, string initial)
+        {
+            var w = new Window { Title = title, Owner = this, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false, FontFamily = FontFamily, Background = Theme.B("#F7F9FA") };
+            var box = new TextBox { Text = initial, Width = 300, FontSize = 14, Padding = new Thickness(6, 5, 6, 5), Margin = new Thickness(0, 10, 0, 14), MaxLength = 40 };
+            string result = null;
+            var ok = new Button { Content = "OK", IsDefault = true, Width = 84, Height = 30, Margin = new Thickness(0, 0, 8, 0) };
+            var cancel = new Button { Content = "Cancel", IsCancel = true, Width = 84, Height = 30 };
+            ok.Click += (s, e) => { result = box.Text.Trim(); w.DialogResult = true; };
+            var btns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            btns.Children.Add(ok); btns.Children.Add(cancel);
+            var sp = new StackPanel { Margin = new Thickness(18) };
+            sp.Children.Add(new TextBlock { Text = "Name", FontWeight = FontWeights.SemiBold });
+            sp.Children.Add(box); sp.Children.Add(btns);
+            w.Content = sp;
+            w.Loaded += (s, e) => { box.Focus(); box.SelectAll(); };
+            w.ShowDialog();
+            return string.IsNullOrEmpty(result) ? null : result;
+        }
+
+        // ================= Link preview =================
+        void ShowPreview(string url, bool priv)
+        {
+            var w = new Window
+            {
+                Owner = this, Title = Host(url), WindowStyle = WindowStyle.ToolWindow, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Width = Math.Max(480, ActualWidth * .62), Height = Math.Max(420, ActualHeight * .74), Background = Theme.B("#F7F9FA"), FontFamily = FontFamily
+            };
+            var g = new Grid();
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition());
+            var head = new DockPanel { Margin = new Thickness(10, 6, 6, 6), LastChildFill = true };
+            var open = SmallBtn("Open in new tab", () => { NewTab(url, priv: priv); w.Close(); });
+            var bg = SmallBtn("Open in background", () => { NewTab(url, priv: priv, focus: false); w.Close(); });
+            DockPanel.SetDock(open, Dock.Right); DockPanel.SetDock(bg, Dock.Right);
+            head.Children.Add(open); head.Children.Add(bg);
+            head.Children.Add(new TextBlock { Text = url, Foreground = Theme.B("#5D636B"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            g.Children.Add(head);
+            var wv = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.White };
+            Grid.SetRow(wv, 1);
+            g.Children.Add(wv);
+            w.Content = g;
+            w.PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) w.Close(); };
+            var closing = false;
+            w.Closing += (s, e) => closing = true;
+            w.Deactivated += (s, e) => { if (!closing) w.Close(); };
+            w.Closed += (s, e) => { try { wv.Dispose(); } catch { } };
+            w.Show();
+            _ = Start();
+            async Task Start()
+            {
+                try
+                {
+                    var e = await Env();
+                    if (priv)
+                    {
+                        var opt = e.CreateCoreWebView2ControllerOptions();
+                        opt.IsInPrivateModeEnabled = true; opt.ProfileName = "private";
+                        await wv.EnsureCoreWebView2Async(e, opt);
+                    }
+                    else await wv.EnsureCoreWebView2Async(e);
+                    wv.CoreWebView2.NewWindowRequested += (s, a) => { a.Handled = true; if (IsWeb(a.Uri)) { NewTab(a.Uri, priv: priv); w.Close(); } };
+                    wv.CoreWebView2.Navigate(url);
+                }
+                catch { }
+            }
         }
 
         // ================= Updates =================
