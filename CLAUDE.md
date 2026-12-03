@@ -152,6 +152,25 @@ Devices sync through end-to-end encrypted "vaults". The server only ever sees a 
 - `app/sync.json` is written by the sync workflow; don't hand-edit it.
 - `Atlas.mobileconfig` is the iPhone profile that adds the web app to the Home Screen. Rebuild it with `python3 tools/make_atlas_profile.py [URL]`.
 
+## Working with the owner's folder
+
+The owner keeps this repo on their computer at `~/Desktop/Atlas Browser`, and that's the folder they want sessions to use.
+
+- **Start by syncing it**: run `git pull` (on `main`), so the folder has everything pushed from other sessions and the cloud. If there are local changes, commit them first or tell the owner; never throw them away.
+- **Give results to the owner in the folder.** Anything made for them goes into the folder, and you tell them its exact path in plain words (e.g. "it's in Atlas Browser → downloads → Atlas-Windows.exe"). That includes notes, guides, exported files and fresh copies of the apps.
+- **Fresh app downloads**: once CI has built them, fetch the latest builds into the folder's `downloads/` subfolder and keep it out of git (add it to `.gitignore`).
+
+  ```bash
+  mkdir -p downloads && cd downloads
+  gh release download atlas-latest -R Ninebolt-Studios/Atlas-Browser --clobber    # Atlas.ipa
+  gh release download atlas-desktop -R Ninebolt-Studios/Atlas-Browser --clobber   # Windows .exe + Mac .dmg
+  gh release download atlas-android -R Ninebolt-Studios/Atlas-Browser --clobber   # Android .apk
+  ```
+
+  The public links also work: `https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/<release>/<file>`.
+- **When you finish, say what changed** in plain language, and list the files you put in the folder with their paths.
+- Also push code changes to `main` as usual, so the cloud builds and the website update.
+
 ## Rules for working in this repo
 
 - **Never ask for, accept or store passwords, API keys or tokens in chat or code.** The Cloudflare token lives only in the GitHub Actions secret `CLOUDFLARE_API_TOKEN`.
