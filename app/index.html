@@ -255,9 +255,7 @@ let rt;
 // iOS opens a tapped link reliably in its viewer; a script-set location can come up black.
 // So every site opens through a real <a> link.
 const APPS=/(^|\.)(google\.com|youtube\.com|youtu\.be|tiktok\.com|instagram\.com|reddit\.com|x\.com|twitter\.com|pinterest\.com|spotify\.com|amazon\.com|facebook\.com|threads\.net|twitch\.tv|discord\.com|discord\.gg|netflix\.com|duckduckgo\.com|bing\.com|wikipedia\.org|github\.com|linkedin\.com|snapchat\.com|roblox\.com)$/i;
-// Sites whose sign-in checks (like Cloudflare's "verify your browser") fail in iOS's in-app viewer: open them in real Safari.
-const STRICT=/(^|\.)(claude\.ai|anthropic\.com|chatgpt\.com|openai\.com|perplexity\.ai|gemini\.google\.com|character\.ai)$/i,standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
-const via=u=>{try{const h=new URL(u).hostname;if(standalone&&STRICT.test(h)&&/^https:/i.test(u))return'x-safari-'+u;return APPS.test(h)&&!S.safari?'open.html?u='+encodeURIComponent(u):u}catch{return u}};
+const via=u=>{try{return APPS.test(new URL(u).hostname)&&!S.safari?'open.html?u='+encodeURIComponent(u):u}catch{return u}};
 function nav(u){u=via(u);const a=document.createElement('a');a.href=u;if(S.safari){a.target='_blank';a.rel='noopener'}document.body.append(a);a.click();a.remove()}
 function go(t,viaLink){if(!t)return;
   const list=tabs().filter(x=>x.url!==t.u);list.unshift({id:Date.now().toString(36),kind:t.k==='u'?'site':'search',label:t.l,url:t.u,t:Date.now()});list.length=Math.min(list.length,40);
