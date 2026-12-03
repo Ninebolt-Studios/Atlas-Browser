@@ -38,7 +38,7 @@ jobs:
         with: { name: atlas-windows, path: desktop/dist/Atlas-Windows.exe }
 
   mac:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 45
     defaults: { run: { working-directory: desktop } }
     env:
