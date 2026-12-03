@@ -45,17 +45,17 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm install --no-audit --no-fund
-      - run: npx electron-builder --mac zip --arm64 --x64 --publish never
+      - run: npx electron-builder --mac dmg --arm64 --x64 --publish never
       - run: |
           ls dist
-          mv dist/Atlas-mac-arm64.zip dist/Atlas-Mac-AppleSilicon.zip
-          mv dist/Atlas-mac-x64.zip dist/Atlas-Mac-Intel.zip
+          mv dist/Atlas-mac-arm64.dmg dist/Atlas-Mac-AppleSilicon.dmg
+          mv dist/Atlas-mac-x64.dmg dist/Atlas-Mac-Intel.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: atlas-mac
           path: |
-            desktop/dist/Atlas-Mac-AppleSilicon.zip
-            desktop/dist/Atlas-Mac-Intel.zip
+            desktop/dist/Atlas-Mac-AppleSilicon.dmg
+            desktop/dist/Atlas-Mac-Intel.dmg
 
   release:
     needs: [windows, mac]
@@ -73,7 +73,7 @@ jobs:
         run: |
           ls -lh out
           gh release delete atlas-desktop --yes --cleanup-tag 2>/dev/null || true
-          files=$(ls out/Atlas-Windows.exe out/Atlas-Mac-AppleSilicon.zip out/Atlas-Mac-Intel.zip 2>/dev/null || true)
+          files=$(ls out/Atlas-Windows.exe out/Atlas-Mac-AppleSilicon.dmg out/Atlas-Mac-Intel.dmg 2>/dev/null || true)
           gh release create atlas-desktop $files \
             --title "Atlas for Windows and Mac" --target "$GITHUB_SHA" \
-            --notes "Atlas desktop browser. Windows: run Atlas-Windows.exe (no install needed). Mac: unzip and drag Atlas to Applications. Built from ${GITHUB_SHA::7}."
+            --notes "Atlas desktop browser. Windows: run Atlas-Windows.exe (no install needed). Mac: open the .dmg and drag Atlas to Applications (or your Desktop). First launch: System Settings > Privacy & Security > Open Anyway. Built from ${GITHUB_SHA::7}."

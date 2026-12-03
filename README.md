@@ -12,8 +12,8 @@ A small, fast, quiet browser for **iPhone, iPad, Android, Mac and Windows**, by 
 | iPhone & iPad (full app) | Install [Atlas.ipa](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-latest/Atlas.ipa) with Sideloadly. Needs an Apple ID owned by someone 13 or older; reinstall every 7 days. |
 | Android (Samsung, Pixel, …) | [Atlas-Android.apk](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-android/Atlas-Android.apk): download on the phone and tap to install. |
 | Windows | [Atlas-Windows.exe](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-desktop/Atlas-Windows.exe), with no install needed. |
-| Mac (Apple Silicon) | [Atlas-Mac-AppleSilicon.zip](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-desktop/Atlas-Mac-AppleSilicon.zip) |
-| Mac (Intel) | [Atlas-Mac-Intel.zip](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-desktop/Atlas-Mac-Intel.zip) |
+| Mac (Apple Silicon) | [Atlas-Mac-AppleSilicon.dmg](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-desktop/Atlas-Mac-AppleSilicon.dmg) |
+| Mac (Intel) | [Atlas-Mac-Intel.dmg](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-desktop/Atlas-Mac-Intel.dmg) |
 
 ## What's in this repo
 
