@@ -1,6 +1,28 @@
 package com.ninebolt.atlas
 
+import android.animation.LayoutTransition
 import android.annotation.SuppressLint
+import android.app.Dialog
+import android.app.DownloadManager
+import android.app.PictureInPictureParams
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.text.Editable
+import android.text.TextWatcher
+import android.util.Rational
+import android.view.GestureDetector
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.WindowManager
+import android.webkit.URLUtil
+import android.widget.Toast
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ComponentCallbacks2
@@ -68,7 +90,7 @@ import java.util.concurrent.Executors
  */
 class MainActivity : ComponentActivity() {
 
-    private class Tab(var url: String, var title: String = "") {
+    private class Tab(var url: String, var title: String = "", var group: String = "") {
         var view: WebView? = null
         @Volatile var host = ""   // the page's site, read by the ad blocker on its own thread
         var hiddenAt = 0L
@@ -77,6 +99,9 @@ class MainActivity : ComponentActivity() {
     private val tabs = mutableListOf<Tab>()
     private var current = -1
     private val closed = ArrayDeque<String>()
+    /** Tab groups besides the main one (""), and the one being shown. */
+    private var groups = mutableListOf<String>()
+    private var group = ""
     private val main = Handler(Looper.getMainLooper())
     private val work = Executors.newSingleThreadExecutor()
     private val prefs by lazy { getSharedPreferences("atlas", Context.MODE_PRIVATE) }
@@ -97,6 +122,12 @@ class MainActivity : ComponentActivity() {
     private lateinit var clockDate: TextView
     private lateinit var setup: FrameLayout
     private lateinit var setupCard: LinearLayout
+    private lateinit var refresher: SwipeRefreshLayout
+    private lateinit var sugg: LinearLayout
+    private lateinit var mini: TextView
+    private var fullscreen: View? = null
+    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private var barsHidden = false
 
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private val pickFile = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -191,22 +222,32 @@ class MainActivity : ComponentActivity() {
         setContentView(buildLayout())
         applyLook()
 
+        groups = runCatching { JSONArray(prefs.getString("groups", "[]")).let { a -> (0 until a.length()).map { a.getString(it) } } }
+            .getOrDefault(emptyList()).filter { it.isNotBlank() }.distinct().toMutableList()
+        group = (prefs.getString("group", "") ?: "").takeIf { it in groups } ?: ""
         val saved = runCatching { JSONArray(prefs.getString("tabInfo", "[]")) }.getOrNull()
         if (saved != null) for (i in 0 until saved.length()) saved.optJSONObject(i)?.let { o ->
             val u = o.optString("url")
-            if (u.startsWith("http")) tabs.add(Tab(u, o.optString("title")))
+            val g = o.optString("group").takeIf { it in groups } ?: ""
+            if (u.startsWith("http")) tabs.add(Tab(u, o.optString("title"), g))
         }
         val launchUrl = intent?.data?.toString()
         when {
             launchUrl != null -> newTab(launchUrl)
-            tabs.isEmpty() -> newTab("")
-            else -> select(tabs.lastIndex)
+            visible().isEmpty() -> newTab("")
+            else -> select(visible().last())
+        }
+        handleWidget(intent)
+        work.execute {
+            Filters.load(this)
+            if (Filters.stale && prefs.getBoolean("blockAds", true)) Filters.update(this)
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val v = currentView()
                 when {
+                    fullscreen != null -> exitFullscreen()
                     setup.visibility == View.VISIBLE && setupStep != "0" -> { setupStep = "0"; setupPage() }
                     address.hasFocus() -> address.clearFocus()
                     v != null && v.canGoBack() -> v.goBack()
@@ -229,6 +270,20 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.data?.toString()?.let { newTab(it) }
+        handleWidget(intent)
+    }
+
+    /** Buttons on the home screen widget. */
+    private fun handleWidget(i: Intent?) {
+        when (i?.action) {
+            AtlasWidget.SEARCH -> { if (curTab()?.url?.isEmpty() != true) newTab(""); main.postDelayed({ focusSearch() }, 250) }
+            AtlasWidget.NEW_TAB -> newTab("")
+        }
+    }
+
+    private fun focusSearch() {
+        address.requestFocus()
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(address, InputMethodManager.SHOW_IMPLICIT)
     }
 
     private var lastPull = 0L
@@ -237,15 +292,32 @@ class MainActivity : ComponentActivity() {
         currentView()?.onResume()
         tabs.firstNotNullOfOrNull { it.view }?.resumeTimers()
         if (SystemClock.elapsedRealtime() - lastPull > 30_000) pull()
+        if (current >= 0 && curTab()?.url?.isEmpty() == true) { Look.animate = true; shell.background?.invalidateSelf() }
     }
 
     override fun onPause() {
         super.onPause()
+        Look.animate = false
         saveSession()
         CookieManager.getInstance().flush()
-        // Nothing runs in pages while Atlas is in the background: saves battery and CPU.
-        currentView()?.onPause()
-        tabs.firstNotNullOfOrNull { it.view }?.pauseTimers()
+        if (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode) return
+        // Nothing runs in pages while Atlas is in the background (saves battery and CPU),
+        // unless music or a video is playing: then it keeps playing.
+        val v = currentView() ?: return
+        v.evaluateJavascript("[...document.querySelectorAll('video,audio')].some(m=>!m.paused&&!m.muted)") { playing ->
+            if (playing != "true" && !hasWindowFocus()) {
+                v.onPause()
+                v.pauseTimers()
+            }
+        }
+    }
+
+    /** Leaving Atlas while a video is full screen: keep watching in a small window. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (fullscreen != null && Build.VERSION.SDK_INT >= 26) {
+            runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }
+        }
     }
 
     override fun onDestroy() {
@@ -256,6 +328,7 @@ class MainActivity : ComponentActivity() {
     /** When Android runs low on memory, background tabs let go of their pages (they reload when opened). */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        @Suppress("DEPRECATION")
         if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) tabs.forEachIndexed { i, t -> if (i != current) release(t) }
     }
 
@@ -285,7 +358,23 @@ class MainActivity : ComponentActivity() {
             layoutParams = LinearLayout.LayoutParams(-1, dp(2))
             visibility = View.INVISIBLE
         }
-        container = FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams(-1, 0, 1f) }
+        container = FrameLayout(this)
+        // Pull down at the top of a page to reload it.
+        refresher = SwipeRefreshLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+            setColorSchemeColors(Look.accent)
+            addView(container, ViewGroup.LayoutParams(-1, -1))
+            setOnChildScrollUpCallback { _, _ -> fullscreen != null || currentView()?.canScrollVertically(-1) ?: true }
+            setOnRefreshListener { tap(); currentView()?.reload(); main.postDelayed({ isRefreshing = false }, 900) }
+        }
+        sugg = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(dp(10), dp(6), dp(10), dp(2)) }
+        mini = TextView(this).apply {
+            textSize = 12.5f
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            setPadding(0, dp(6), 0, dp(8))
+            setOnClickListener { showBars(true) }
+        }
         address = EditText(this).apply {
             hint = "Search or type a URL"
             textSize = 16f
@@ -298,8 +387,23 @@ class MainActivity : ComponentActivity() {
             setOnEditorActionListener { _, actionId, event ->
                 if (actionId == EditorInfo.IME_ACTION_GO || event?.keyCode == KeyEvent.KEYCODE_ENTER) { go(text.toString()); true } else false
             }
-            setOnFocusChangeListener { _, has -> if (has) setText(curTab()?.url ?: "") else showUrl() }
+            setOnFocusChangeListener { _, has -> if (has) setText(curTab()?.url ?: "") else { showUrl(); showSuggestions("") } }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(e: Editable?) { if (hasFocus()) showSuggestions(e?.toString() ?: "") }
+            })
         }
+        // Swipe the address bar sideways to go to the next or previous tab.
+        val swipe = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                val dx = e2.x - (e1?.x ?: e2.x)
+                if (address.hasFocus() || kotlin.math.abs(dx) < dp(60) || kotlin.math.abs(vx) < kotlin.math.abs(vy) * 1.5f) return false
+                main.post { hideKeyboard(); switchTab(if (dx < 0) 1 else -1) }
+                return true
+            }
+        })
+        address.setOnTouchListener { _, ev -> swipe.onTouchEvent(ev); false }
         tabCount = TextView(this).apply {
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
@@ -317,7 +421,8 @@ class MainActivity : ComponentActivity() {
         }
         tabRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(8), dp(6), dp(8), 0) }
         tabStrip = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(tabRow) }
-        col.addView(progress); col.addView(container); col.addView(tabStrip); col.addView(bar)
+        tabRow.layoutTransition = LayoutTransition()
+        col.addView(progress); col.addView(refresher); col.addView(sugg); col.addView(tabStrip); col.addView(bar); col.addView(mini)
         shell.addView(col, FrameLayout.LayoutParams(-1, -1))
 
         buildHome()
@@ -368,6 +473,8 @@ class MainActivity : ComponentActivity() {
         address.setTextColor(Look.fg(w))
         address.setHintTextColor(Look.dim(w))
         backBtn.setTextColor(Look.fg(w))
+        mini.setTextColor(Look.fg(w))
+        mini.background = Look.glass(this, w, 0)
         menuBtn.setTextColor(Look.fg(w))
         tabCount.setTextColor(Look.fg(w))
         tabCount.background = GradientDrawable().apply { setStroke(dp(2), Look.fg(w)); cornerRadius = dp(7).toFloat() }
@@ -404,6 +511,26 @@ class MainActivity : ComponentActivity() {
             userAgentString = if (prefs.getBoolean("desktop", false)) DESKTOP_UA else mobileUA
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
+        // Scripts that run before each page: keep media playing in the background, and dark mode if it's on.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(view, Scripts.keepPlaying, setOf("*"))
+            if (prefs.getBoolean("darkWebsites", false)) WebViewCompat.addDocumentStartJavaScript(view, Scripts.darkMode, setOf("*"))
+        }
+        view.addJavascriptInterface(BlobSaver(), "AtlasDownload")
+        view.setDownloadListener { url, ua, disposition, mime, _ -> download(url, ua, disposition, mime) }
+        view.setOnLongClickListener { linkMenu(view) }
+        // The bars tuck away while scrolling down a page, and come back when scrolling up.
+        var travel = 0
+        view.setOnScrollChangeListener { _, _, y, _, oldY ->
+            if (view != currentView()) return@setOnScrollChangeListener
+            val dy = y - oldY
+            travel = if ((dy > 0) == (travel > 0)) travel + dy else dy
+            when {
+                y < dp(40) -> showBars(true)
+                travel > dp(24) -> showBars(false)
+                travel < -dp(36) -> showBars(true)
+            }
+        }
         view.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
@@ -424,6 +551,8 @@ class MainActivity : ComponentActivity() {
             override fun shouldInterceptRequest(v: WebView, request: WebResourceRequest): WebResourceResponse? {
                 if (request.isForMainFrame || !blockAds) return null
                 var host = request.url.host ?: return null
+                // EasyList + EasyPrivacy, once downloaded.
+                if (Filters.shouldBlock(host, tab.host)) return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
                 // Walk up the domain (ads.example.com → example.com) checking the block list: a few hash lookups.
                 // A network's own website is left alone (only other sites can't load it).
                 while (true) {
@@ -440,7 +569,16 @@ class MainActivity : ComponentActivity() {
 
             override fun onPageStarted(v: WebView, url: String, favicon: Bitmap?) {
                 if (url.startsWith("http")) { tab.url = url; tab.host = Uri.parse(url).host ?: "" }
-                if (v == currentView()) showUrl()
+                if (v == currentView()) { showUrl(); showBars(true) }
+                // Older Android WebViews can't run scripts at document start: add them now instead.
+                if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                    v.evaluateJavascript(Scripts.keepPlaying, null)
+                    if (prefs.getBoolean("darkWebsites", false)) v.evaluateJavascript(Scripts.darkMode, null)
+                }
+            }
+
+            override fun onPageCommitVisible(v: WebView, url: String) {
+                hideAds(v, url)
             }
 
             override fun doUpdateVisitedHistory(v: WebView, url: String, isReload: Boolean) {
@@ -449,7 +587,9 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onPageFinished(v: WebView, url: String) {
-                if (v == currentView()) { showUrl(); progress.visibility = View.INVISIBLE }
+                if (v == currentView()) { showUrl(); progress.visibility = View.INVISIBLE; refresher.isRefreshing = false }
+                hideAds(v, url)
+                if (url.startsWith("http")) History.add(this@MainActivity, url, v.title ?: "")
                 saveSession()
             }
         }
@@ -467,7 +607,7 @@ class MainActivity : ComponentActivity() {
 
             // Links that open a new window become a new tab.
             override fun onCreateWindow(v: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
-                val t = Tab("about:blank")
+                val t = Tab("about:blank", "", tab.group)
                 tabs.add(current + 1, t)
                 t.view = makeWebView(t)
                 select(current + 1)
@@ -475,6 +615,22 @@ class MainActivity : ComponentActivity() {
                 resultMsg.sendToTarget()
                 return true
             }
+
+            // Full-screen video (and picture-in-picture when you leave Atlas).
+            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                if (fullscreen != null) { callback.onCustomViewHidden(); return }
+                fullscreen = view
+                fullscreenCallback = callback
+                view.setBackgroundColor(Color.BLACK)
+                shell.addView(view, FrameLayout.LayoutParams(-1, -1))
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    hide(WindowInsetsCompat.Type.systemBars())
+                    systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                }
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+
+            override fun onHideCustomView() { exitFullscreen() }
 
             override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 fileCallback?.onReceiveValue(null)
@@ -492,12 +648,59 @@ class MainActivity : ComponentActivity() {
 
     private val blockAds get() = prefs.getBoolean("blockAds", true)
 
+    private fun exitFullscreen() {
+        val f = fullscreen ?: return
+        shell.removeView(f)
+        fullscreen = null
+        fullscreenCallback?.onCustomViewHidden()
+        fullscreenCallback = null
+        WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    /** Hides ads inside the page with EasyList's element rules. */
+    private fun hideAds(v: WebView, url: String) {
+        if (!blockAds || !url.startsWith("http")) return
+        val host = Uri.parse(url).host ?: return
+        val css = Filters.cssFor(host)
+        if (css.isNotEmpty()) v.evaluateJavascript(Scripts.hideCss(css), null)
+    }
+
+    /** Shows the full bars, or tucks them away to a slim site name while reading. */
+    private fun showBars(show: Boolean) {
+        val hide = !show && prefs.getBoolean("autoHideBars", true) && curTab()?.url?.startsWith("http") == true && !address.hasFocus()
+        if (hide == barsHidden) return
+        barsHidden = hide
+        bar.visibility = if (hide) View.GONE else View.VISIBLE
+        tabStrip.visibility = if (hide || !prefs.getBoolean("tabBar", true)) View.GONE else View.VISIBLE
+        mini.text = (curTab()?.url?.let { Uri.parse(it).host?.removePrefix("www.") } ?: "")
+        mini.visibility = if (hide) View.VISIBLE else View.GONE
+    }
+
+    private fun tap() {
+        if (prefs.getBoolean("haptics", true)) shell.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+    }
+
+    /** Indexes of the tabs in the group being shown. */
+    private fun visible() = tabs.indices.filter { tabs[it].group == group }
+
     private fun newTab(url: String, select: Boolean = true): Tab {
-        val tab = Tab(url)
+        val tab = Tab(url, "", group)
         tabs.add(if (current in tabs.indices) current + 1 else tabs.size, tab)
+        tap()
         if (select) select(tabs.indexOf(tab)) else updateCount()
         saveSession()
         return tab
+    }
+
+    /** Swiping the address bar: the next or previous tab in this group. */
+    private fun switchTab(by: Int) {
+        val list = visible()
+        val at = list.indexOf(current)
+        val next = list.getOrNull(at + by)
+        if (next == null) { shell.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); return }
+        tap()
+        select(next)
     }
 
     /** Shows a tab: its page (made now if needed) or, for a new tab, the home page. */
@@ -510,14 +713,24 @@ class MainActivity : ComponentActivity() {
         current = index
         container.removeAllViews()
         val t = curTab()
+        if (t != null && t.group != group) { group = t.group; prefs.edit().putString("group", group).apply() }
+        barsHidden = true; showBars(true)
+        val shown: View
         if (t == null || t.url.isEmpty()) {
+            shown = home
             container.addView(home, FrameLayout.LayoutParams(-1, -1))
             tickClock()
         } else {
             val v = t.view ?: makeWebView(t).also { t.view = it; it.loadUrl(t.url) }
+            shown = v
             container.addView(v, FrameLayout.LayoutParams(-1, -1))
             v.onResume()
         }
+        Look.animate = shown === home
+        if (Look.animate) shell.background?.invalidateSelf()
+        // A quick fade between tabs.
+        shown.alpha = 0f
+        shown.animate().alpha(1f).setDuration(140).start()
         updateCount()
         showUrl()
     }
@@ -535,13 +748,17 @@ class MainActivity : ComponentActivity() {
         val tab = tabs.removeAt(index)
         tab.url.takeIf { it.startsWith("http") }?.let { closed.addLast(it) }
         tab.view?.let { container.removeView(it); it.destroy() }
-        if (tabs.isEmpty()) { current = -1; newTab(""); return }
+        tap()
         current = -1
-        select(index.coerceAtMost(tabs.lastIndex))
+        // The neighbor in the same group, or a new tab if the group is now empty.
+        val list = visible()
+        val next = list.firstOrNull { it >= index } ?: list.lastOrNull()
+        if (next == null) { newTab(""); return }
+        select(next)
         saveSession()
     }
 
-    private fun updateCount() { tabCount.text = tabs.size.toString(); refreshTabBar() }
+    private fun updateCount() { tabCount.text = visible().size.toString(); refreshTabBar() }
 
     private fun tabLabel(t: Tab) = t.title.ifBlank { if (!t.url.startsWith("http")) "New Tab" else Uri.parse(t.url).host?.removePrefix("www.") ?: t.url }
 
@@ -549,9 +766,20 @@ class MainActivity : ComponentActivity() {
     private fun refreshTabBar() {
         if (!::tabRow.isInitialized) return
         val w = wp
-        tabStrip.visibility = if (prefs.getBoolean("tabBar", true)) View.VISIBLE else View.GONE
+        tabStrip.visibility = if (prefs.getBoolean("tabBar", true) && !barsHidden) View.VISIBLE else View.GONE
         tabRow.removeAllViews()
-        tabs.forEachIndexed { i, t ->
+        if (groups.isNotEmpty()) tabRow.addView(TextView(this).apply {
+            text = "▤ " + group.ifEmpty { "Tabs" }
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Look.accent)
+            background = Look.solid(this@MainActivity, Color.argb(38, 47, 107, 255), 15)
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) }
+            setOnClickListener { showGroups() }
+        })
+        for (i in visible()) {
+            val t = tabs[i]
             tabRow.addView(TextView(this).apply {
                 text = tabLabel(t)
                 textSize = 13f
@@ -572,7 +800,8 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(14), dp(4), dp(14), dp(4))
             setOnClickListener { newTab("") }
         })
-        tabStrip.post { tabRow.getChildAt(current)?.let { tabStrip.smoothScrollTo(maxOf(0, it.left - dp(40)), 0) } }
+        val pos = visible().indexOf(current) + if (groups.isNotEmpty()) 1 else 0
+        tabStrip.post { tabRow.getChildAt(pos)?.let { tabStrip.smoothScrollTo(maxOf(0, it.left - dp(40)), 0) } }
     }
 
     private fun showUrl() {
@@ -583,7 +812,7 @@ class MainActivity : ComponentActivity() {
 
     private fun saveSession() {
         val info = JSONArray()
-        tabs.forEach { t -> if (t.url.startsWith("http")) info.put(JSONObject().put("url", t.url).put("title", t.title)) }
+        tabs.forEach { t -> if (t.url.startsWith("http")) info.put(JSONObject().put("url", t.url).put("title", t.title).put("group", t.group)) }
         val s = info.toString()
         if (s != prefs.getString("tabInfo", null)) {
             prefs.edit().putString("tabInfo", s).apply()
@@ -775,7 +1004,9 @@ class MainActivity : ComponentActivity() {
 
         homeCol.addView(header("Settings"))
         homeCol.addView(row("Search engine", engines.getValue(engineKey).first) { pickEngine() })
-        homeCol.addView(row("More settings", "Ads, tab bar, desktop sites, clear data") { showSettings() })
+        homeCol.addView(row("History", "Search by site or by day") { showHistory() })
+        homeCol.addView(row("Downloads") { showDownloads() })
+        homeCol.addView(row("More settings", "Ads, dark websites, tab bar, clear data") { showSettings() })
         homeCol.addView(text("Tip: type yt, w, gh, r or g, a space, then your search to go straight to YouTube, Wikipedia, GitHub, Reddit or Google.", 13f, dim = true).apply { setPadding(dp(4), dp(16), dp(4), 0) })
     }
 
@@ -1009,14 +1240,18 @@ class MainActivity : ComponentActivity() {
         val now = System.currentTimeMillis()
         val tabsOut = JSONArray()
         val mine = tabs.filter { it.url.startsWith("http") }
-        mine.forEachIndexed { i, t -> tabsOut.put(JSONObject().put("id", "a" + now.toString(36) + i).put("kind", "site").put("label", tabLabel(t)).put("url", t.url).put("t", now)) }
+        mine.forEachIndexed { i, t ->
+            val o = JSONObject().put("id", "a" + now.toString(36) + i).put("kind", "site").put("label", tabLabel(t)).put("url", t.url).put("t", now)
+            if (t.group.isNotEmpty()) o.put("group", t.group)
+            tabsOut.put(o)
+        }
         base.optJSONArray("tabs")?.let { old ->
             for (i in 0 until old.length()) { if (tabsOut.length() >= 40) break; val o = old.optJSONObject(i) ?: continue; if (mine.none { it.url == o.optString("url") }) tabsOut.put(o) }
         }
         val d = JSONObject(base.toString())
         d.put("app", "atlas").put("v", 1).put("at", now)
         d.put("favs", JSONArray().apply { favs.forEach { put(JSONObject().put("name", it.first).put("url", it.second)) } })
-        d.put("tabs", tabsOut).put("engine", engineKey).put("wp", wp)
+        d.put("tabs", tabsOut).put("engine", engineKey).put("wp", wp).put("groups", JSONArray(groups))
         val f = Look.photoFile(this)
         if (wp == "photo" && f.exists() && f.length() < 650_000) d.put("wpimg", "data:image/jpeg;base64," + android.util.Base64.encodeToString(f.readBytes(), android.util.Base64.NO_WRAP))
         else if (wp != "photo") d.put("wpimg", "")
@@ -1038,10 +1273,22 @@ class MainActivity : ComponentActivity() {
             if (w == "photo" && img.startsWith("data:image")) {
                 runCatching { Look.photoFile(this).writeBytes(android.util.Base64.decode(img.substringAfter(','), android.util.Base64.DEFAULT)); wp = "photo" }
             } else if (w in Look.wallpapers) wp = w
+            d.optJSONArray("groups")?.let { a ->
+                val list = (0 until a.length()).map { a.optString(it).trim() }.filter { it.isNotEmpty() }.distinct()
+                if (list != groups) {
+                    tabs.forEach { if (it.group !in list) it.group = "" }
+                    groups = list.toMutableList()
+                    if (group !in groups) group = ""
+                    prefs.edit().putString("groups", JSONArray(groups).toString()).putString("group", group).apply()
+                    refreshTabBar()
+                }
+            }
             if (openTabs) d.optJSONArray("tabs")?.let { a ->
                 for (i in 0 until minOf(a.length(), 20)) {
-                    val u = a.optJSONObject(i)?.optString("url") ?: continue
-                    if (u.startsWith("http") && tabs.none { it.url == u }) tabs.add(Tab(u, a.optJSONObject(i)?.optString("label") ?: ""))
+                    val o = a.optJSONObject(i) ?: continue
+                    val u = o.optString("url")
+                    val g = o.optString("group").takeIf { it in groups } ?: ""
+                    if (u.startsWith("http") && tabs.none { it.url == u }) tabs.add(Tab(u, o.optString("label"), g))
                 }
                 updateCount()
             }
@@ -1189,22 +1436,365 @@ class MainActivity : ComponentActivity() {
     private fun dialog() = AlertDialog.Builder(this, if (Look.isDark(wp)) android.R.style.Theme_DeviceDefault_Dialog_Alert else android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
 
     private fun showTabs() {
-        val titles = tabs.mapIndexed { i, t -> (if (i == current) "●  " else "     ") + tabLabel(t) }.toTypedArray()
+        val list = visible()
+        val titles = list.map { i -> (if (i == current) "●  " else "     ") + tabLabel(tabs[i]) }.toTypedArray()
         val d = dialog()
-            .setTitle("Tabs (${tabs.size}) · hold to close")
-            .setItems(titles) { _, which -> select(which) }
+            .setTitle(group.ifEmpty { "Tabs" } + " (${list.size}) · hold to close")
+            .setItems(titles) { _, which -> select(list[which]) }
             .setPositiveButton("New tab") { _, _ -> newTab("") }
-            .setNeutralButton("Close all") { _, _ ->
-                tabs.forEach { it.view?.destroy() }
-                tabs.clear(); current = -1; container.removeAllViews(); newTab("")
+            .setNeutralButton("Groups…") { _, _ -> showGroups() }
+            .setNegativeButton("Close all") { _, _ ->
+                list.sortedDescending().forEach { i -> tabs[i].view?.destroy(); tabs.removeAt(i) }
+                current = -1; container.removeAllViews(); newTab("")
             }
             .create()
         d.show()
-        d.listView?.setOnItemLongClickListener { _, _, position, _ -> closeTab(position); d.dismiss(); showTabs(); true }
+        d.listView?.setOnItemLongClickListener { _, _, position, _ -> closeTab(list[position]); d.dismiss(); showTabs(); true }
+    }
+
+    // ---------------- Tab groups ----------------
+    private fun saveGroups() {
+        prefs.edit().putString("groups", JSONArray(groups).toString()).putString("group", group).apply()
+        saveSession(); changed()
+    }
+
+    private fun switchGroup(g: String) {
+        group = g
+        prefs.edit().putString("group", g).apply()
+        val list = visible()
+        if (list.isEmpty()) newTab("") else select(list.maxByOrNull { tabs[it].hiddenAt } ?: list.last())
+    }
+
+    private fun showGroups() {
+        val names = listOf("") + groups
+        val labels = names.map { g -> (if (g == group) "●  " else "     ") + g.ifEmpty { "Tabs" } + "  ·  " + tabs.count { it.group == g } }.toTypedArray()
+        val b = dialog().setTitle("Tab groups")
+            .setItems(labels) { _, which -> switchGroup(names[which]) }
+            .setPositiveButton("New group") { _, _ -> nameGroup(null) }
+        if (group.isNotEmpty()) b.setNeutralButton("Rename or delete…") { _, _ ->
+            dialog().setTitle(group).setItems(arrayOf("Rename", "Delete (move tabs to Tabs)", "Delete and close its tabs")) { _, w ->
+                when (w) {
+                    0 -> nameGroup(group)
+                    else -> {
+                        val old = group
+                        groups.remove(old)
+                        if (w == 2) tabs.indices.reversed().filter { tabs[it].group == old }.forEach { tabs[it].view?.destroy(); tabs.removeAt(it) }
+                        else tabs.forEach { if (it.group == old) it.group = "" }
+                        current = -1
+                        saveGroups(); switchGroup("")
+                    }
+                }
+            }.show()
+        }
+        b.show()
+    }
+
+    private fun nameGroup(old: String?) {
+        val f = field("School, Games, Shopping…").apply { old?.let { setText(it) } }
+        val box = FrameLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(f) }
+        dialog().setTitle(if (old == null) "New tab group" else "Rename group").setView(box)
+            .setPositiveButton(if (old == null) "Create" else "Rename") { _, _ ->
+                val n = f.text.toString().trim()
+                if (n.isEmpty() || n in groups) return@setPositiveButton
+                if (old == null) { groups.add(n); saveGroups(); switchGroup(n) }
+                else { groups[groups.indexOf(old)] = n; tabs.forEach { if (it.group == old) it.group = n }; group = n; saveGroups(); refreshTabBar() }
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    // ---------------- Suggestions while typing ----------------
+    private fun showSuggestions(raw: String) {
+        sugg.removeAllViews()
+        val q = raw.trim().lowercase()
+        if (q.isEmpty() || !address.hasFocus()) { sugg.visibility = View.GONE; return }
+        val w = wp
+        fun hit(title: String, url: String) = title.lowercase().contains(q) || url.lowercase().contains(q)
+        fun add(icon: String, title: String, sub: String, onClick: () -> Unit) = sugg.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = Look.glass(this@MainActivity, w, 12, strong = true)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            addView(text(icon, 15f).apply { setTextColor(Look.accent); minWidth = dp(26) })
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(text(title, 14.5f).apply { isSingleLine = true; ellipsize = TextUtils.TruncateAt.END })
+                addView(text(sub, 12f, dim = true).apply { isSingleLine = true; ellipsize = TextUtils.TruncateAt.END })
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            setOnClickListener { onClick() }
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
+        val seen = HashSet<String>()
+        // Open tabs first: jump to them instead of opening a copy.
+        tabs.forEachIndexed { i, t ->
+            if (i != current && t.url.startsWith("http") && hit(t.title, t.url) && seen.size < 3 && seen.add(t.url))
+                add("⇥", tabLabel(t), "Switch to tab" + if (t.group.isNotEmpty()) " · ${t.group}" else "") { hideKeyboard(); select(i) }
+        }
+        var n = 0
+        favs.forEach { f -> if (n < 3 && hit(f.first, f.second) && seen.add(f.second)) { n++; add("★", f.first, Uri.parse(f.second).host ?: f.second) { go(f.second) } } }
+        History.search(this, q, 8).forEach { h -> if (n < 6 && seen.add(h.url)) { n++; add("↺", h.title.ifEmpty { h.url }, Uri.parse(h.url).host ?: h.url) { go(h.url) } } }
+        sugg.visibility = if (sugg.childCount > 0) View.VISIBLE else View.GONE
+    }
+
+    // ---------------- Press and hold a link ----------------
+    private fun linkMenu(v: WebView): Boolean {
+        val r = v.hitTestResult
+        if (r.type != WebView.HitTestResult.SRC_ANCHOR_TYPE && r.type != WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) return false
+        val msg = main.obtainMessage()
+        v.requestFocusNodeHref(msg)
+        val url = msg.data.getString("url")?.takeIf { it.startsWith("http") } ?: r.extra?.takeIf { it.startsWith("http") } ?: return false
+        tap()
+        // A live preview of where the link goes.
+        val preview = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.userAgentString = v.settings.userAgentString
+            webViewClient = WebViewClient()
+            loadUrl(url)
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text(url, 12f, dim = true).apply { isSingleLine = true; ellipsize = TextUtils.TruncateAt.MIDDLE; setPadding(dp(20), dp(4), dp(20), dp(8)) })
+            addView(preview, LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.45).toInt()))
+        }
+        val d = dialog().setView(box).setItems(arrayOf("Open", "Open in new tab", "Open in background", "Copy link", "Share", "Download")) { _, w ->
+            when (w) {
+                0 -> go(url)
+                1 -> newTab(url)
+                2 -> { newTab(url, select = false); Toast.makeText(this, "Opened in a new tab", Toast.LENGTH_SHORT).show() }
+                3 -> (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Link", url))
+                4 -> startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url), "Share"))
+                5 -> download(url, v.settings.userAgentString, null, null)
+            }
+        }.create()
+        d.setOnDismissListener { preview.destroy() }
+        d.show()
+        return true
+    }
+
+    // ---------------- Downloads ----------------
+    private fun download(url: String, ua: String?, disposition: String?, mime: String?) {
+        if (url.startsWith("blob:")) {
+            blobAskedAt = SystemClock.elapsedRealtime()
+            currentView()?.evaluateJavascript("fetch(" + JSONObject.quote(url) + ").then(r=>r.blob()).then(b=>{const f=new FileReader();f.onload=()=>AtlasDownload.save(f.result," + JSONObject.quote(URLUtil.guessFileName(url, disposition, mime)) + ");f.readAsDataURL(b)})", null)
+            return
+        }
+        if (url.startsWith("data:")) { blobAskedAt = SystemClock.elapsedRealtime(); BlobSaver().save(url, URLUtil.guessFileName(url, disposition, mime)); return }
+        val name = URLUtil.guessFileName(url, disposition, mime)
+        val req = DownloadManager.Request(Uri.parse(url)).apply {
+            setTitle(name)
+            mime?.let { setMimeType(it) }
+            CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
+            ua?.let { addRequestHeader("User-Agent", it) }
+            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        }
+        try { req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name) }
+        catch (e: Exception) { req.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, name) }
+        val id = runCatching { (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req) }.getOrNull()
+        if (id == null) { Toast.makeText(this, "Couldn't download this file", Toast.LENGTH_SHORT).show(); return }
+        val ids = JSONArray(prefs.getString("downloads", "[]")).put(id)
+        prefs.edit().putString("downloads", ids.toString()).apply()
+        tap()
+        Toast.makeText(this, "Downloading $name", Toast.LENGTH_SHORT).show()
+    }
+
+    @Volatile private var blobAskedAt = 0L
+
+    /** Saves files a page builds itself (blob: and data: links) to Downloads. */
+    private inner class BlobSaver {
+        @JavascriptInterface fun save(dataUrl: String, name: String) {
+            // Only right after you started a download: a page can't save files on its own.
+            if (SystemClock.elapsedRealtime() - blobAskedAt > 60_000) return
+            blobAskedAt = 0
+            val bytes = runCatching { android.util.Base64.decode(dataUrl.substringAfter(','), android.util.Base64.DEFAULT) }.getOrNull() ?: return
+            val mime = dataUrl.substringAfter("data:").substringBefore(';').ifEmpty { "application/octet-stream" }
+            val ok = runCatching {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, name)
+                        put(MediaStore.Downloads.MIME_TYPE, mime)
+                    }
+                    val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)!!
+                    contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+                } else {
+                    val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)!!.apply { mkdirs() }
+                    File(dir, name).writeBytes(bytes)
+                }
+            }.isSuccess
+            main.post { Toast.makeText(this@MainActivity, if (ok) "Saved $name to Downloads" else "Couldn't save $name", Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    private fun showDownloads() {
+        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val ids = JSONArray(prefs.getString("downloads", "[]")).let { a -> LongArray(a.length()) { a.getLong(it) } }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)) }
+        val d = dialog().setTitle("Downloads").setView(ScrollView(this).apply { addView(col) })
+            .setPositiveButton("Open Files") { _, _ -> tryStart(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) }
+            .setNegativeButton("Done", null).create()
+        fun draw() {
+            col.removeAllViews()
+            if (ids.isEmpty()) { col.addView(text("Files you download show up here and in your Downloads folder.", 14f, dim = true)); return }
+            dm.query(DownloadManager.Query().setFilterById(*ids))?.use { c ->
+                val rows = mutableListOf<View>()
+                while (c.moveToNext()) {
+                    val id = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_ID))
+                    val title = c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)) ?: "Download"
+                    val status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    val done = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                    val total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                    val sub = when (status) {
+                        DownloadManager.STATUS_SUCCESSFUL -> android.text.format.Formatter.formatShortFileSize(this, total) + " · tap to open"
+                        DownloadManager.STATUS_FAILED -> "Didn't finish"
+                        else -> if (total > 0) "${done * 100 / total}% · " + android.text.format.Formatter.formatShortFileSize(this, done) + " of " + android.text.format.Formatter.formatShortFileSize(this, total) else "Starting…"
+                    }
+                    rows.add(0, LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(0, dp(8), 0, dp(8))
+                        addView(text(title, 15f).apply { isSingleLine = true; ellipsize = TextUtils.TruncateAt.MIDDLE })
+                        if (status != DownloadManager.STATUS_SUCCESSFUL && status != DownloadManager.STATUS_FAILED && total > 0)
+                            addView(ProgressBar(this@MainActivity, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; progress = (done * 100 / total).toInt() })
+                        addView(text(sub, 12.5f, dim = true))
+                        setOnClickListener {
+                            if (status == DownloadManager.STATUS_SUCCESSFUL) dm.getUriForDownloadedFile(id)?.let { u ->
+                                tryStart(Intent(Intent.ACTION_VIEW).setDataAndType(u, dm.getMimeTypeForDownloadedFile(id)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                            }
+                        }
+                        setOnLongClickListener {
+                            dm.remove(id)
+                            prefs.edit().putString("downloads", JSONArray(ids.filter { it != id }).toString()).apply()
+                            d.dismiss(); showDownloads(); true
+                        }
+                    })
+                }
+                rows.forEach { col.addView(it) }
+            }
+        }
+        draw()
+        val tick = object : Runnable { override fun run() { if (d.isShowing) { draw(); main.postDelayed(this, 1000) } } }
+        d.setOnShowListener { main.postDelayed(tick, 1000) }
+        d.show()
+    }
+
+    // ---------------- Reader ----------------
+    private fun openReader() {
+        val v = currentView() ?: return
+        v.evaluateJavascript(Scripts.extractArticle) { json ->
+            val o = runCatching { JSONObject(json) }.getOrNull()
+            val html = o?.optString("html").orEmpty()
+            if (html.isEmpty()) { Toast.makeText(this, "No article found on this page", Toast.LENGTH_SHORT).show(); return@evaluateJavascript }
+            showReader(o!!.optString("title"), o.optString("byline"), html, v.url ?: "")
+        }
+    }
+
+    private fun showReader(title: String, byline: String, html: String, base: String) {
+        val d = Dialog(this, android.R.style.Theme_DeviceDefault_Light_NoActionBar)
+        val page = WebView(this).apply {
+            settings.javaScriptEnabled = false
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    d.dismiss(); go(request.url.toString()); return true
+                }
+            }
+        }
+        fun render() {
+            val t = Scripts.ReaderTheme.entries.getOrElse(prefs.getInt("readerTheme", 0)) { Scripts.ReaderTheme.PAPER }
+            val f = Scripts.ReaderFont.entries.getOrElse(prefs.getInt("readerFont", 0)) { Scripts.ReaderFont.SERIF }
+            page.setBackgroundColor(Color.parseColor(t.bg))
+            page.loadDataWithBaseURL(base, Scripts.readerPage(title, byline, html, prefs.getFloat("readerScale", 1f), t, f), "text/html", "utf-8", null)
+        }
+        fun btn(label: String, onClick: () -> Unit) = TextView(this).apply {
+            text = label; textSize = 16f; gravity = Gravity.CENTER; setTextColor(Look.accent)
+            setPadding(dp(12), dp(10), dp(12), dp(10)); setOnClickListener { onClick() }
+        }
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.parseColor("#F6F6F8"))
+            addView(btn("A−") { prefs.edit().putFloat("readerScale", maxOf(0.8f, prefs.getFloat("readerScale", 1f) - 0.1f)).apply(); render() })
+            addView(btn("A+") { prefs.edit().putFloat("readerScale", minOf(1.6f, prefs.getFloat("readerScale", 1f) + 0.1f)).apply(); render() })
+            addView(btn("Colors") {
+                dialog().setItems(Scripts.ReaderTheme.entries.map { it.label }.toTypedArray()) { _, w -> prefs.edit().putInt("readerTheme", w).apply(); render() }.show()
+            })
+            addView(btn("Font") {
+                dialog().setItems(Scripts.ReaderFont.entries.map { it.label }.toTypedArray()) { _, w -> prefs.edit().putInt("readerFont", w).apply(); render() }.show()
+            })
+            addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(btn("Done") { d.dismiss() })
+        }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            fitsSystemWindows = true
+            addView(top)
+            addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+        d.setContentView(col)
+        d.setOnDismissListener { page.destroy() }
+        render()
+        d.show()
+    }
+
+    // ---------------- Find on page ----------------
+    private fun findOnPage() {
+        val v = currentView() ?: return
+        val f = field("Find on page")
+        val count = text("", 13f, dim = true).apply { setPadding(dp(4), 0, 0, 0) }
+        v.setFindListener { active, total, done -> if (done) count.text = if (total == 0) "No matches" else "${active + 1} of $total" }
+        f.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(e: Editable?) { v.findAllAsync(e?.toString() ?: "") }
+        })
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0); addView(f); addView(count) }
+        val d = dialog().setView(box).setPositiveButton("Next", null).setNeutralButton("Previous", null)
+            .setNegativeButton("Done") { _, _ -> v.clearMatches() }.create()
+        d.window?.setGravity(Gravity.TOP)
+        d.setOnShowListener {
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { v.findNext(true) }
+            d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { v.findNext(false) }
+        }
+        d.setOnCancelListener { v.clearMatches() }
+        d.show()
+    }
+
+    // ---------------- History ----------------
+    private fun showHistory() {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(4), dp(16), dp(8)) }
+        val q = field("Search history, or a day like \"tuesday\"")
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(q); col.addView(list)
+        lateinit var d: AlertDialog
+        fun draw(query: String) {
+            list.removeAllViews()
+            var day = ""
+            val items = History.search(this, query, 300)
+            if (items.isEmpty()) list.addView(text(if (query.isEmpty()) "No history yet." else "Nothing found.", 14f, dim = true).apply { setPadding(0, dp(12), 0, 0) })
+            for (h in items) {
+                val label = History.dayTitle(h.time)
+                if (label != day) { day = label; list.addView(text(label, 12.5f, dim = true, bold = true).apply { isAllCaps = true; setPadding(0, dp(14), 0, dp(4)) }) }
+                list.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, dp(7), 0, dp(7))
+                    addView(text(h.title.ifEmpty { h.url }, 14.5f).apply { isSingleLine = true; ellipsize = TextUtils.TruncateAt.END })
+                    addView(text((Uri.parse(h.url).host ?: "") + " · " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(h.time)), 12f, dim = true))
+                    setOnClickListener { d.dismiss(); go(h.url) }
+                    setOnLongClickListener { History.remove(this@MainActivity, h.url); draw(q.text.toString()); true }
+                })
+            }
+        }
+        q.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(e: Editable?) { draw(e?.toString()?.trim() ?: "") }
+        })
+        draw("")
+        d = dialog().setTitle("History").setView(ScrollView(this).apply { addView(col) })
+            .setNeutralButton("Clear") { _, _ -> History.clear(this) }
+            .setNegativeButton("Done", null).create()
+        d.show()
     }
 
     private fun showMenu() {
-        val items = arrayOf("New tab", "Reopen closed tab", "Reload", "Forward", "Share", "Add to favorites", "Home page", "Settings")
+        val dark = prefs.getBoolean("darkWebsites", false)
+        val items = arrayOf("New tab", "Reopen closed tab", "Reload", "Forward", "Reader", "Find on page", "Share", "Add to favorites",
+            if (dark) "Dark websites: on" else "Dark websites: off", "History", "Downloads", "Tab groups", "Home page", "Settings")
         dialog().setItems(items) { _, which ->
             val v = currentView()
             val t = curTab()
@@ -1213,20 +1803,33 @@ class MainActivity : ComponentActivity() {
                 1 -> closed.removeLastOrNull()?.let { newTab(it) }
                 2 -> v?.reload()
                 3 -> if (v?.canGoForward() == true) v.goForward()
-                4 -> t?.url?.takeIf { it.startsWith("http") }?.let {
+                4 -> openReader()
+                5 -> findOnPage()
+                6 -> t?.url?.takeIf { it.startsWith("http") }?.let {
                     startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), "Share"))
                 }
-                5 -> t?.url?.takeIf { it.startsWith("http") }?.let { u -> favs = favs.also { it.add(tabLabel(t) to u) }; renderHome() }
-                6 -> showHomeIn(current)
-                7 -> showSettings()
+                7 -> t?.url?.takeIf { it.startsWith("http") }?.let { u -> favs = favs.also { it.add(tabLabel(t) to u) }; tap(); renderHome() }
+                8 -> setDarkWebsites(!dark)
+                9 -> showHistory()
+                10 -> showDownloads()
+                11 -> showGroups()
+                12 -> showHomeIn(current)
+                13 -> showSettings()
             }
         }.show()
     }
 
+    /** Dark mode for websites runs before each page loads, so tabs are rebuilt with it on or off. */
+    private fun setDarkWebsites(on: Boolean) {
+        prefs.edit().putBoolean("darkWebsites", on).apply()
+        tabs.forEachIndexed { i, t -> if (i != current) release(t) }
+        curTab()?.let { t -> if (t.view != null) { release(t); select(current) } }
+    }
+
     private fun showSettings() {
-        val labels = arrayOf("Block ads & trackers", "Tab bar above the address bar", "Desktop sites")
-        val keys = arrayOf("blockAds", "tabBar", "desktop")
-        val defaults = booleanArrayOf(true, true, false)
+        val labels = arrayOf("Block ads & trackers", "Tab bar above the address bar", "Desktop sites", "Dark websites", "Hide bars while scrolling", "Haptics")
+        val keys = arrayOf("blockAds", "tabBar", "desktop", "darkWebsites", "autoHideBars", "haptics")
+        val defaults = booleanArrayOf(true, true, false, false, true, true)
         val checked = BooleanArray(keys.size) { prefs.getBoolean(keys[it], defaults[it]) }
         dialog().setTitle("Settings")
             .setMultiChoiceItems(labels, checked) { _, which, on ->
@@ -1235,12 +1838,30 @@ class MainActivity : ComponentActivity() {
                     "tabBar" -> refreshTabBar()
                     "desktop" -> tabs.forEach { t -> t.view?.let { it.settings.userAgentString = if (on) DESKTOP_UA else (mobileUA ?: it.settings.userAgentString); it.reload() } }
                     "blockAds" -> currentView()?.reload()
+                    "darkWebsites" -> setDarkWebsites(on)
+                    "autoHideBars" -> showBars(true)
                 }
             }
-            .setPositiveButton("Search engine…") { _, _ -> pickEngine() }
+            .setPositiveButton("Ad block lists…") { _, _ -> showBlockLists() }
             .setNeutralButton("Clear data…") { _, _ -> clearData() }
             .setNegativeButton("Done", null)
             .show()
+    }
+
+    private fun showBlockLists() {
+        val status = if (Filters.count == 0) "Not downloaded yet. Atlas uses its small built-in list until then."
+            else "${"%,d".format(Filters.count)} rules · updated " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(Filters.updatedAt))
+        dialog().setTitle("EasyList + EasyPrivacy")
+            .setMessage("The same lists uBlock Origin uses: tens of thousands of ad, tracker and annoyance rules. They update by themselves once a week.\n\n$status")
+            .setPositiveButton("Update now") { _, _ ->
+                Toast.makeText(this, "Updating block lists…", Toast.LENGTH_SHORT).show()
+                work.execute {
+                    val err = Filters.update(this)
+                    main.post { Toast.makeText(this, err ?: "Block lists updated: ${"%,d".format(Filters.count)} rules", Toast.LENGTH_LONG).show() }
+                }
+            }
+            .setNeutralButton("Search engine…") { _, _ -> pickEngine() }
+            .setNegativeButton("Done", null).show()
     }
 
     private fun clearData() {

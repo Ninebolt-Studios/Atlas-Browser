@@ -18,7 +18,7 @@ import java.io.File
 
 /** The frosted-glass look: soft wallpaper blobs behind milky, see-through panels. */
 object Look {
-    val wallpapers = listOf("aurora", "dusk", "ember", "ocean", "forest", "black")
+    val wallpapers = listOf("live", "aurora", "dusk", "ember", "ocean", "forest", "sunset", "rose", "mint", "midnight", "black")
 
     private class Blob(val x: Float, val y: Float, val rx: Float, val ry: Float, val color: Int)
     private class Set(val bg: Int, val blobs: List<Blob>)
@@ -33,10 +33,17 @@ object Look {
         "ember" to Set(c("#EFD9C3"), listOf(b(.80, .12, .40, .30, "#FFF1C9"), b(.15, .35, .45, .35, "#F2B880"), b(.88, .72, .40, .32, "#E08E6D"), b(.30, 1.0, .55, .35, "#B5714F"))),
         "ocean" to Set(c("#CFE2F1"), listOf(b(.75, .10, .40, .30, "#FFFFFF"), b(.15, .25, .45, .35, "#8FC3EA"), b(.90, .65, .40, .32, "#5F9FD6"), b(.30, 1.0, .55, .35, "#3F7FB8"))),
         "forest" to Set(c("#D7E6D3"), listOf(b(.78, .10, .40, .30, "#FFFBE6"), b(.12, .40, .42, .34, "#7FB07A"), b(.90, .62, .38, .30, "#5E9A6B"), b(.35, 1.0, .55, .38, "#3F7A4F"))),
+        "sunset" to Set(c("#F6D7C3"), listOf(b(.80, .10, .45, .32, "#FFE9A8"), b(.15, .30, .45, .35, "#F59E8B"), b(.90, .65, .40, .32, "#E2779A"), b(.30, 1.0, .55, .35, "#8E6BBF"))),
+        "rose" to Set(c("#F3DCE3"), listOf(b(.78, .10, .45, .32, "#FFF4F6"), b(.12, .32, .45, .35, "#F2B5C6"), b(.90, .65, .40, .32, "#D98BA5"), b(.30, 1.0, .55, .35, "#B76E8C"))),
+        "mint" to Set(c("#D9EFE8"), listOf(b(.78, .10, .45, .32, "#F7FFF9"), b(.12, .35, .45, .35, "#9ED9C3"), b(.90, .62, .40, .32, "#6CC2A8"), b(.32, 1.0, .55, .35, "#3E9C86"))),
+        "midnight" to Set(c("#12172B"), listOf(b(.20, .15, .45, .32, "#3B4A8C"), b(.85, .60, .40, .30, "#5B3F8C"), b(.30, .95, .50, .35, "#1F5C7A"))),
         "black" to Set(c("#1F2227"), listOf(b(.20, .15, .40, .30, "#6B7280"), b(.85, .60, .35, .28, "#4B5563"), b(.30, .95, .50, .35, "#374151")))
     )
 
-    fun isDark(wp: String) = wp == "black" || wp == "photo"
+    /** The live wallpaper only moves while the home page is showing. */
+    @Volatile var animate = true
+
+    fun isDark(wp: String) = wp == "black" || wp == "photo" || wp == "midnight"
     fun base(wp: String) = (sets[wp] ?: sets.getValue("aurora")).bg
 
     // Text and panel colors for the current wallpaper.
@@ -63,6 +70,7 @@ object Look {
      */
     fun drawable(ctx: Context, wp: String, w: Int, h: Int): Drawable {
         if (wp == "photo") photo(ctx, w, h)?.let { return it }
+        if (wp == "live") return Live(maxOf(64, w / 6), maxOf(64, h / 6))
         val set = sets[wp] ?: sets.getValue("aurora")
         val bw = maxOf(64, w / 4); val bh = maxOf(64, h / 4)
         val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
@@ -79,11 +87,14 @@ object Look {
         bmp
     }
 
-    private fun paint(cv: Canvas, set: Set, w: Float, h: Float) {
+    private fun paint(cv: Canvas, set: Set, w: Float, h: Float, t: Double = -1.0) {
         cv.drawColor(set.bg)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        for (bl in set.blobs) {
-            val cx = bl.x * w; val cy = bl.y * h; val r = bl.rx * w
+        for ((i, bl) in set.blobs.withIndex()) {
+            // The live wallpaper drifts each light slowly around its spot.
+            val dx = if (t < 0) 0f else (Math.sin(t + i * 1.3) * 0.08).toFloat()
+            val dy = if (t < 0) 0f else (Math.cos(t * 0.8 + i * 1.3) * 0.06).toFloat()
+            val cx = (bl.x + dx) * w; val cy = (bl.y + dy) * h; val r = bl.rx * w
             val col = bl.color
             val clear = col and 0x00FFFFFF
             val mid = (((Color.alpha(col) * 0.45).toInt()) shl 24) or (col and 0x00FFFFFF)
@@ -104,6 +115,28 @@ object Look {
         while (o.outWidth / (sample * 2) >= w && o.outHeight / (sample * 2) >= h) sample *= 2
         val bmp = BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.RGB_565 }) ?: return null
         return Stretch(bmp, true)
+    }
+
+    /** The animated wallpaper: redraws a tiny bitmap ~12 times a second, only while it's on screen. */
+    private class Live(val bw: Int, val bh: Int) : Drawable(), Runnable {
+        private val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+        private val cv = Canvas(bmp)
+        private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+        private val src = Rect(0, 0, bw, bh)
+        override fun draw(canvas: Canvas) {
+            paint(cv, sets.getValue("aurora"), bw.toFloat(), bh.toFloat(), android.os.SystemClock.uptimeMillis() / 9000.0)
+            canvas.drawBitmap(bmp, src, bounds, paint)
+            if (isVisible && animate) scheduleSelf(this, android.os.SystemClock.uptimeMillis() + 83)
+        }
+        override fun run() = invalidateSelf()
+        override fun setVisible(visible: Boolean, restart: Boolean): Boolean {
+            if (!visible) unscheduleSelf(this)
+            return super.setVisible(visible, restart)
+        }
+        override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+        override fun setColorFilter(cf: ColorFilter?) { paint.colorFilter = cf }
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity() = PixelFormat.OPAQUE
     }
 
     /** Draws a bitmap filling the bounds (cropping like "cover"), optionally slightly darkened for photos. */
