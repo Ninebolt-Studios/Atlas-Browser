@@ -62,7 +62,7 @@ struct HomeView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.immediately)
-        .background(Color.black.ignoresSafeArea())
+        .background(WallpaperBackground(isPrivate: isPrivate))
     }
 }
 

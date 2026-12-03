@@ -22,8 +22,22 @@
     favs: store.get('favs', [['Wikipedia', 'https://en.wikipedia.org'], ['YouTube', 'https://www.youtube.com'], ['GitHub', 'https://github.com'], ['Ninebolt', 'https://ninebolt-studios.github.io/Ninebolt-Studios-Website/']]),
     tabs: [], cur: null, closed: [], editing: false, hist: store.get('hist', []),
     blockAds: store.get('blockAds', true), restore: store.get('restore', true), accent: store.get('accent', 'blue'),
-    zoom: store.get('zoom', 1), tabWidth: store.get('tabWidth', 'm')
+    zoom: store.get('zoom', 1), tabWidth: store.get('tabWidth', 'm'), wp: store.get('wp', 'black')
   };
+  const WP = {
+    black: '#000',
+    dusk: 'linear-gradient(165deg,#2a2350 0%,#0d0b1c 55%,#000 100%)',
+    ember: 'radial-gradient(120% 80% at 20% 0%,#5a2410 0%,#1a0a05 45%,#000 80%)',
+    ocean: 'linear-gradient(170deg,#0e3550 0%,#06131d 55%,#000 100%)',
+    forest: 'linear-gradient(170deg,#163d27 0%,#08140d 55%,#000 100%)',
+    aurora: 'linear-gradient(160deg,#103b3a 0%,#1f1946 45%,#000 100%)'
+  };
+  function applyWp() {
+    const h = document.getElementById('home'); if (!h) return;
+    const img = S.wp === 'photo' ? store.get('wpimg', '') : '';
+    h.style.background = img ? `linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)), #000 url("${img}") center/cover no-repeat` : (WP[S.wp] || '#000');
+    document.body.classList.toggle('wp', S.wp !== 'black');
+  }
   const ACC = { blue: '#4d7cff', purple: '#a78bfa', green: '#30d158', orange: '#ff9f0a', pink: '#ff375f', white: '#f5f5f7' };
   const TABW = { s: '150px', m: '220px', l: '280px' };
   function applyLook() {
@@ -206,6 +220,7 @@
       sw('blockAds', S.blockAds, 'Block ads & trackers', 'Stops them before they load.') +
       sw('restore', S.restore, 'Reopen tabs on start', 'Bring back last session\'s tabs.') +
       `<div class="row"><div>Accent</div><div class="seg">${Object.keys(ACC).map((k) => `<button class="dot${k === S.accent ? ' on' : ''}" data-s="accent" data-v="${k}" style="background:${ACC[k]}" title="${k}"></button>`).join('')}</div></div>` +
+      `<div class="row"><div>Wallpaper<small>Behind the new-tab page.</small></div><div class="seg">${Object.keys(WP).map((k) => `<button class="dot wpd${k === S.wp ? ' on' : ''}" data-s="wp" data-v="${k}" style="background:${WP[k]}" title="${k}"></button>`).join('')}<button id="wpp" class="${S.wp === 'photo' ? 'on' : ''}">Your photo</button></div></div>` +
       `<div class="row"><div>Page zoom<small>For newly opened tabs.</small></div>${seg('zoom', [[0.8, '80%'], [0.9, '90%'], [1, '100%'], [1.1, '110%'], [1.25, '125%']], S.zoom)}</div>` +
       `<div class="row"><div>Tab width</div>${seg('tabWidth', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']], S.tabWidth)}</div>` +
       `<div class="row"><div>Search engine</div><div>${ENGINES[S.engine][0]}</div></div>` +
@@ -355,12 +370,29 @@
   $('set').onclick = async (e) => {
     const t = e.target.closest('[data-t]'), s = e.target.closest('[data-s]');
     if (t) { const k = t.dataset.t; S[k] = !S[k]; store.set(k, S[k]); if (k === 'blockAds' && A.setBlockAds) A.setBlockAds(S.blockAds); }
-    else if (s) { const k = s.dataset.s; S[k] = k === 'zoom' ? +s.dataset.v : s.dataset.v; store.set(k, S[k]); applyLook(); }
+    else if (s) { const k = s.dataset.s; S[k] = k === 'zoom' ? +s.dataset.v : s.dataset.v; store.set(k, S[k]); applyLook(); applyWp(); }
+    else if (e.target.id === 'wpp') { $('wpf').click(); return; }
     else if (e.target.id === 'clr') { if (!confirm('Clear cookies and website data? You will be signed out of websites.')) return; if (A.clearData) await A.clearData(); e.target.textContent = 'Cleared'; return; }
     else if (e.target.id === 'rst') { if (!confirm('Reset Atlas favorites and settings?')) return; Object.keys(localStorage).filter((k) => k.startsWith('atlas.')).forEach((k) => localStorage.removeItem(k)); location.reload(); return; }
     else return;
     renderSettings();
   };
+  // Your own photo: shrunk to screen size and saved with your settings.
+  $('wpf').onchange = () => {
+    const f = $('wpf').files && $('wpf').files[0]; if (!f) return;
+    const url = URL.createObjectURL(f), img = new Image();
+    img.onload = () => {
+      const sc = Math.min(1, 2200 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      let d = c.toDataURL('image/jpeg', 0.82); store.set('wpimg', d);
+      if (store.get('wpimg', '') !== d) { d = c.toDataURL('image/jpeg', 0.6); store.set('wpimg', d); }
+      if (store.get('wpimg', '') === d) { S.wp = 'photo'; store.set('wp', 'photo'); applyWp(); renderSettings(); }
+      $('wpf').value = '';
+    };
+    img.src = url;
+  };
+  applyWp();
   $('pv').onclick = () => newTab('', { priv: !(current() && current().priv) });
 
   const zoom = (d) => { const t = current(); if (!t || !t.view) return; const z = d === 0 ? 1 : Math.min(3, Math.max(0.3, t.view.getZoomFactor() + d)); t.view.setZoomFactor(z); };

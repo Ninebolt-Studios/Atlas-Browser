@@ -19,6 +19,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -35,6 +36,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -60,6 +62,12 @@ class MainActivity : ComponentActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var tabStrip: HorizontalScrollView
     private lateinit var tabRow: LinearLayout
+    // Lets pages (and the new-tab page's wallpaper picker) choose a photo or file.
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private val pickFile = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
+        fileCallback = null
+    }
     private val prefs by lazy { getSharedPreferences("atlas", Context.MODE_PRIVATE) }
 
     private val home = "file:///android_asset/home.html"
@@ -299,6 +307,12 @@ class MainActivity : ComponentActivity() {
                 (resultMsg.obj as WebView.WebViewTransport).webView = tab.view
                 resultMsg.sendToTarget()
                 return true
+            }
+
+            override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                fileCallback?.onReceiveValue(null)
+                fileCallback = cb
+                return try { pickFile.launch(params.createIntent()); true } catch (e: Exception) { fileCallback = null; false }
             }
 
             override fun onCloseWindow(window: WebView) {

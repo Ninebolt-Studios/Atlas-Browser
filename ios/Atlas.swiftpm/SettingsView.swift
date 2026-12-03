@@ -40,6 +40,14 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    WallpaperPicker()
+                } header: {
+                    Text("Wallpaper")
+                } footer: {
+                    Text("Shown behind your new-tab page.")
+                }
+
+                Section {
                     Toggle("Tab Bar", isOn: $showTabBar)
                     Toggle("Block Ads & Trackers", isOn: $store.blockAds)
                     Picker("Sleep Unused Tabs", selection: $store.sleepAfterMinutes) {

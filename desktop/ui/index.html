@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
 <title>Atlas</title>
 <style>
 :root{--bg:#000;--bar:#0b0b0c;--fg:#f5f5f7;--dim:#8e8e93;--faint:#48484a;--line:rgba(255,255,255,.08);--field:#1c1c1e;--hi:#4d7cff;color-scheme:dark}
@@ -98,6 +98,11 @@ h2 button{color:var(--hi);font-weight:400}
 #toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;pointer-events:none;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-radius:14px;background:#1c1c1e;border:1px solid rgba(255,255,255,.1);box-shadow:0 14px 40px rgba(0,0,0,.55);transition:opacity .2s,transform .2s;z-index:30;white-space:nowrap}
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #toast button{padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.1);color:var(--fg);font-weight:600}
+body.wp .hs,body.wp .fv em,body.wp .foot select,body.wp #set{background:rgba(28,28,30,.55);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+body.wp .hl,body.wp .fv span,body.wp h2,body.wp .foot{color:var(--fg);text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.wpd{border-radius:8px!important;width:26px!important;height:26px!important}
+#wpp{padding:4px 10px;border-radius:7px;background:var(--field);color:var(--dim)}
+#wpp.on{background:var(--fg);color:#000}
 #add{display:none;gap:8px;margin-top:14px}
 #add.on{display:flex}
 #add input{flex:1;height:36px;border-radius:9px;border:1px solid var(--line);background:var(--field);padding:0 12px;outline:0;user-select:text}
@@ -127,6 +132,7 @@ h2 button{color:var(--hi);font-weight:400}
     <div id="set"></div>
   </div></div>
 </div>
+<input type="file" id="wpf" accept="image/*" hidden>
 <div id="sug" hidden></div>
 <div id="toast"></div>
 <script src="app.js"></script>
