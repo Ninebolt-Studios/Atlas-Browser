@@ -1,0 +1,236 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+
+namespace Atlas
+{
+    /// The frosted-glass look: soft wallpaper blobs behind milky, see-through panels.
+    static class Theme
+    {
+        public static readonly string[] Wallpapers = { "aurora", "dusk", "ember", "ocean", "forest", "black" };
+        public static readonly Dictionary<string, string> Accents = new Dictionary<string, string>
+        {
+            ["blue"] = "#2F6BFF", ["purple"] = "#8B6CF6", ["green"] = "#23A64A", ["orange"] = "#F08C00", ["pink"] = "#F0365A", ["white"] = "#1D1F23"
+        };
+
+        // Each blob: x, y, radius x, radius y (fractions of the window), color. Same sets as every other Atlas.
+        static readonly Dictionary<string, (string bg, (double x, double y, double rx, double ry, string c)[] blobs)> Sets =
+            new Dictionary<string, (string, (double, double, double, double, string)[])>
+        {
+            ["aurora"] = ("#DFE7EE", new[] { (.78, .08, .34, .26, "#FFFBE8"), (.10, .22, .42, .32, "#A7CBE8"), (.92, .55, .36, .30, "#86B38A"), (.08, .75, .40, .30, "#6F9F78"), (.60, 1.0, .50, .30, "#C9B49A") }),
+            ["dusk"] = ("#D9D2EA", new[] { (.78, .14, .38, .28, "#FFD6A5"), (.18, .30, .45, .35, "#B8A9E0"), (.85, .70, .40, .32, "#E6A8C8"), (.25, 1.0, .55, .35, "#7D6BB3") }),
+            ["ember"] = ("#EFD9C3", new[] { (.80, .12, .40, .30, "#FFF1C9"), (.15, .35, .45, .35, "#F2B880"), (.88, .72, .40, .32, "#E08E6D"), (.30, 1.0, .55, .35, "#B5714F") }),
+            ["ocean"] = ("#CFE2F1", new[] { (.75, .10, .40, .30, "#FFFFFF"), (.15, .25, .45, .35, "#8FC3EA"), (.90, .65, .40, .32, "#5F9FD6"), (.30, 1.0, .55, .35, "#3F7FB8") }),
+            ["forest"] = ("#D7E6D3", new[] { (.78, .10, .40, .30, "#FFFBE6"), (.12, .40, .42, .34, "#7FB07A"), (.90, .62, .38, .30, "#5E9A6B"), (.35, 1.0, .55, .38, "#3F7A4F") }),
+            ["black"] = ("#1F2227", new[] { (.20, .15, .40, .30, "#6B7280"), (.85, .60, .35, .28, "#4B5563"), (.30, .95, .50, .35, "#374151") })
+        };
+
+        public static bool IsDark(string wp) => wp == "black" || wp == "photo";
+
+        public static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
+        public static SolidColorBrush B(string hex) { var b = new SolidColorBrush(C(hex)); b.Freeze(); return b; }
+
+        /// Paints a wallpaper into a grid (bottom layer of the window). Drawn once and cached as a bitmap by WPF.
+        public static void Paint(Grid host, string wp)
+        {
+            host.Children.Clear();
+            if (wp == "photo" && File.Exists(Store.PhotoPath))
+            {
+                try
+                {
+                    var img = new BitmapImage();
+                    img.BeginInit();
+                    img.CacheOption = BitmapCacheOption.OnLoad;
+                    img.DecodePixelWidth = 1920;
+                    img.UriSource = new Uri(Store.PhotoPath);
+                    img.EndInit(); img.Freeze();
+                    host.Background = new ImageBrush(img) { Stretch = Stretch.UniformToFill };
+                    host.Children.Add(new Rectangle { Fill = B("#2E000000") });
+                    return;
+                }
+                catch { wp = "aurora"; }
+            }
+            if (!Sets.TryGetValue(wp, out var set)) set = Sets["aurora"];
+            host.Background = B(set.bg);
+            foreach (var (x, y, rx, ry, c) in set.blobs) host.Children.Add(new Rectangle { Fill = Blob(x, y, rx, ry, c) });
+            host.CacheMode = new BitmapCache();
+        }
+
+        public static Brush Swatch(string wp)
+        {
+            if (!Sets.TryGetValue(wp, out var set)) return B("#888888");
+            var g = new DrawingGroup();
+            g.Children.Add(new GeometryDrawing(B(set.bg), null, new RectangleGeometry(new Rect(0, 0, 1, 1))));
+            foreach (var (x, y, rx, ry, c) in set.blobs) g.Children.Add(new GeometryDrawing(Blob(x, y, rx, ry, c), null, new RectangleGeometry(new Rect(0, 0, 1, 1))));
+            var brush = new DrawingBrush(g) { Stretch = Stretch.Fill };
+            brush.Freeze();
+            return brush;
+        }
+
+        static Brush Blob(double x, double y, double rx, double ry, string c)
+        {
+            var col = C(c);
+            var clear = Color.FromArgb(0, col.R, col.G, col.B);
+            var b = new RadialGradientBrush { Center = new Point(x, y), GradientOrigin = new Point(x, y), RadiusX = rx, RadiusY = ry };
+            b.GradientStops.Add(new GradientStop(col, 0));
+            b.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(col.A * .45), col.R, col.G, col.B), .4));
+            b.GradientStops.Add(new GradientStop(clear, .7));
+            b.Freeze();
+            return b;
+        }
+
+        /// Colors used everywhere through DynamicResource, so a wallpaper or accent change restyles instantly.
+        public static void Apply(ResourceDictionary r, string wp, string accent)
+        {
+            var dark = IsDark(wp);
+            r["Fg"] = B(dark ? "#FFFFFF" : "#1D1F23");
+            r["Dim"] = B(dark ? "#CCFFFFFF" : "#5D636B");
+            r["Frost"] = B(dark ? "#24FFFFFF" : "#2EFFFFFF");
+            r["Frost2"] = B(dark ? "#3DFFFFFF" : "#66FFFFFF");
+            r["Rim"] = B(dark ? "#40FFFFFF" : "#D9FFFFFF");
+            r["Hover"] = B(dark ? "#1FFFFFFF" : "#14000000");
+            r["Line"] = B(dark ? "#26FFFFFF" : "#1A000000");
+            r["Solid"] = B(dark ? "#F2F4F6" : "#1D1F23");
+            r["OnSolid"] = B(dark ? "#1D1F23" : "#FFFFFF");
+            r["Accent"] = B(Accents.TryGetValue(accent ?? "", out var a) ? (accent == "white" && dark ? "#FFFFFF" : a) : Accents["blue"]);
+        }
+
+        public static ResourceDictionary Styles() => (ResourceDictionary)XamlReader.Parse(Xaml);
+
+        const string Xaml = @"
+<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+  <FontFamily x:Key='Icons'>Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+  <Style x:Key='Btn' TargetType='Button'>
+    <Setter Property='Foreground' Value='{DynamicResource Fg}'/>
+    <Setter Property='Background' Value='Transparent'/>
+    <Setter Property='BorderBrush' Value='Transparent'/>
+    <Setter Property='BorderThickness' Value='0'/>
+    <Setter Property='Padding' Value='12,0'/>
+    <Setter Property='MinHeight' Value='32'/>
+    <Setter Property='MinWidth' Value='32'/>
+    <Setter Property='FontSize' Value='13'/>
+    <Setter Property='HorizontalContentAlignment' Value='Center'/>
+    <Setter Property='Cursor' Value='Hand'/>
+    <Setter Property='FocusVisualStyle' Value='{x:Null}'/>
+    <Setter Property='Template'>
+      <Setter.Value>
+        <ControlTemplate TargetType='Button'>
+          <Grid>
+            <Border Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=10, FallbackValue=10}'/>
+            <Border x:Name='h' Background='{DynamicResource Hover}' Opacity='0' CornerRadius='{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=10, FallbackValue=10}'/>
+            <ContentPresenter Margin='{TemplateBinding Padding}' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='Center' RecognizesAccessKey='False'/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='h' Property='Opacity' Value='1'/></Trigger>
+            <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='h' Property='Opacity' Value='1'/></Trigger>
+            <Trigger Property='IsPressed' Value='True'><Setter TargetName='h' Property='Opacity' Value='1'/><Setter Property='RenderTransformOrigin' Value='.5,.5'/><Setter Property='RenderTransform'><Setter.Value><ScaleTransform ScaleX='.97' ScaleY='.97'/></Setter.Value></Setter></Trigger>
+            <Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='.35'/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key='Glass' TargetType='Button' BasedOn='{StaticResource Btn}'>
+    <Setter Property='Background' Value='{DynamicResource Frost2}'/>
+    <Setter Property='BorderBrush' Value='{DynamicResource Rim}'/>
+    <Setter Property='BorderThickness' Value='1'/>
+    <Setter Property='MinHeight' Value='44'/>
+    <Setter Property='FontSize' Value='14'/>
+    <Setter Property='FontWeight' Value='SemiBold'/>
+    <Setter Property='Tag' Value='14'/>
+  </Style>
+
+  <Style x:Key='Primary' TargetType='Button' BasedOn='{StaticResource Glass}'>
+    <Setter Property='Background' Value='{DynamicResource Solid}'/>
+    <Setter Property='Foreground' Value='{DynamicResource OnSolid}'/>
+    <Setter Property='BorderThickness' Value='0'/>
+  </Style>
+
+  <Style x:Key='Field' TargetType='TextBox'>
+    <Setter Property='Foreground' Value='{DynamicResource Fg}'/>
+    <Setter Property='CaretBrush' Value='{DynamicResource Fg}'/>
+    <Setter Property='SelectionBrush' Value='{DynamicResource Accent}'/>
+    <Setter Property='Background' Value='Transparent'/>
+    <Setter Property='BorderThickness' Value='0'/>
+    <Setter Property='FontSize' Value='14'/>
+    <Setter Property='VerticalContentAlignment' Value='Center'/>
+    <Setter Property='FocusVisualStyle' Value='{x:Null}'/>
+    <Setter Property='Template'>
+      <Setter.Value>
+        <ControlTemplate TargetType='TextBox'>
+          <ScrollViewer x:Name='PART_ContentHost' VerticalAlignment='Center' Focusable='False' HorizontalScrollBarVisibility='Hidden' VerticalScrollBarVisibility='Hidden'/>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key='Pass' TargetType='PasswordBox'>
+    <Setter Property='Foreground' Value='{DynamicResource Fg}'/>
+    <Setter Property='CaretBrush' Value='{DynamicResource Fg}'/>
+    <Setter Property='Background' Value='Transparent'/>
+    <Setter Property='BorderThickness' Value='0'/>
+    <Setter Property='FontSize' Value='14'/>
+    <Setter Property='FocusVisualStyle' Value='{x:Null}'/>
+    <Setter Property='Template'>
+      <Setter.Value>
+        <ControlTemplate TargetType='PasswordBox'>
+          <ScrollViewer x:Name='PART_ContentHost' VerticalAlignment='Center' Focusable='False' HorizontalScrollBarVisibility='Hidden' VerticalScrollBarVisibility='Hidden'/>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key='Switch' TargetType='CheckBox'>
+    <Setter Property='Cursor' Value='Hand'/>
+    <Setter Property='FocusVisualStyle' Value='{x:Null}'/>
+    <Setter Property='Template'>
+      <Setter.Value>
+        <ControlTemplate TargetType='CheckBox'>
+          <Border x:Name='t' Width='42' Height='24' CornerRadius='12' Background='{DynamicResource Line}'>
+            <Ellipse x:Name='k' Width='18' Height='18' Margin='3,0' Fill='White' HorizontalAlignment='Left'/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property='IsChecked' Value='True'>
+              <Setter TargetName='t' Property='Background' Value='{DynamicResource Accent}'/>
+              <Setter TargetName='k' Property='HorizontalAlignment' Value='Right'/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style TargetType='ToolTip'>
+    <Setter Property='Background' Value='#F21D1F23'/>
+    <Setter Property='Foreground' Value='White'/>
+    <Setter Property='BorderThickness' Value='0'/>
+    <Setter Property='Padding' Value='8,4'/>
+  </Style>
+
+  <Style TargetType='ScrollBar'>
+    <Setter Property='Width' Value='8'/>
+    <Setter Property='MinWidth' Value='8'/>
+    <Setter Property='Template'>
+      <Setter.Value>
+        <ControlTemplate TargetType='ScrollBar'>
+          <Track x:Name='PART_Track' IsDirectionReversed='True'>
+            <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'><Border CornerRadius='4' Background='{DynamicResource Line}' Margin='1'/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+          </Track>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Style.Triggers>
+      <Trigger Property='Orientation' Value='Horizontal'><Setter Property='Height' Value='0'/><Setter Property='MinHeight' Value='0'/></Trigger>
+    </Style.Triggers>
+  </Style>
+</ResourceDictionary>";
+    }
+}

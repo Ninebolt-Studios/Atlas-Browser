@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Atlas for Windows: a native WPF app on .NET Framework 4.8 (built into Windows 10 and 11) and
+       Edge WebView2 (also built in), so the download is tiny and nothing extra is installed. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <AssemblyName>Atlas</AssemblyName>
+    <RootNamespace>Atlas</RootNamespace>
+    <ApplicationIcon>atlas.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Prefer32Bit>false</Prefer32Bit>
+    <DebugType>none</DebugType>
+    <Optimize>true</Optimize>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Company>Ninebolt Studios</Company>
+    <Product>Atlas</Product>
+    <Version>1.0.0</Version>
+    <InformationalVersion>$(BuildSha)</InformationalVersion>
+    <NoWarn>CS1591;NU1701</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Web.Extensions" />
+    <EmbeddedResource Include="icon.png" LogicalName="icon.png" />
+  </ItemGroup>
+  <!-- Only the WPF part of WebView2 is used. -->
+  <Target Name="DropUnused" AfterTargets="Build">
+    <Delete Files="$(OutDir)Microsoft.Web.WebView2.WinForms.dll" />
+  </Target>
+</Project>

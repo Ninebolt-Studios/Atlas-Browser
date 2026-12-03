@@ -101,8 +101,13 @@ final class BrowserStore: ObservableObject {
         configuration.defaultWebpagePreferences.preferredContentMode = .recommended
         configuration.upgradeKnownHostsToHTTPS = true
         // Identify as Safari, so sites like Google allow signing in.
+        #if targetEnvironment(macCatalyst)
+        // On the Mac the page sees a Mac, so it gets the desktop site.
+        configuration.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15"
+        #else
         let major = UIDevice.current.systemVersion.split(separator: ".").first ?? "18"
         configuration.applicationNameForUserAgent = "Version/\(major).0 Mobile/15E148 Safari/604.1"
+        #endif
         install(on: configuration.userContentController)
         return configuration
     }

@@ -10,6 +10,7 @@ struct AtlasApp: App {
                 .environmentObject(store)
                 .tint(.atlas)
                 .preferredColorScheme(.light)
+                .onAppear(perform: MacWindow.configure)
         }
         .commands {
             BrowserCommands(store: store)
@@ -60,5 +61,18 @@ struct BrowserCommands: Commands {
     private func zoom(by step: CGFloat) {
         guard let tab = store.currentTab else { return }
         tab.setZoom(min(3, max(0.5, tab.zoom + step)))
+    }
+}
+
+/// On the Mac: a sensible minimum window size and no separate title bar, so Atlas's own bar sits on top.
+enum MacWindow {
+    static func configure() {
+        #if targetEnvironment(macCatalyst)
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            scene.sizeRestrictions?.minimumSize = CGSize(width: 560, height: 420)
+            scene.titlebar?.titleVisibility = .hidden
+            scene.titlebar?.toolbar = nil
+        }
+        #endif
     }
 }

@@ -1,12 +1,15 @@
-# Builds Atlas for Windows and Mac (Apple Silicon + Intel) and publishes them as the
-# "atlas-desktop" release. Downloads are unsigned: see the website for how to open them.
+# Builds the native Atlas apps for computers and publishes them as the "atlas-desktop" release:
+#  - Windows: C# / WPF on Edge WebView2 (both built into Windows), as a small per-user installer.
+#  - Mac: the Swift app (same code as iPhone/iPad) built natively for macOS, one .dmg for Apple Silicon and Intel.
+# Downloads are unsigned: see the website for how to open them.
 name: Build Atlas desktop
 
 on:
   push:
     branches: [main]
     paths:
-      - "desktop/**"
+      - "windows/**"
+      - "ios/**"
       - ".github/workflows/atlas-desktop.yml"
   workflow_dispatch:
 
@@ -20,61 +23,74 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
-    defaults: { run: { working-directory: desktop, shell: bash } }
+    timeout-minutes: 20
+    defaults: { run: { working-directory: windows, shell: pwsh } }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - run: npm install --no-audit --no-fund
-      - name: Stamp build id
+      - name: Build
+        run: dotnet build -c Release "-p:BuildSha=$env:GITHUB_SHA"
+      - name: Self-test (encryption + window)
         run: |
-          node -e "require('fs').writeFileSync('build.json', JSON.stringify({sha: process.env.GITHUB_SHA}))"
-      - run: npx electron-builder --win portable --x64 --publish never
-      - run: |
-          ls dist
-          mv dist/*.exe dist/Atlas-Windows.exe
+          $p = Start-Process -FilePath bin\Release\net48\Atlas.exe -ArgumentList '--selftest' -Wait -PassThru
+          Get-Content bin\Release\net48\selftest.log
+          if ($p.ExitCode -ne 0) { throw "Self-test failed ($($p.ExitCode))" }
+          Remove-Item bin\Release\net48\selftest.log
+      - name: Make the installer
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Qp installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Installer failed" }
+          Get-ChildItem dist | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
-        with: { name: atlas-windows, path: desktop/dist/Atlas-Windows.exe }
+        with: { name: atlas-windows, path: windows/dist/Atlas-Windows.exe }
 
   mac:
     runs-on: macos-15-intel
-    timeout-minutes: 45
-    defaults: { run: { working-directory: desktop } }
-    env:
-      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - run: npm install --no-audit --no-fund
-      - name: Stamp build id
+      - name: Pick Xcode
         run: |
-          node -e "require('fs').writeFileSync('build.json', JSON.stringify({sha: process.env.GITHUB_SHA}))"
-      - run: npx electron-builder --mac dir --arm64 --x64 --publish never
-      # Make each .dmg straight from a folder (Atlas.app + an Applications shortcut).
-      # This never mounts the image, so it avoids the runner's "resource busy" detach errors.
-      - run: |
-          ls dist
-          make_dmg() {
-            rm -rf stage && mkdir stage
-            cp -R "$1/Atlas.app" stage/
-            ln -s /Applications stage/Applications
-            for i in 1 2 3 4 5; do
-              hdiutil create -volname Atlas -srcfolder stage -ov -format UDZO "$2" && break
-              echo "hdiutil busy, retrying"; sleep 10
-            done
-            test -f "$2"
-          }
-          make_dmg dist/mac-arm64 dist/Atlas-Mac-AppleSilicon.dmg
-          make_dmg dist/mac dist/Atlas-Mac-Intel.dmg
-          ls -lh dist/*.dmg
+          sudo xcode-select -s /Applications/Xcode_16.4.app 2>/dev/null || sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+      - name: Build for Mac (Apple Silicon + Intel in one app)
+        run: |
+          if ! xcodebuild -project ios/Atlas.xcodeproj -scheme Atlas -configuration Release \
+              -destination 'generic/platform=macOS,variant=Mac Catalyst' -derivedDataPath build \
+              ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+              build > build.log 2>&1; then
+            grep -E "error:" -A3 build.log | head -150
+            echo "BUILD FAILED"; exit 1
+          fi
+          APP=build/Build/Products/Release-maccatalyst/Atlas.app
+          ls "$APP/Contents/MacOS"
+          lipo -info "$APP/Contents/MacOS/Atlas"
+          # Ad-hoc signature: required for Apple Silicon to run it at all.
+          codesign --force --deep --sign - "$APP"
+          codesign -dv "$APP" 2>&1 | head -5
+          du -sh "$APP"
+      - name: Make the .dmg
+        run: |
+          mkdir -p stage dist
+          cp -R build/Build/Products/Release-maccatalyst/Atlas.app stage/
+          ln -s /Applications stage/Applications
+          for i in 1 2 3 4 5; do
+            hdiutil create -volname Atlas -srcfolder stage -ov -format ULMO dist/Atlas-Mac.dmg && break
+            echo "hdiutil busy, retrying"; sleep 10
+          done
+          test -f dist/Atlas-Mac.dmg
+          # Older links on the website point at these names; it's the same universal app.
+          cp dist/Atlas-Mac.dmg dist/Atlas-Mac-AppleSilicon.dmg
+          cp dist/Atlas-Mac.dmg dist/Atlas-Mac-Intel.dmg
+          ls -lh dist
       - uses: actions/upload-artifact@v4
-        with:
-          name: atlas-mac
-          path: |
-            desktop/dist/Atlas-Mac-AppleSilicon.dmg
-            desktop/dist/Atlas-Mac-Intel.dmg
+        with: { name: atlas-mac, path: dist/*.dmg }
 
   release:
     needs: [windows, mac]
@@ -91,14 +107,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           ls -lh out || true
-          files=$(ls out/Atlas-Windows.exe out/Atlas-Mac-AppleSilicon.dmg out/Atlas-Mac-Intel.dmg 2>/dev/null || true)
-          NOTES="Atlas desktop browser. Windows: run Atlas-Windows.exe (no install needed). Mac: open the .dmg and drag Atlas to Applications (or your Desktop). First launch: System Settings > Privacy & Security > Open Anyway. Built from ${GITHUB_SHA::7}."
+          files=$(ls out/Atlas-Windows.exe out/Atlas-Mac.dmg out/Atlas-Mac-AppleSilicon.dmg out/Atlas-Mac-Intel.dmg 2>/dev/null || true)
+          NOTES="Atlas, native for Windows and Mac. Windows: run Atlas-Windows.exe to install (no admin needed; if SmartScreen appears, choose More info > Run anyway). Mac: open Atlas-Mac.dmg and drag Atlas to Applications (works on Apple Silicon and Intel). Built from ${GITHUB_SHA::7}."
           if [ "${{ needs.windows.result }}" = success ] && [ "${{ needs.mac.result }}" = success ]; then
-            # Everything built: replace the release (this also moves it to this commit for the in-app update check).
             gh release delete atlas-desktop --yes --cleanup-tag 2>/dev/null || true
             gh release create atlas-desktop $files --title "Atlas for Windows and Mac" --target "$GITHUB_SHA" --notes "$NOTES"
           elif gh release view atlas-desktop >/dev/null 2>&1; then
-            # Only part built: swap in what we have and keep the other downloads.
             gh release upload atlas-desktop $files --clobber
           else
             gh release create atlas-desktop $files --title "Atlas for Windows and Mac" --target "$GITHUB_SHA" --notes "$NOTES"
