@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><script>
+// One-time move: copies what the old web home page stored into the native app.
+var o={};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k.indexOf('atlas.')===0)o[k.slice(6)]=localStorage.getItem(k)}}catch(e){}
+AtlasMigrate.send(JSON.stringify(o));
+</script>
