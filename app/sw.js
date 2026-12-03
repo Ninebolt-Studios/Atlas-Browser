@@ -1,6 +1,6 @@
 // Atlas: opens instantly, even offline. Serves the saved copy first, then quietly updates it.
-const CACHE = 'atlas-v21';
-const SHELL = ['./', 'index.html', 'open.html', 'manifest.webmanifest', 'atlas-touch.png', 'atlas-192.png', 'atlas-512.png'];
+const CACHE = 'atlas-v22';
+const SHELL = ['./', 'index.html', 'open.html', 'manifest.webmanifest', 'atlas-touch.png', 'atlas-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
@@ -29,7 +29,9 @@ self.addEventListener('fetch', (e) => {
       if (req.mode === 'navigate' || path.endsWith('.html')) {
         const net = fetch(req.url, { cache: 'no-store', credentials: 'same-origin' }).then((res) => { if (res.ok && res.type === 'basic') cache.put(path, res.clone()); return res; });
         if (!cached) return net;
-        return Promise.race([net.catch(() => cached), new Promise((r) => setTimeout(() => r(cached), 3000))]);
+        // A server error page (500, 404 during a deploy...) shouldn't replace a good saved copy.
+        const good = net.then((res) => (res.ok ? res : cached), () => cached);
+        return Promise.race([good, new Promise((r) => setTimeout(() => r(cached), 3000))]);
       }
       const fresh = fetch(req)
         .then((res) => { if (res.ok && res.type === 'basic') cache.put(path, res.clone()); return res; })

@@ -1142,7 +1142,8 @@ namespace Atlas
                 {
                     if (!File.Exists(file))
                     {
-                        var bytes = await Http.GetByteArrayAsync("https://www.google.com/s2/favicons?sz=64&domain=" + Uri.EscapeDataString(host));
+                        // DuckDuckGo's icon service, like iOS: Google's would learn every site you open.
+                        var bytes = await Http.GetByteArrayAsync("https://icons.duckduckgo.com/ip3/" + Uri.EscapeDataString(host) + ".ico");
                         Directory.CreateDirectory(Path.GetDirectoryName(file));
                         File.WriteAllBytes(file, bytes);
                     }

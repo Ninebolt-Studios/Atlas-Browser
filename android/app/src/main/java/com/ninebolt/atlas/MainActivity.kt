@@ -1074,7 +1074,8 @@ class MainActivity : ComponentActivity() {
         work.execute {
             if (!f.exists()) runCatching {
                 f.parentFile?.mkdirs()
-                val c = URL("https://www.google.com/s2/favicons?sz=64&domain=" + URLEncoder.encode(host, "UTF-8")).openConnection() as HttpURLConnection
+                // DuckDuckGo's icon service, like iOS: Google's would learn every site you open.
+                val c = URL("https://icons.duckduckgo.com/ip3/" + URLEncoder.encode(host, "UTF-8") + ".ico").openConnection() as HttpURLConnection
                 c.connectTimeout = 8000; c.readTimeout = 8000
                 if (c.responseCode == 200) c.inputStream.use { i -> FileOutputStream(f).use { i.copyTo(it) } }
                 c.disconnect()

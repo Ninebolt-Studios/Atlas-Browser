@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-**Atlas** is a small, quiet web browser by Ninebolt Studios. The same product is built **five separate times**, once per platform, with no shared code between them:
+**Atlas** is a small, quiet web browser by Ninebolt Studios. The app is built **four separate times** (iOS/Mac, Android, Windows, web app), with no shared code between them, plus a website and a sync server:
 
 | Folder | Platform | Stack |
 |---|---|---|
@@ -31,7 +31,7 @@ There is no test suite. **CI is the build and test step** for iOS, Mac and Andro
 gh api "repos/Ninebolt-Studios/Atlas-Browser/actions/runs?head_sha=$(git rev-parse HEAD)&per_page=10" --jq '.workflow_runs[]|.name+"|"+.status+"|"+(.conclusion//"")'
 ```
 
-Workflows only run when their paths change:
+Workflows only run when their paths change (each also triggers on edits to its own workflow file, and all can be started by hand with `workflow_dispatch`):
 
 | Workflow | Triggers on | Does | Publishes release |
 |---|---|---|---|
@@ -80,7 +80,13 @@ Devices sync through end-to-end encrypted "vaults". The server only ever sees a 
 - **Accents**: `blue, purple, green, orange, pink, white`.
 
 ### Page scripts
-`ios/Atlas.swiftpm/PageScripts.swift` is the **source of truth** for the JavaScript injected into pages: `darkMode`, `keepPlaying` (background audio), `extractArticle` (reader view), the reader page HTML, `ReaderTheme` (paper/white/sepia/night) and `ReaderFont` (serif/sans/rounded). `android/.../Scripts.kt` and `windows/Scripts.cs` were **generated from it** by a small Python script that pulls out each `static let name = #"""...""""#` block. The script isn't in the repo; it was a scratch file. When you change a script, copy it to all three. In C# verbatim strings, `"` is written `""`.
+`ios/Atlas.swiftpm/PageScripts.swift` is the **source of truth** for the JavaScript injected into pages: `darkMode`, `keepPlaying` (background audio), `extractArticle` (reader view), the reader page HTML, `ReaderTheme` (paper/white/sepia/night) and `ReaderFont` (serif/sans/rounded). `android/.../Scripts.kt` and `windows/Scripts.cs` were **generated from it** by a small Python script that pulls out each `static let name = #"""...""""#` block. The script isn't in the repo; it was a scratch file. When you change a script, copy it to every platform that has it. In C# verbatim strings, `"` is written `""`.
+
+The three files don't hold the same set of scripts:
+- iOS only: `pickElementToHide` / `cancelPick` / `hiddenElementsScript` (the "hide this element" picker, saved per site in `BrowserStore.hiddenElements`).
+- Android and iOS have `keepPlaying`; Windows doesn't.
+- Windows only: `ScrollWatch` (sends the `atlas:bars:hide|show` message).
+- Android and Windows: `hideCss` / `HideCss` wraps filter-list CSS for injection.
 
 ### Ad blocking (two layers)
 1. **Built-in list**: `tools/blocklist.txt` → `python3 tools/blocklist.py` writes it between the `// BLOCKLIST START` / `// BLOCKLIST END` markers in `windows/MainWindow.cs`, `android/.../MainActivity.kt` and `ios/.../ContentBlocker.swift`. Don't edit those arrays by hand.
@@ -156,20 +162,23 @@ Devices sync through end-to-end encrypted "vaults". The server only ever sees a 
 
 The owner keeps this repo on their computer at `~/Desktop/Atlas Browser`, and that's the folder they want sessions to use.
 
-- **Start by syncing it**: run `git pull` (on `main`), so the folder has everything pushed from other sessions and the cloud. If there are local changes, commit them first or tell the owner; never throw them away.
+- **This Mac has no developer tools, and the owner doesn't want them.** Apple's Command Line Tools aren't installed, so `git`, `python3`, `make`, `clang` and similar commands pop up an "install developer tools" dialog. **Never run them here.** `gh`, `node`, `npm`, `dotnet` and `wrangler` aren't installed either. Use the built-in shell tools (`ls`, `cat`, `grep`, `sed`, `diff`, `sips`...) and Claude's file tools.
+  - The folder is **not a git checkout** (no `.git`). It's a plain copy of the repo. Don't try to set one up.
+  - So the `git push` / `gh` / `python3 tools/...` steps elsewhere in this file **don't work on this Mac**. To publish a change, the owner uploads the changed files on github.com (repo → **Add file → Upload files**, into the matching folder), or a cloud session pushes it. Every push to `main` still triggers the cloud builds.
+  - **Checking the web app here**: there's no `node`, but macOS has its own JavaScript engine. Copy the `<script>` body of `app/index.html` into a scratch file, and run a file containing `new Function(readFile("app.js"))` with `/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`. A syntax error prints; otherwise nothing does.
+  - Claude's built-in browser pane **won't drive files inside this folder** (it refuses page tools on local project files). To click through a change, check the live site after the owner uploads it.
+
+## Known issues (couldn't fix on this Mac)
+
+Fix these from a cloud session or a computer with the tools. Remove each line once it's done.
+
+- **Site icons now come from DuckDuckGo on every platform** (`icons.duckduckgo.com/ip3/<host>.ico`, as iOS already did), instead of Google's favicon service, which saw every site you opened. The Android (`loadIcon` in `MainActivity.kt`) and Windows (icon loader in `MainWindow.cs`) changes haven't been built or tried: check that `BitmapFactory` and WPF's `BitmapImage` decode the `.ico` files. If one can't, the app just shows the letter instead, so nothing breaks. Icons already cached from Google keep working.
+- **Native apps were changed without a build.** No Swift, Android or .NET toolchain here; CI is the only build. After uploading `android/` or `windows/` changes, check the GitHub Actions runs on github.com.
+- **`atlas-512.png` is 152 KB** (also the website's icon and share image). It could be about a third of that with a PNG optimizer (`oxipng`, `pngquant`), which this Mac doesn't have. The web app no longer pre-downloads it (the welcome screen uses `atlas-192.png`), but the home screen install still fetches it.
+- **The Python tools can't run here**: `tools/blocklist.py` (built-in ad block list) and `tools/make_atlas_profile.py` (`Atlas.mobileconfig`). Changes to `tools/blocklist.txt` need a cloud session to regenerate the lists in all three apps.
 - **Give results to the owner in the folder.** Anything made for them goes into the folder, and you tell them its exact path in plain words (e.g. "it's in Atlas Browser → downloads → Atlas-Windows.exe"). That includes notes, guides, exported files and fresh copies of the apps.
-- **Fresh app downloads**: once CI has built them, fetch the latest builds into the folder's `downloads/` subfolder and keep it out of git (add it to `.gitignore`).
-
-  ```bash
-  mkdir -p downloads && cd downloads
-  gh release download atlas-latest -R Ninebolt-Studios/Atlas-Browser --clobber    # Atlas.ipa
-  gh release download atlas-desktop -R Ninebolt-Studios/Atlas-Browser --clobber   # Windows .exe + Mac .dmg
-  gh release download atlas-android -R Ninebolt-Studios/Atlas-Browser --clobber   # Android .apk
-  ```
-
-  The public links also work: `https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/<release>/<file>`.
-- **When you finish, say what changed** in plain language, and list the files you put in the folder with their paths.
-- Also push code changes to `main` as usual, so the cloud builds and the website update.
+- **Fresh app downloads**: once CI has built them, put the latest builds in the folder's `downloads/` subfolder (it's already in `.gitignore`). `gh` isn't installed, so use `curl -L -o` with the public links: `https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/<release>/<file>`, e.g. `atlas-latest/Atlas.ipa`, `atlas-desktop/Atlas-Windows.exe`, `atlas-desktop/Atlas-Mac.dmg`, `atlas-android/Atlas-Android.apk`.
+- **When you finish, say what changed** in plain language, and list every file you changed or added with its path, so the owner knows exactly which files to upload to GitHub.
 
 ## Rules for working in this repo
 

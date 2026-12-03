@@ -362,7 +362,7 @@ const S={e:E[ls.g('engine')]?ls.g('engine'):'ddg',fav:oldFav?oldFav.map(f=>[f.na
 if(!Array.isArray(S.groups))S.groups=[];if(!S.groups.includes(S.group))S.group='';
 const QI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg>';
 const ico=u=>{const h=host(u);let hn='';try{hn=new URL(u).hostname}catch{}const L=(h[0]||'•').toUpperCase().replace(/[^A-Z0-9]/,'•');
-  return`<img alt="" loading="lazy" src="https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(hn)}" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='https://icons.duckduckgo.com/ip3/${encodeURIComponent(hn)}.ico'}else this.replaceWith(document.createTextNode('${L}'))">`};
+  return`<img alt="" loading="lazy" src="https://icons.duckduckgo.com/ip3/${encodeURIComponent(hn)}.ico" onerror="this.replaceWith(document.createTextNode('${L}'))">`};
 const WP={live:'radial-gradient(36% 28% at 25% 35%,#a7c4f0 0%,transparent 72%),radial-gradient(32% 26% at 80% 62%,#b49be8 0%,transparent 70%),radial-gradient(40% 26% at 60% 95%,#f2a9c4 0%,transparent 72%),#dce4f0',
   sunset:'radial-gradient(40% 30% at 80% 10%,#ffe9a8 0%,transparent 70%),radial-gradient(45% 35% at 15% 30%,#f59e8b 0%,transparent 72%),radial-gradient(40% 32% at 90% 65%,#e2779a 0%,transparent 70%),radial-gradient(55% 35% at 30% 100%,#8e6bbf 0%,transparent 72%),#f6d7c3',
   rose:'radial-gradient(40% 30% at 80% 10%,#fff4f6 0%,transparent 70%),radial-gradient(45% 35% at 15% 30%,#f2b5c6 0%,transparent 72%),radial-gradient(40% 32% at 90% 65%,#d98ba5 0%,transparent 70%),radial-gradient(55% 35% at 30% 100%,#b76e8c 0%,transparent 72%),#f3dce3',
@@ -508,7 +508,7 @@ $('set').onclick=e=>{const o=e.target.closest('[data-o2]');
   if(en||k){settings();render();changed()}};
 $('reset').onclick=()=>{if(!confirm('Reset Atlas? This removes your tabs, favorites, history and settings from this device. (Your cloud sync and backups are not deleted.)'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('kite.')).forEach(k=>localStorage.removeItem(k))}catch{}location.replace('./')};
-$('ch').onclick=()=>{S.hist=[];ls.s('recent',[]);$('ch').lastChild.textContent='Cleared'};
+$('ch').onclick=()=>{if(!confirm('Clear your history on this device?'))return;S.hist=[];ls.s('recent',[]);changed();$('ch').lastChild.textContent='Cleared'};
 $('stb').onclick=$('eb').onclick=()=>sheet('set');
 $('pb').onclick=()=>{S.p=!S.p;ls.s('private',S.p);if(!S.p)S.pt=[];render()};
 const norm=v=>{v=v.trim();if(!v||/\s/.test(v))return null;try{const u=new URL(/^https?:/i.test(v)?v:'https://'+v);return u.hostname.includes('.')?u.href:null}catch{return null}};
@@ -633,7 +633,7 @@ addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'
 // ---------- First-run setup ----------
 let step=0;
 function setupPage(){const dots='<div class="dots">'+[1,2,3].map(i=>`<i class="${i===step?'on':''}"></i>`).join('')+'</div>';let h='';
-  if(step===0)h=`<img class="lg" src="atlas-512.png" alt=""><h1>Welcome to Atlas</h1><p>A small, quiet browser. Start fresh, or pick up where you left off on any of your devices.</p></div>
+  if(step===0)h=`<img class="lg" src="atlas-192.png" alt=""><h1>Welcome to Atlas</h1><p>A small, quiet browser. Start fresh, or pick up where you left off on any of your devices.</p></div>
     <div class="ft" style="flex-direction:column"><button class="w" data-go="1">Start fresh</button><button data-go="load">Continue from a save</button></div><button class="lnk" data-go="restore">Use a backup file instead</button>`;
   if(step==='load')h=`<h1>Continue from a save</h1><p>Type the save name and password you picked on your other device.</p>
     <input class="f" id="svn" placeholder="Save name" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username">
@@ -724,7 +724,8 @@ $('fmD').onclick=()=>{if(fmI<0||!S.fav[fmI])return;S.fav.splice(fmI,1);favSave()
 
 // ---------- Atlas 2: clock and grouped settings ----------
 (function(){const t=$('ckT'),d=$('ckD');function tick(){const n=new Date();t.textContent=n.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M$/i,'');d.textContent=n.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})}
-  tick();setInterval(tick,15000);
+  // Tick right when the minute changes, so the clock is never up to 15 seconds behind.
+  (function loop(){tick();setTimeout(loop,60000-Date.now()%60000+50)})();
   // Settings rows sit in rounded glass groups, like iOS.
   document.querySelectorAll('.sh').forEach(sh=>{let g=null;[...sh.children].forEach(el=>{if(el.classList.contains('o2')){if(!g){g=document.createElement('div');g.className='grp';el.before(g)}g.append(el)}else g=null})})})();
 if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;let rl=0;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=1;location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}
