@@ -60,9 +60,12 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         webView.isFindInteractionEnabled = true
         webView.backgroundColor = .systemBackground
 
+        // Pull to refresh is iPhone/iPad only: macOS refuses UIRefreshControl and closes the app.
+        #if !targetEnvironment(macCatalyst)
         let refresh = UIRefreshControl()
         refresh.addTarget(self, action: #selector(pulledToRefresh(_:)), for: .valueChanged)
         webView.scrollView.refreshControl = refresh
+        #endif
 
         scrollObserver = webView.scrollView.observe(\.contentOffset, options: [.new]) { [weak self] scrollView, _ in
             MainActor.assumeIsolated { self?.scrolled(scrollView) }

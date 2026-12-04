@@ -141,19 +141,13 @@ jobs:
             sudo log show --start "$START" --style compact --predicate 'process == "Atlas" OR eventMessage CONTAINS[c] "atlas" OR process == "amfid" OR process == "runningboardd" OR process == "launchd"' 2>/dev/null | grep -iv "^.*Df.*debug" | grep -i "atlas\|amfi\|kill\|exit\|termin\|deny\|crash\|error" | tail -80
             return 1
           }
-          A=0; B=0; C=0
-          try "open normally" "open -W /Applications/Atlas.app" || A=1
-          try "run the binary" "/Applications/Atlas.app/Contents/MacOS/Atlas" || B=1
-          rm -rf /Applications/Atlas.app/Contents/PlugIns
-          codesign --force --sign - /Applications/Atlas.app
-          try "open without widget" "open -W /Applications/Atlas.app" || C=1
-          echo "SUMMARY normal=$A binary=$B nowidget=$C (0 = works)"
-          [ $A = 0 ]
+          try "open normally" "open -W /Applications/Atlas.app"
 
   release:
-    needs: [windows, mac]
-    # Publish whatever built, so a slow or failed Mac build never holds back Windows.
-    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.windows.result == 'success' || needs.mac.result == 'success') }}
+    needs: [windows, mac, mac-open-test]
+    # Publish whatever works, so a slow or failed Mac build never holds back Windows.
+    # The Mac app is only published if it stayed open on a real Apple Silicon Mac.
+    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.windows.result == 'success' || needs.mac-open-test.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -165,9 +159,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           ls -lh out || true
+          [ "${{ needs.windows.result }}" = success ] || rm -f out/Atlas-Windows.exe
+          [ "${{ needs.mac-open-test.result }}" = success ] || rm -f out/*.dmg
           files=$(ls out/Atlas-Windows.exe out/Atlas-Mac.dmg out/Atlas-Mac-AppleSilicon.dmg out/Atlas-Mac-Intel.dmg 2>/dev/null || true)
           NOTES="Atlas, native for Windows and Mac. Windows: run Atlas-Windows.exe to install (no admin needed; if SmartScreen appears, choose More info > Run anyway). Mac: open Atlas-Mac.dmg and drag Atlas to Applications (works on Apple Silicon and Intel). Built from ${GITHUB_SHA::7}."
-          if [ "${{ needs.windows.result }}" = success ] && [ "${{ needs.mac.result }}" = success ]; then
+          if [ "${{ needs.windows.result }}" = success ] && [ "${{ needs.mac-open-test.result }}" = success ]; then
             gh release delete atlas-desktop --yes --cleanup-tag 2>/dev/null || true
             gh release create atlas-desktop $files --title "Atlas for Windows and Mac" --target "$GITHUB_SHA" --notes "$NOTES"
           elif gh release view atlas-desktop >/dev/null 2>&1; then
