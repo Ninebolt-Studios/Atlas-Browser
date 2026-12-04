@@ -75,6 +75,23 @@ jobs:
           codesign --force --deep --sign - "$APP"
           codesign -dv "$APP" 2>&1 | head -5
           du -sh "$APP"
+      - name: Launch test (the app must still be running after 20 seconds)
+        run: |
+          APP="$PWD/build/Build/Products/Release-maccatalyst/Atlas.app"
+          plutil -p "$APP/Contents/Info.plist" | head -60
+          codesign -d --entitlements - "$APP" 2>&1 | head -20 || true
+          rm -rf ~/Library/Logs/DiagnosticReports/Atlas* || true
+          "$APP/Contents/MacOS/Atlas" > launch.log 2>&1 &
+          PID=$!
+          sleep 20
+          if kill -0 $PID 2>/dev/null; then
+            echo "Atlas is running"; kill $PID
+          else
+            wait $PID; echo "Atlas exited with code $?"
+            echo "---- output"; tail -80 launch.log
+            echo "---- crash report"; for f in ~/Library/Logs/DiagnosticReports/Atlas*; do head -150 "$f"; done
+            exit 1
+          fi
       - name: Make the .dmg
         run: |
           mkdir -p stage dist
