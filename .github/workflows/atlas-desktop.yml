@@ -109,6 +109,34 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: atlas-mac, path: dist/*.dmg }
 
+  # Opens the finished .dmg the way people do (on an Apple Silicon Mac, through Finder/LaunchServices).
+  mac-open-test:
+    needs: mac
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: atlas-mac, path: dmg }
+      - name: Install from the .dmg and open it
+        run: |
+          uname -m; sw_vers
+          hdiutil attach dmg/Atlas-Mac.dmg -nobrowse -mountpoint /Volumes/Atlas
+          cp -R /Volumes/Atlas/Atlas.app /Applications/
+          hdiutil detach /Volumes/Atlas
+          # Like a download from the internet, then the command from the website.
+          xattr -w com.apple.quarantine "0081;00000000;Safari;" /Applications/Atlas.app
+          xattr -cr /Applications/Atlas.app
+          codesign --verify --deep --strict --verbose=2 /Applications/Atlas.app || true
+          rm -rf ~/Library/Logs/DiagnosticReports/Atlas* || true
+          START=$(date '+%Y-%m-%d %H:%M:%S')
+          open /Applications/Atlas.app || true
+          sleep 25
+          if pgrep -x Atlas >/dev/null; then echo "Atlas is running"; pkill -x Atlas; exit 0; fi
+          echo "ATLAS DID NOT STAY OPEN"
+          for f in ~/Library/Logs/DiagnosticReports/Atlas*; do echo "---- $f"; head -200 "$f"; done
+          log show --start "$START" --style compact --predicate 'process == "Atlas" OR eventMessage CONTAINS[c] "Atlas"' 2>/dev/null | grep -iv "debug" | tail -120
+          exit 1
+
   release:
     needs: [windows, mac]
     # Publish whatever built, so a slow or failed Mac build never holds back Windows.
