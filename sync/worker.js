@@ -23,6 +23,15 @@ export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
     const url = new URL(req.url);
+    // Google search hop for the iPhone web app: a server redirect keeps iOS from handing the
+    // search to the Google app. Only Google search pages are allowed (no open redirect).
+    if (url.pathname === '/go') {
+      let to;
+      try { to = new URL(url.searchParams.get('u') || ''); } catch { to = null; }
+      if (!to || to.protocol !== 'https:' || !/^(www\.)?google\.[a-z.]{2,12}$/i.test(to.hostname) || to.pathname !== '/search')
+        return new Response('Not allowed', { status: 400 });
+      return new Response(null, { status: 302, headers: { Location: to.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+    }
     if (url.pathname === '/' || url.pathname === '/health') return json(req, { ok: true, service: 'atlas-sync' });
 
     const m = url.pathname.match(/^\/v1\/vault\/([0-9a-f]{64})$/);
