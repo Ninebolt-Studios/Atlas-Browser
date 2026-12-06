@@ -1,6 +1,6 @@
 {
-  "name": "Atlas",
-  "short_name": "Atlas",
+  "name": "Wick",
+  "short_name": "Wick",
   "description": "A small, quiet search browser.",
   "start_url": "./",
   "scope": "./",

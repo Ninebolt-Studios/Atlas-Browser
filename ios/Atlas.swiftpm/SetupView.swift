@@ -53,7 +53,7 @@ struct SetupView: View {
                 .foregroundStyle(Color.atlas)
                 .frame(width: 68, height: 68)
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            title("Welcome to Atlas")
+            title("Welcome to Wick")
             detail("A small, fast browser. Want to start fresh, or pick up where you left off on another device?")
             primary("Start Fresh") { go(.engine) }
             secondary("Continue from a Save") { go(.load) }
@@ -299,7 +299,7 @@ struct AutoSaveSection: View {
         } footer: {
             Text(saves.isOn
                  ? "Everything saves by itself. On another device, choose Continue from a save and type your save name and password."
-                 : "Pick a save name and a password. Atlas saves your tabs, favorites and settings by itself, encrypted so only your password opens them.")
+                 : "Pick a save name and a password. Wick saves your tabs, favorites and settings by itself, encrypted so only your password opens them.")
         }
         .confirmationDialog("Turn off auto-save on this device? Your stuff stays here and in your save.", isPresented: $confirmOff, titleVisibility: .visible) {
             Button("Turn Off", role: .destructive) { saves.turnOff() }

@@ -1042,7 +1042,7 @@ class MainActivity : ComponentActivity() {
         } else {
             homeCol.addView(row("Make a save", "Pick a save name and a password") { svMode = "make"; renderHome() })
             homeCol.addView(row("Continue from a save", "Use the name and password from your other device") { svMode = "have"; renderHome() })
-            homeCol.addView(text("Atlas saves your tabs, favorites and settings by itself, encrypted. Type the same name and password on your iPhone, iPad, Mac or PC to continue there.", 13f, dim = true).apply { setPadding(dp(4), dp(4), dp(4), 0) })
+            homeCol.addView(text("Wick saves your tabs, favorites and settings by itself, encrypted. Type the same name and password on your iPhone, iPad, Mac or PC to continue there.", 13f, dim = true).apply { setPadding(dp(4), dp(4), dp(4), 0) })
         }
     }
 
@@ -1141,7 +1141,7 @@ class MainActivity : ComponentActivity() {
         when (setupStep) {
             "0" -> {
                 c.addView(ImageView(this).apply { setImageResource(R.mipmap.ic_launcher) }, LinearLayout.LayoutParams(dp(64), dp(64)).apply { bottomMargin = dp(8) })
-                h1("Welcome to Atlas")
+                h1("Welcome to Wick")
                 p("A small, fast browser. Want to start fresh, or pick up where you left off on another device?")
                 c.addView(button("Start fresh", primary = true) { setupStep = "1"; setupPage() })
                 c.addView(button("Continue from a save") { setupStep = "load"; setupPage() })
@@ -1850,7 +1850,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showBlockLists() {
-        val status = if (Filters.count == 0) "Not downloaded yet. Atlas uses its small built-in list until then."
+        val status = if (Filters.count == 0) "Not downloaded yet. Wick uses its small built-in list until then."
             else "${"%,d".format(Filters.count)} rules · updated " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(Filters.updatedAt))
         dialog().setTitle("EasyList + EasyPrivacy")
             .setMessage("The same lists uBlock Origin uses: tens of thousands of ad, tracker and annoyance rules. They update by themselves once a week.\n\n$status")

@@ -14,7 +14,7 @@ struct AtlasSearchWidget: Widget {
         StaticConfiguration(kind: "AtlasSearch", provider: Provider()) { _ in
             WidgetView()
         }
-        .configurationDisplayName("Atlas")
+        .configurationDisplayName("Wick")
         .description("Search the web, or open a new or private tab.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
     }
@@ -55,7 +55,7 @@ struct WidgetView: View {
         case .accessoryRectangular:
             HStack {
                 Image(systemName: "magnifyingglass")
-                Text("Search Atlas").font(.headline)
+                Text("Search Wick").font(.headline)
             }
             .widgetURL(link.search)
         case .systemMedium:
@@ -73,7 +73,7 @@ struct WidgetView: View {
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(blue)
                 Spacer()
-                Text("Atlas").font(.headline).foregroundStyle(.primary)
+                Text("Wick").font(.headline).foregroundStyle(.primary)
                 searchBar
             }
             .widgetURL(link.search)

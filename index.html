@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Atlas — a small, fast browser for iPhone, iPad, Android, Mac and Windows</title>
-<meta name="description" content="Atlas is a small, fast, private browser for iPhone, iPad, Android, Mac and Windows. Tabs, favorites, private mode and wallpapers. No App Store needed.">
-<meta name="theme-color" content="#ffffff">
-<meta property="og:title" content="Atlas — a quiet browser for iPhone and iPad">
+<title>Wick — a small, fast, private browser for iPhone, iPad, Android, Mac and Windows</title>
+<meta name="description" content="Wick is a small, fast, private browser for iPhone, iPad, Android, Mac and Windows. Tabs, favorites, private mode and wallpapers. No App Store needed.">
+<meta name="theme-color" content="#0a0807">
+<meta property="og:title" content="Wick — a quiet browser for iPhone and iPad">
 <meta property="og:description" content="Small, fast and private. Tabs, favorites, private mode and wallpapers.">
 <meta property="og:image" content="app/atlas-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,15 +14,15 @@
 <link rel="icon" type="image/png" href="atlas-192.png?v=3">
 <link rel="apple-touch-icon" href="atlas-touch.png?v=3">
 <style>
-/* Atlas site: minimal, black on white, fine map contour lines, the search box as the hero. */
-:root{--bg:#fff;--fg:#0a0a0a;--dim:#5f6368;--faint:#8a8f94;--line:#e8e8e8;--rule:#0a0a0a;--card:#fff;--hi:#0a0a0a;--soft:#f6f6f6;color-scheme:light}
+/* Wick site: dark page, one small ball of light travels down with you and lights each part as you reach it. */
+:root{--bg:#0a0807;--fg:#f1ebe3;--dim:#a39a90;--faint:#7a7169;--line:#241e1a;--card:#120e0c;--hi:#ffb547;--fire:#ff8a1f;--soft:#1a1411;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--fg)}
-body{font:17px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+body{font:17px/1.6 Inter,-apple-system,BlinkMacSystemFont,"Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
 a{color:inherit}
 b{font-weight:600}
 .wrap{max-width:1120px;margin:0 auto;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
-nav{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line)}
+nav{position:sticky;top:0;z-index:6;background:rgba(10,8,7,.92);border-bottom:1px solid var(--line)}
 nav .wrap{display:flex;align-items:center;height:60px;gap:6px}
 nav img{width:26px;height:26px;border-radius:7px;margin-right:4px}
 nav b{font-size:18px;font-weight:700;letter-spacing:-.03em}
@@ -30,102 +30,112 @@ nav .sp{flex:1}
 nav a.l{color:var(--dim);text-decoration:none;font-size:15px;padding:6px 10px}
 nav a.l:hover{color:var(--fg)}
 @media(max-width:640px){nav a.l{display:none}}
-.btn{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 20px;border-radius:10px;background:var(--fg);color:#fff;font-weight:600;font-size:16px;text-decoration:none;white-space:nowrap;border:1px solid var(--fg)}
-.btn.ghost{background:#fff;color:var(--fg);border-color:#d6d6d6}
+.btn{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 20px;border-radius:10px;background:var(--fg);color:var(--bg);font-weight:600;font-size:16px;text-decoration:none;white-space:nowrap;border:1px solid var(--fg)}
+.btn.ghost{background:transparent;color:var(--fg);border-color:#3a322c}
 .btn.sm{height:36px;padding:0 14px;font-size:14px;border-radius:8px}
-.btn:hover{opacity:.86}
-.hero{position:relative;overflow:hidden;padding:84px 0 0;border-bottom:1px solid var(--line)}
-.topo{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.topo path{fill:none;stroke:#0a0a0a;stroke-opacity:.11;stroke-width:1;vector-effect:non-scaling-stroke}
-.hero .wrap{position:relative}
-.co{display:block;color:var(--faint);font-size:14px;font-variant-numeric:tabular-nums;margin-bottom:14px}
-h1{font-size:clamp(40px,7vw,76px);line-height:1;letter-spacing:-.05em;margin:0 0 30px;max-width:820px;font-weight:700}
-.sb{display:flex;width:min(680px,100%);background:#fff;border:1.5px solid var(--fg);border-radius:14px;overflow:hidden}
-.sb input{flex:1;min-width:0;border:0;padding:0 20px;height:62px;font:500 18px Inter,system-ui,sans-serif;color:var(--fg);background:#fff;outline:0;border-radius:0;-webkit-appearance:none}
-.sb input::placeholder{color:#9a9a9a}
-.sb button{border:0;background:var(--fg);color:#fff;font:600 16px Inter,system-ui,sans-serif;padding:0 26px;cursor:pointer}
-.lede{color:var(--dim);font-size:clamp(17px,2vw,19px);max-width:640px;margin:20px 0 40px}
+.btn:hover{opacity:.88}
+/* the light */
+#orb{position:fixed;left:0;top:0;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;z-index:1;pointer-events:none;background:radial-gradient(circle,#fff 0,#fff4cf 35%,#ffc24a 70%,#ff8a1f 100%);box-shadow:0 0 18px 6px rgba(255,190,90,.55),0 0 80px 30px rgba(255,138,31,.22),0 0 220px 90px rgba(255,138,31,.08);will-change:transform}
+.dimmed{opacity:.32;transition:opacity .7s ease}
+.dimmed.lit{opacity:1}
+main,header,section,footer{position:relative;z-index:2}
+.hero{padding:96px 0 0;border-bottom:1px solid var(--line)}
+.flame{width:84px;height:84px;border-radius:20px;display:block;margin-bottom:28px;box-shadow:0 0 60px rgba(255,138,31,.25)}
+h1{font-size:clamp(40px,7vw,78px);line-height:1;letter-spacing:-.05em;margin:0 0 22px;max-width:860px;font-weight:700}
+.lede{color:var(--dim);font-size:clamp(17px,2vw,20px);max-width:660px;margin:0 0 34px}
 .lede b{color:var(--fg)}
-.get{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:#fff}
+.sb{display:flex;width:min(680px,100%);background:#120e0c;border:1px solid #4a3d33;border-radius:14px;overflow:hidden;margin-bottom:36px}
+.sb:focus-within{border-color:var(--hi);box-shadow:0 0 0 4px rgba(255,181,71,.12)}
+.sb input{flex:1;min-width:0;border:0;padding:0 20px;height:60px;font:500 18px Inter,system-ui,sans-serif;color:var(--fg);background:transparent;outline:0;border-radius:0;-webkit-appearance:none}
+.sb input::placeholder{color:#7d7368}
+.sb button{border:0;background:var(--hi);color:#1a0f05;font:600 16px Inter,system-ui,sans-serif;padding:0 24px;cursor:pointer}
+.get{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;border:1px solid #3a302a;border-radius:12px;overflow:hidden;background:var(--card)}
 @media(max-width:1000px){.get{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.get{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.get{grid-template-columns:1fr}}
-.g{display:flex;align-items:center;gap:12px;padding:16px;background:#fff;text-decoration:none;box-shadow:-1px 0 0 var(--line),0 -1px 0 var(--line);transition:background .15s}
+.g{display:flex;align-items:center;gap:12px;padding:16px;text-decoration:none;box-shadow:-1px 0 0 var(--line),0 -1px 0 var(--line);transition:background .15s}
 .g:hover{background:var(--soft)}
 .g svg{width:24px;height:24px;flex:none}
 .g span{display:flex;flex-direction:column;min-width:0}
 .g b{font-size:15px;line-height:1.25}
 .g small{color:var(--dim);font-size:12.5px;line-height:1.3}
-.g.rec{background:var(--fg);color:#fff}
-.g.rec small{color:#b9b9b9}
-.g .best{display:block;font-style:normal;font-size:12px;font-weight:600;color:#fff;opacity:.7;margin-bottom:1px;white-space:nowrap}
+.g.rec{background:var(--hi);color:#1a0f05}
+.g.rec small{color:#5a3a12}
+.g .best{display:block;font-style:normal;font-size:12px;font-weight:600;color:#5a3a12;margin-bottom:1px;white-space:nowrap}
 .note{color:var(--faint);font-size:14px;margin:14px 0 0}
 .note a{color:var(--dim)}
 .shots{display:flex;justify-content:center;align-items:flex-end;gap:28px;margin:64px auto 0}
-.phone{width:min(290px,62vw);border:1.5px solid var(--fg);border-bottom:0;border-radius:40px 40px 0 0;padding:10px 10px 0;background:#fff}
+.phone{width:min(290px,62vw);border:1px solid #3a302a;border-bottom:0;border-radius:40px 40px 0 0;padding:10px 10px 0;background:#15110e}
 .phone img,.tablet img{display:block;width:100%;height:auto}
 .phone img{border-radius:31px 31px 0 0;max-height:460px;object-fit:cover;object-position:top}
-.tablet{width:min(600px,100%);border:1.5px solid var(--fg);border-bottom:0;border-radius:24px 24px 0 0;padding:11px 11px 0;background:#fff}
+.tablet{width:min(600px,100%);border:1px solid #3a302a;border-bottom:0;border-radius:24px 24px 0 0;padding:11px 11px 0;background:#15110e}
 .tablet img{border-radius:14px 14px 0 0;max-height:400px;object-fit:cover;object-position:top}
 @media(max-width:760px){.tablet{display:none}}
-section{padding:104px 0 0}
-h2{font-size:clamp(30px,4.4vw,46px);letter-spacing:-.045em;line-height:1.05;margin:0 0 12px;font-weight:700}
-.sub{color:var(--dim);max-width:600px;margin:0 0 40px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));border-top:1px solid var(--rule)}
+section{padding:110px 0 0}
+h2{font-size:clamp(30px,4.4vw,48px);letter-spacing:-.045em;line-height:1.05;margin:0 0 12px;font-weight:700}
+.sub{color:var(--dim);max-width:620px;margin:0 0 40px}
+.deal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:1px solid #3a302a}
+@media(max-width:820px){.deal{grid-template-columns:1fr}}
+.deal div{padding:26px 26px 30px 0;border-bottom:1px solid var(--line)}
+.deal b{display:block;font-size:20px;letter-spacing:-.025em;margin-bottom:6px;color:var(--hi)}
+.deal p{margin:0;color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));border-top:1px solid #3a302a}
 .f{padding:26px 24px 28px 0;border-bottom:1px solid var(--line)}
-.f svg{width:22px;height:22px;color:var(--fg);margin-bottom:12px}
+.f svg{width:22px;height:22px;color:var(--hi);margin-bottom:12px}
 .f b{display:block;font-size:17px;margin-bottom:5px;letter-spacing:-.015em}
 .f p{margin:0;color:var(--dim);font-size:15.5px;max-width:34em}
 .ver{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:16px}
-.card{background:#fff;border:1px solid #dcdcdc;border-radius:14px;padding:28px 26px}
-.card .tag{display:inline-block;font-size:13px;font-weight:600;color:var(--dim);margin-bottom:10px}
+.card{background:var(--card);border:1px solid #2e2621;border-radius:14px;padding:28px 26px}
+.card .tag{display:inline-block;font-size:13px;font-weight:600;color:var(--hi);margin-bottom:10px}
 .card h3{font-size:24px;margin:0 0 8px;letter-spacing:-.03em}
 .card > p{color:var(--dim);margin:0 0 18px;font-size:15.5px}
 .card ul{list-style:none;padding:0;margin:0 0 22px}
 .card ul li{padding:9px 0;border-top:1px solid var(--line);font-size:15.5px;display:flex;gap:10px}
-.card ul li::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--fg);margin-top:10px;flex:none}
+.card ul li::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--hi);margin-top:10px;flex:none}
 ol.steps{counter-reset:s;list-style:none;padding:0;margin:0 0 22px}
 ol.steps li{counter-increment:s;position:relative;padding:10px 0 10px 36px;border-top:1px solid var(--line);font-size:15.5px}
-ol.steps li::before{content:counter(s);position:absolute;left:0;top:11px;width:23px;height:23px;border-radius:50%;border:1px solid var(--fg);font-size:12.5px;font-weight:600;display:grid;place-items:center}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:11px;width:23px;height:23px;border-radius:50%;border:1px solid #5a4a3e;font-size:12.5px;font-weight:600;display:grid;place-items:center}
 .small{color:var(--faint);font-size:14px;margin:14px 0 0}
 .small a,.note a{color:var(--fg)}
-.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));border-top:1px solid var(--rule)}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));border-top:1px solid #3a302a}
 .stat div{padding:22px 0}
 .stat div b{display:block;font-size:40px;letter-spacing:-.05em;font-weight:700;line-height:1.1}
 .stat div span{color:var(--dim);font-size:15px}
 .cmd{display:flex;gap:8px;align-items:stretch;margin:8px 0 0}
-.cmd code{flex:1;min-width:0;padding:9px 11px;border-radius:8px;background:var(--soft);border:1px solid var(--line);font-size:12px;line-height:1.45;word-break:break-all;user-select:all;color:var(--fg)}
-.cmd .cp{flex:none;align-self:flex-start;height:38px;border:0;border-radius:8px;padding:0 14px;background:var(--fg);color:#fff;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.cmd code{flex:1;min-width:0;padding:9px 11px;border-radius:8px;background:#1a1411;border:1px solid var(--line);font-size:12px;line-height:1.45;word-break:break-all;user-select:all;color:var(--fg)}
+.cmd .cp{flex:none;align-self:flex-start;height:38px;border:0;border-radius:8px;padding:0 14px;background:var(--fg);color:var(--bg);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
 .if{font-size:15px;margin:14px 0 0}
 .tut{margin:8px 0 0;border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14.5px}
-.tut summary{cursor:pointer;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.tut summary{cursor:pointer;font-weight:600;color:var(--hi)}
 .tut ol{margin:10px 0 2px;padding-left:20px}.tut li{margin:5px 0}
-#how{border:1.5px solid var(--fg);border-radius:16px;background:#fff;color:var(--fg);padding:0;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 40px)}
-#how::backdrop{background:rgba(255,255,255,.75)}
+#how{border:1px solid #3a302a;border-radius:16px;background:#14100d;color:var(--fg);padding:0;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 40px)}
+#how::backdrop{background:rgba(0,0,0,.7)}
 #how .in{padding:26px 24px 22px}
 #how h3{font-size:22px;letter-spacing:-.03em;margin:0 0 4px}
 #how .lead{color:var(--dim);font-size:14.5px;margin:0 0 16px}
-#how .x{position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--fg);font-size:18px;cursor:pointer}
-#how .ok{display:block;width:100%;margin-top:18px;height:46px;border-radius:10px;border:0;background:var(--fg);color:#fff;font:inherit;font-weight:600;cursor:pointer}
-footer{margin-top:110px;border-top:1px solid var(--line);padding:30px 0 50px;color:var(--dim);font-size:14px}
+#how .x{position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:#1d1814;color:var(--fg);font-size:18px;cursor:pointer}
+#how .ok{display:block;width:100%;margin-top:18px;height:46px;border-radius:10px;border:0;background:var(--hi);color:#1a0f05;font:inherit;font-weight:600;cursor:pointer}
+footer{margin-top:120px;border-top:1px solid var(--line);padding:30px 0 50px;color:var(--dim);font-size:14px}
 footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 footer .sp{flex:1}
 footer a{color:var(--dim)!important}
-@media(max-width:600px){.hero{padding-top:44px}h1{margin-bottom:22px}.sb input{height:56px;font-size:17px;padding:0 14px}.sb button{padding:0 18px}section{padding-top:76px}}
+@media(max-width:600px){.hero{padding-top:48px}.flame{width:64px;height:64px;border-radius:15px;margin-bottom:20px}.sb input{height:56px;font-size:17px;padding:0 14px}.sb button{padding:0 18px}section{padding-top:80px}}
+@media(prefers-reduced-motion:reduce){.dimmed{opacity:1;transition:none}}
 </style>
 </head>
 <body>
 <nav><div class="wrap">
-  <img src="atlas-192.png" alt=""><b>Atlas</b><span class="sp"></span>
+  <img src="atlas-192.png" alt=""><b>Wick</b><span class="sp"></span>
   <a class="l" href="#features">Features</a><a class="l" href="#get">iPhone &amp; iPad</a><a class="l" href="#help">Help</a>
   <a class="btn sm" href="#download">Download</a>
 </div></nav>
 
-<header class="hero"><svg class="topo" id="topo" aria-hidden="true"></svg><div class="wrap">
-  <span class="co">51.48&deg; N &nbsp;0.00&deg; E</span>
-  <h1>Find your way around the web.</h1>
+<div id="orb" aria-hidden="true"></div>
+<header class="hero"><div class="wrap">
+  <img class="flame" src="atlas-512.png" alt="Wick icon">
+  <h1>A little light in a dark industry.</h1>
+  <p class="lede">A lot of the web runs on watching what you do and selling it to advertisers. <b>Wick doesn't.</b> It's a small, fast, private browser for iPhone, iPad, Android, Mac and Windows, and it's free.</p>
   <form class="sb" id="sb" action="https://duckduckgo.com/" method="get" target="_blank" rel="noopener"><input name="q" id="sq" placeholder="Search or type a website" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search the web"><button type="submit">Search</button></form>
-  <p class="lede">That's the whole idea. Atlas is a small, fast, private browser for <b>iPhone</b>, <b>iPad</b>, <b>Android</b>, <b>Mac</b> and <b>Windows</b>: a search bar, your tabs, your favorites, and a save that follows you to every device.</p>
   <div class="get" id="download">
     <a class="g" id="g-ios" href="Atlas.mobileconfig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg><span><b>iPhone &amp; iPad</b><small>Install · open in Safari</small></span></a>
     <a class="g" id="g-ipa" href="https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-latest/Atlas.ipa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg><span><b>iPhone &amp; iPad app</b><small>.ipa · install with Sideloadly · 2 MB</small></span></a>
@@ -135,12 +145,22 @@ footer a{color:var(--dim)!important}
   </div>
   <p class="note">Free · No App Store · No admin password · <a href="#help">Help opening it</a> · <a href="app/">Try it in your browser</a></p>
   <div class="shots">
-    <div class="phone"><img src="shot-phone.jpg" alt="Atlas on iPhone with tabs and favorites" width="780" height="1688"></div>
-    <div class="tablet"><img src="shot-ipad.jpg" alt="Atlas on iPad" width="1600" height="1145"></div>
+    <div class="phone"><img src="shot-phone.jpg" alt="Wick on iPhone with tabs and favorites" width="780" height="1688"></div>
+    <div class="tablet"><img src="shot-ipad.jpg" alt="Wick on iPad" width="1600" height="1145"></div>
   </div>
 </div></header>
 
-<section id="features"><div class="wrap">
+<section id="deal" class="dimmed"><div class="wrap">
+  <h2>Here's the deal.</h2>
+  <p class="sub">No fine print. This is how Wick treats you.</p>
+  <div class="deal">
+    <div><b>Nothing sold</b><p>Wick has no ads and no tracking of its own. We don't collect what you search or where you go, so there's nothing to sell.</p></div>
+    <div><b>Trackers blocked</b><p>Wick blocks ads and trackers on the sites you visit, using the same public lists privacy tools have trusted for years.</p></div>
+    <div><b>Locked with your password</b><p>Your saved tabs and favorites are encrypted on your device before they're synced, so not even we can read them.</p></div>
+  </div>
+</div></section>
+
+<section id="features" class="dimmed"><div class="wrap">
   <h2>Everything you need.<br>Nothing you don't.</h2>
   <p class="sub">No feeds, no news, no clutter. Just a search bar, your tabs and the sites you love.</p>
   <div class="grid">
@@ -163,7 +183,7 @@ footer a{color:var(--dim)!important}
     <div class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b>History that finds things</b><p>Search your history by words and by day, like <i>"recipe tuesday"</i> or <i>"yesterday"</i>. It's grouped by day too.</p></div>
     <div class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9h8M8 13h5"/></svg><b>Link previews</b><p>Press and hold a link (or right-click on a computer) to peek at the page before you open it.</p></div>
     <div class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><rect x="12" y="11" width="7" height="6" rx="1.5"/></svg><b>Picture-in-picture</b><p>Videos keep playing in a small window, and music keeps going when you switch apps or lock the screen.</p></div>
-    <div class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M5 12l4-4M5 12l4 4"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg><b>Gestures &amp; widget</b><p>Swipe the address bar to change tabs, swipe from the edge to go back, pull down to refresh. Add the Atlas widget to your home screen.</p></div>
+    <div class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M5 12l4-4M5 12l4 4"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg><b>Gestures &amp; widget</b><p>Swipe the address bar to change tabs, swipe from the edge to go back, pull down to refresh. Add the Wick widget to your home screen.</p></div>
   </div>
   <div class="stat" style="margin-top:56px">
     <div><b>~2 MB</b><span>per download</span></div>
@@ -172,25 +192,25 @@ footer a{color:var(--dim)!important}
   </div>
 </div></section>
 
-<section id="get"><div class="wrap">
-  <h2>Atlas on iPhone and iPad.</h2>
-  <p class="sub">Two ways to get it. Start with Atlas. The full app adds a real built-in browser.</p>
+<section id="get" class="dimmed"><div class="wrap">
+  <h2>Wick on iPhone and iPad.</h2>
+  <p class="sub">Two ways to get it. Start with Wick. The full app adds a real built-in browser.</p>
   <div class="ver">
     <div class="card">
       <span class="tag">Recommended</span>
-      <h3>Atlas</h3>
+      <h3>Wick</h3>
       <p>Installs in a minute from Safari. Sites open in iOS's built-in viewer.</p>
       <ol class="steps">
         <li>On your iPhone or iPad, open this page in <b>Safari</b>.</li>
         <li>Tap <b>Install</b> below, then <b>Allow</b>.</li>
         <li>Open <b>Settings → Profile Downloaded → Install</b>.</li>
       </ol>
-      <a class="btn" href="Atlas.mobileconfig">Install Atlas</a>
+      <a class="btn" href="Atlas.mobileconfig">Install Wick</a>
       <p class="small">School iPad blocks profiles? Open <a href="app/">the app page</a> and tap Share → Add to Home Screen instead.</p>
     </div>
     <div class="card">
       <span class="tag">For tinkerers</span>
-      <h3>Atlas App</h3>
+      <h3>Wick App</h3>
       <p>A real browser built on WebKit, installed with Sideloadly from a Windows PC or Mac.</p>
       <ul>
         <li>Real tabs that stay open</li>
@@ -209,9 +229,9 @@ footer a{color:var(--dim)!important}
   </div>
 </div></section>
 
-<section id="help"><div class="wrap">
-  <h2>Opening Atlas the first time.</h2>
-  <p class="sub">Android, Windows and Mac ask once before opening apps that aren't from their stores. After that, Atlas opens like any other app.</p>
+<section id="help" class="dimmed"><div class="wrap">
+  <h2>Opening Wick the first time.</h2>
+  <p class="sub">Android, Windows and Mac ask once before opening apps that aren't from their stores. After that, Wick opens like any other app.</p>
   <div class="ver" style="margin-top:28px">
     <div class="card"><h3>Installing on Android</h3><ol class="steps">
       <li>Download <b>Atlas-Android.apk</b> on your phone and tap it.</li>
@@ -220,66 +240,66 @@ footer a{color:var(--dim)!important}
     <div class="card"><h3>Installing on Windows</h3><ol class="steps">
       <li>Download <b>Atlas-Windows.exe</b> and double-click it.</li>
       <li>If a blue "Windows protected your PC" box appears, click <b>More info → Run anyway</b>.</li>
-      <li>Click <b>Install</b> (no admin password). Atlas is in your Start menu.</li></ol></div>
+      <li>Click <b>Install</b> (no admin password). Wick is in your Start menu.</li></ol></div>
     <div class="card"><h3>Opening it on a Mac</h3><ol class="steps">
       <li>Open the <b>.dmg</b> you downloaded (check your Downloads folder).</li>
-      <li>Drag <b>Atlas</b> into the <b>Applications</b> folder.</li>
-      <li>Double-click <b>Atlas</b> in Applications. Done!</li></ol>
+      <li>Drag <b>Wick</b> into the <b>Applications</b> folder.</li>
+      <li>Double-click <b>Wick</b> in Applications. Done!</li></ol>
       <p class="if"><b>Didn't open?</b> If it asked for an admin password or wouldn't let you drag it in, make your own Applications folder instead (no password needed):</p>
       <details class="tut" id="own-apps-help"><summary>Quick tutorial: make your own Applications folder</summary><ol>
   <li>Click the Desktop, then press <b>Shift ⇧ + Command ⌘ + H</b>. This opens your home folder (the one with the house icon).</li>
   <li>Click <b>File → New Folder</b> in the menu bar.</li>
   <li>Name it <b>Applications</b> exactly, then press Return.</li>
-  <li>Drag <b>Atlas</b> from the .dmg window into that new folder.</li></ol></details>
+  <li>Drag <b>Wick</b> from the .dmg window into that new folder.</li></ol></details>
       <p class="if">Then open <b>Terminal</b> (press ⌘ + Space, type <b>Terminal</b>, press Return), paste this, and press Return:</p>
       <span class="cmd"><code>xattr -cr ~/Applications/Atlas.app /Applications/Atlas.app 2&gt;/dev/null; open ~/Applications/Atlas.app 2&gt;/dev/null || open /Applications/Atlas.app</code><button type="button" class="cp">Copy</button></span></div>
   </div>
-  <p class="small">Atlas isn't signed with a paid Apple or Microsoft certificate yet, which is why your computer asks once. It doesn't come back after the first open.</p>
+  <p class="small">Wick isn't signed with a paid Apple or Microsoft certificate yet, which is why your computer asks once. It doesn't come back after the first open.</p>
 </div></section>
 
 <footer><div class="wrap">
   <img src="atlas-192.png" alt="" width="22" height="22" style="border-radius:5px">
-  <span>Atlas by Ninebolt Studios</span><span class="sp"></span>
+  <span>Wick by Ninebolt Studios</span><span class="sp"></span>
   <a href="https://github.com/Ninebolt-Studios/Atlas-Browser" style="color:var(--dim);text-decoration:none">Source on GitHub</a>
 </div></footer>
 <dialog id="how"><button class="x" type="button" aria-label="Close">×</button><div class="in" id="howin"></div></dialog>
-<template id="t-mac"><h3>Your download started</h3><p class="lead">Atlas for Mac · 3 quick steps</p><ol class="steps">
+<template id="t-mac"><h3>Your download started</h3><p class="lead">Wick for Mac · 3 quick steps</p><ol class="steps">
       <li>Open the <b>.dmg</b> you downloaded (check your Downloads folder).</li>
-      <li>Drag <b>Atlas</b> into the <b>Applications</b> folder.</li>
-      <li>Double-click <b>Atlas</b> in Applications. Done!</li></ol>
+      <li>Drag <b>Wick</b> into the <b>Applications</b> folder.</li>
+      <li>Double-click <b>Wick</b> in Applications. Done!</li></ol>
       <p class="if"><b>Didn't open?</b> If it asked for an admin password or wouldn't let you drag it in, make your own Applications folder instead (no password needed):</p>
       <details class="tut" id="own-apps"><summary>Quick tutorial: make your own Applications folder</summary><ol>
   <li>Click the Desktop, then press <b>Shift ⇧ + Command ⌘ + H</b>. This opens your home folder (the one with the house icon).</li>
   <li>Click <b>File → New Folder</b> in the menu bar.</li>
   <li>Name it <b>Applications</b> exactly, then press Return.</li>
-  <li>Drag <b>Atlas</b> from the .dmg window into that new folder.</li></ol></details>
+  <li>Drag <b>Wick</b> from the .dmg window into that new folder.</li></ol></details>
       <p class="if">Then open <b>Terminal</b> (press ⌘ + Space, type <b>Terminal</b>, press Return), paste this, and press Return:</p>
       <span class="cmd"><code>xattr -cr ~/Applications/Atlas.app /Applications/Atlas.app 2&gt;/dev/null; open ~/Applications/Atlas.app 2&gt;/dev/null || open /Applications/Atlas.app</code><button type="button" class="cp">Copy</button></span></template>
-<template id="t-win"><h3>Your download started</h3><p class="lead">Atlas for Windows · a few seconds, no admin password</p><ol class="steps">
+<template id="t-win"><h3>Your download started</h3><p class="lead">Wick for Windows · a few seconds, no admin password</p><ol class="steps">
   <li>Open <b>Atlas-Windows.exe</b> from your Downloads (or click it at the top of your browser).</li>
   <li>If a blue <b>"Windows protected your PC"</b> box appears, click <b>More info</b>, then <b>Run anyway</b>.</li>
-  <li>Click <b>Install</b>. Atlas opens, and it's in your Start menu from now on.</li></ol>
-  <p class="if">To keep it handy, right-click Atlas in the taskbar → <b>Pin to taskbar</b>. You can delete the downloaded file afterwards.</p></template>
-<template id="t-ipa"><h3>Your download started</h3><p class="lead">Atlas app for iPhone &amp; iPad · about 5 minutes, on a computer</p><ol class="steps">
+  <li>Click <b>Install</b>. Wick opens, and it's in your Start menu from now on.</li></ol>
+  <p class="if">To keep it handy, right-click Wick in the taskbar → <b>Pin to taskbar</b>. You can delete the downloaded file afterwards.</p></template>
+<template id="t-ipa"><h3>Your download started</h3><p class="lead">Wick app for iPhone &amp; iPad · about 5 minutes, on a computer</p><ol class="steps">
   <li>On a Windows PC or Mac, download and install <a href="https://sideloadly.io" target="_blank" rel="noopener" style="color:var(--hi)">Sideloadly</a> (free). On Windows it may ask you to install iTunes and iCloud from Apple's website first.</li>
   <li>Plug your iPhone or iPad into the computer with a cable. If the phone asks, tap <b>Trust</b> and enter your passcode.</li>
   <li>Open Sideloadly and drag <b>Atlas.ipa</b> (from your Downloads) into it.</li>
   <li>Type your <b>Apple ID</b> email and click <b>Start</b>. Enter your Apple ID password when it asks (it goes to Apple only).</li>
   <li>On the phone: <b>Settings → General → VPN &amp; Device Management</b> → tap your Apple ID → <b>Trust</b>.</li>
   <li>On iOS 16 or newer, turn on <b>Settings → Privacy &amp; Security → Developer Mode</b>, restart, then tap <b>Turn On</b>.</li>
-  <li>Open <b>Atlas</b> from your home screen. Done!</li></ol>
+  <li>Open <b>Wick</b> from your home screen. Done!</li></ol>
   <p class="if"><b>Every 7 days:</b> free Apple IDs need a quick refresh. Plug in and press Start in Sideloadly again (your tabs and save stay), or turn on Sideloadly's automatic refresh.</p>
   <p class="if">Needs an Apple ID owned by someone 13 or older. Don't want a computer step? Use the <b>iPhone &amp; iPad</b> button instead: it installs from Safari in a minute.</p></template>
-<template id="t-android"><h3>Your download started</h3><p class="lead">Atlas for Android · about a minute</p><ol class="steps">
+<template id="t-android"><h3>Your download started</h3><p class="lead">Wick for Android · about a minute</p><ol class="steps">
   <li>When it finishes, tap <b>Atlas-Android.apk</b> in the notification (or open it from <b>Files → Downloads</b>).</li>
   <li>If it says your browser isn't allowed to install apps, tap <b>Settings</b>, turn on <b>Allow from this source</b>, then go back.</li>
   <li>Tap <b>Install</b>. If Play Protect warns about it, tap <b>More details → Install anyway</b>.</li>
-  <li>Tap <b>Open</b>. Atlas is now on your home screen.</li></ol></template>
-<template id="t-ios"><h3>Almost there</h3><p class="lead">Atlas for iPhone &amp; iPad · Safari only</p><ol class="steps">
+  <li>Tap <b>Open</b>. Wick is now on your home screen.</li></ol></template>
+<template id="t-ios"><h3>Almost there</h3><p class="lead">Wick for iPhone &amp; iPad · Safari only</p><ol class="steps">
   <li>If a box says the website is trying to download a profile, tap <b>Allow</b>, then <b>Close</b>.</li>
   <li>Open the <b>Settings</b> app and tap <b>Profile Downloaded</b> near the top.</li>
   <li>Tap <b>Install</b> (top right), enter your passcode, then <b>Install</b> again.</li>
-  <li>Go to your home screen and open <b>Atlas</b>.</li></ol>
+  <li>Go to your home screen and open <b>Wick</b>.</li></ol>
   <p class="if">Nothing happened? Make sure you're in <b>Safari</b>, not Chrome or another app. School iPad blocks profiles? Open <a href="app/" style="color:var(--hi)">the app page</a> and tap Share → <b>Add to Home Screen</b>.</p></template>
 <script>
 (function(){var u=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1),
@@ -300,15 +320,21 @@ footer a{color:var(--dim)!important}
  d.addEventListener('click',function(e){if(e.target===d)d.close()});})();
 </script>
 <script>
-(function(){var svg=document.getElementById('topo');
- function draw(){var W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;var cx=W*(W<700?.8:.78),cy=H*.32,base=Math.max(W,H)/26,out='';
-  for(var k=0;k<22;k++){var r=base*(1+k*1.05),d='';for(var a=0;a<=96;a++){var t=a/96*Math.PI*2,w=1+.14*Math.sin(3*t+k*.45)+.07*Math.sin(5*t-k*.8)+.04*Math.sin(9*t+k);
-   d+=(a?'L':'M')+(cx+Math.cos(t)*r*1.45*w).toFixed(1)+' '+(cy+Math.sin(t)*r*w).toFixed(1)}out+='<path d="'+d+'Z"/>'}
-  svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.innerHTML=out}
- draw();if(window.ResizeObserver)new ResizeObserver(draw).observe(svg);
+(function(){
+ // The search box: a website goes straight there, anything else is searched.
  var f=document.getElementById('sb'),q=document.getElementById('sq');
  f.addEventListener('submit',function(e){var t=q.value.trim();if(!t){e.preventDefault();q.focus();return}
   if(!/\s/.test(t)&&(/^https?:\/\//i.test(t)||/^[^\s\/]+\.[a-z]{2,}([\/?#].*)?$/i.test(t))){e.preventDefault();var a=document.createElement('a');a.href=/^https?:/i.test(t)?t:'https://'+t;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}});
+ // The light: drifts down the page with you, weaving gently from side to side, and lights each part it reaches.
+ var orb=document.getElementById('orb'),parts=[].slice.call(document.querySelectorAll('.dimmed')),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ var x=0,y=0,tx=0,ty=0,run=false;
+ function target(){var W=innerWidth,H=innerHeight,max=Math.max(1,document.documentElement.scrollHeight-H),p=scrollY/max;
+  var m=Math.min(W*.08,90);tx=W/2+Math.sin(p*Math.PI*5)*(W/2-m-8);ty=H*(.3+.25*p)}
+ function light(){var oy=ty;parts.forEach(function(el){var r=el.getBoundingClientRect();if(r.top<oy+innerHeight*.35)el.classList.add('lit')})}
+ function frame(){x+=(tx-x)*.08;y+=(ty-y)*.08;orb.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)';
+  if(Math.abs(tx-x)>.3||Math.abs(ty-y)>.3)requestAnimationFrame(frame);else run=false}
+ function go(){target();light();if(still){x=tx;y=ty;orb.style.transform='translate('+x+'px,'+y+'px)';return}if(!run){run=true;requestAnimationFrame(frame)}}
+ target();x=tx;y=ty;go();addEventListener('scroll',go,{passive:true});addEventListener('resize',go);
 })();
 </script>
 </body>

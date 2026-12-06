@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-**Atlas** is a small, quiet web browser by Ninebolt Studios. The app is built **four separate times** (iOS/Mac, Android, Windows, web app), with no shared code between them, plus a website and a sync server:
+**Wick** (formerly Atlas) is a small, private web browser by Ninebolt Studios. Only the names people see were changed to Wick. Internal names stay `atlas` on purpose: folders, bundle/package ids (`com.ninebolt.atlas`), file names (`Atlas.app`, `Atlas-Windows.exe`, `Atlas.mobileconfig`, `atlas-512.png`), localStorage keys, data folders, and every sync string (`atlas-vault:`, `atlas-sync-v1`, `app:'atlas'`, `ATLAS1:`). Changing those would break installs, links or sync. The app is built **four separate times** (iOS/Mac, Android, Windows, web app), with no shared code between them, plus a website and a sync server:
 
 | Folder | Platform | Stack |
 |---|---|---|

@@ -14,7 +14,7 @@
         android:gravity="center_vertical"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
-        android:text="⌕  Search with Atlas"
+        android:text="⌕  Search with Wick"
         android:textColor="#5D636B"
         android:textSize="15sp"
         android:background="@drawable/widget_pill" />

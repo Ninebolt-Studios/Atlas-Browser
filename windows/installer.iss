@@ -1,9 +1,9 @@
 ; Atlas for Windows installer: installs for the current user only (no admin prompt), about 1 MB.
 [Setup]
 AppId={{2310AC3F-250D-4255-B9C5-EF56A3DA3934}
-AppName=Atlas
+AppName=Wick
 AppVersion=1.0
-AppVerName=Atlas
+AppVerName=Wick
 AppPublisher=Ninebolt Studios
 AppPublisherURL=https://atlas.browser-atlas.workers.dev
 DefaultDirName={localappdata}\Programs\Atlas
@@ -15,7 +15,7 @@ OutputDir=dist
 OutputBaseFilename=Atlas-Windows
 SetupIconFile=atlas.ico
 UninstallDisplayIcon={app}\Atlas.exe
-UninstallDisplayName=Atlas
+UninstallDisplayName=Wick
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -24,14 +24,14 @@ CloseApplications=yes
 MinVersion=10.0
 
 [Tasks]
-Name: "desktopicon"; Description: "Put Atlas on the desktop"
+Name: "desktopicon"; Description: "Put Wick on the desktop"
 
 [Files]
 Source: "bin\Release\net48\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion; Excludes: "selftest.log"
 
 [Icons]
-Name: "{autoprograms}\Atlas"; Filename: "{app}\Atlas.exe"
-Name: "{autodesktop}\Atlas"; Filename: "{app}\Atlas.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Wick"; Filename: "{app}\Atlas.exe"
+Name: "{autodesktop}\Wick"; Filename: "{app}\Atlas.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Atlas.exe"; Description: "Open Atlas"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Atlas.exe"; Description: "Open Wick"; Flags: nowait postinstall skipifsilent

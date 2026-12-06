@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
-        android:label="Atlas"
+        android:label="Wick"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Atlas"
@@ -29,7 +29,7 @@
                 <data android:scheme="https" />
             </intent-filter>
         </activity>
-        <receiver android:name=".AtlasWidget" android:exported="false" android:label="Atlas">
+        <receiver android:name=".AtlasWidget" android:exported="false" android:label="Wick">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

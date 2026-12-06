@@ -48,7 +48,7 @@ namespace Atlas
             {
                 var exe = Assembly.GetExecutingAssembly().Location;
                 var list = new JumpList { ShowRecentCategory = false, ShowFrequentCategory = false };
-                list.JumpItems.Add(new JumpTask { Title = "New tab", Arguments = "--new", ApplicationPath = exe, IconResourcePath = exe, Description = "Open a new Atlas tab" });
+                list.JumpItems.Add(new JumpTask { Title = "New tab", Arguments = "--new", ApplicationPath = exe, IconResourcePath = exe, Description = "Open a new Wick tab" });
                 list.JumpItems.Add(new JumpTask { Title = "New private tab", Arguments = "--private", ApplicationPath = exe, IconResourcePath = exe, Description = "Browse without saving history" });
                 JumpList.SetJumpList(app, list);
                 list.Apply();

@@ -135,7 +135,7 @@ struct SettingsView: View {
                     LabeledContent("Version", value: "2.0")
                     LabeledContent("Engine", value: "WebKit")
                 } footer: {
-                    Text("Atlas · Ninebolt Studios")
+                    Text("Wick · Ninebolt Studios")
                         .frame(maxWidth: .infinity)
                         .padding(.top, 8)
                 }

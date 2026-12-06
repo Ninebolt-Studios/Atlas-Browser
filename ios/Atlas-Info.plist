@@ -7,7 +7,7 @@
 	<array>
 		<string>audio</string>
 	</array>
-	<!-- Downloads show up in the Files app under On My iPhone → Atlas. -->
+	<!-- Downloads show up in the Files app under On My iPhone → Wick. -->
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
@@ -25,6 +25,6 @@
 		</dict>
 	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Pick a photo to use as your Atlas wallpaper.</string>
+	<string>Pick a photo to use as your Wick wallpaper.</string>
 </dict>
 </plist>

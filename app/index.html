@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Atlas</title>
+<title>Wick</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Atlas">
+<meta name="apple-mobile-web-app-title" content="Wick">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="atlas-192.png?v=3">
@@ -155,7 +155,7 @@ body{touch-action:manipulation;overscroll-behavior:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 textarea.f{height:96px;resize:none;font-size:13px;font-family:var(--mono)}
 
-/* ================= Atlas 2 · Frosted glass ================= */
+/* ================= Wick 2 · Frosted glass ================= */
 :root{--bg:#e4e9ef;--fg:#1d1f23;--dim:#5d636b;--faint:#8a9099;--line:rgba(20,30,40,.08);--edge:rgba(255,255,255,.7);--field:rgba(255,255,255,.55);color-scheme:light;
  --frost:rgba(255,255,255,.18);--frost2:rgba(255,255,255,.4);--rim:rgba(255,255,255,.85);--blur:blur(12px) saturate(130%);--grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.75'/></svg>");
  --round:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;--sh:0 1px 2px rgba(30,40,60,.06),0 10px 30px rgba(30,40,60,.08)}
@@ -259,7 +259,7 @@ body.dk h2 button{color:#fff}
 /* Private: a lavender tint on the glass */
 body.p{--field:rgba(255,255,255,.55);--line:rgba(60,30,120,.1);--edge:rgba(255,255,255,.7);--frost:rgba(240,234,255,.55);--hi:#7c5cff}
 body.p #wp::after{background:rgba(124,92,255,.16)}
-/* Atlas 3: animated wallpaper, history, tab groups */
+/* Wick 3: animated wallpaper, history, tab groups */
 #wp.live::before{content:'';position:absolute;inset:-25%;background:radial-gradient(30% 24% at 70% 20%,#fff4d6 0%,transparent 70%),radial-gradient(36% 28% at 25% 35%,#a7c4f0 0%,transparent 72%),radial-gradient(32% 26% at 80% 62%,#b49be8 0%,transparent 70%),radial-gradient(34% 26% at 22% 78%,#7fc8b4 0%,transparent 70%),radial-gradient(40% 26% at 60% 95%,#f2a9c4 0%,transparent 72%);animation:drift 26s ease-in-out infinite alternate;will-change:transform}
 @keyframes drift{0%{transform:translate(0,0) rotate(0) scale(1)}50%{transform:translate(-5%,4%) rotate(7deg) scale(1.06)}100%{transform:translate(5%,-3%) rotate(-6deg) scale(1)}}
 #hl,#gl{border-radius:18px;padding:0 8px;margin:6px 0;background:var(--grain),var(--frost);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--rim)}
@@ -276,7 +276,7 @@ body.p #wp::after{background:rgba(124,92,255,.16)}
 <body>
 <div id="wp"></div>
 <div class="app">
-  <div class="top"><img src="atlas-192.png" alt="">Atlas<span class="pv m" id="pv" hidden>Private</span></div>
+  <div class="top"><img src="atlas-192.png" alt="">Wick<span class="pv m" id="pv" hidden>Private</span></div>
   <div id="clk"><b id="ckT"></b><span id="ckD"></span></div>
   <main>
     <div id="tw"><h2>Tabs<button id="all"></button></h2><ul id="tp"></ul></div>
@@ -320,7 +320,7 @@ body.p #wp::after{background:rgba(124,92,255,.16)}
   <button class="o2" data-k="live"><span>Live suggestions</span><span class="m"></span></button>
   <button class="o2" data-k="safari"><span>Open sites in Safari</span><span class="m"></span></button>
   <button class="o2" id="ch"><span>Clear history</span><span class="m">→</span></button>
-  <button class="o2" id="reset"><span style="color:#ff453a">Reset Atlas</span><span class="m">→</span></button>
+  <button class="o2" id="reset"><span style="color:#ff453a">Reset Wick</span><span class="m">→</span></button>
   <p class="sec">Auto-save</p>
   <div id="sy"></div>
   <p class="sec">Backup</p>
@@ -329,11 +329,11 @@ body.p #wp::after{background:rgba(124,92,255,.16)}
   <button class="o2" id="bCode"><span>Copy backup code</span><span class="m">→</span></button>
   <button class="o2" id="bRestore"><span>Restore from backup</span><span class="m">→</span></button>
   <button class="o2" id="bSetup"><span>Run setup again</span><span class="m">→</span></button>
-  <p class="n">If you delete Atlas or its profile, iOS erases everything inside it. A backup lives outside Atlas (in Files or iCloud Drive), so you can always bring your tabs, favorites, history and settings back.</p>
+  <p class="n">If you delete Wick or its profile, iOS erases everything inside it. A backup lives outside Wick (in Files or iCloud Drive), so you can always bring your tabs, favorites, history and settings back.</p>
   <p class="n">Shortcuts: type <b>yt</b>, <b>w</b>, <b>gh</b>, <b>r</b>, <b>a</b>, <b>m</b> or <b>g</b>, a space, then your search to go straight to YouTube, Wikipedia, GitHub, Reddit, Amazon, Maps or Google.</p>
   <p class="n">Get the app: Share → Add to Home Screen, or install <a href="../Atlas.mobileconfig" style="color:var(--hi)">the profile</a> in Safari. Everything stays on this device.</p></div>
 <div class="sh" id="restore"><div class="hd"><b>Restore</b><button data-c>Cancel</button></div>
-  <p class="n" style="margin-top:4px">Pick your <b>Atlas Backup</b> file, or paste a backup code.</p>
+  <p class="n" style="margin-top:4px">Pick your <b>Wick Backup</b> file, or paste a backup code.</p>
   <div class="ft"><button class="w" id="rFile">Choose backup file</button></div><input type="file" id="rf" accept=".json,application/json,text/plain" hidden>
   <textarea class="f" id="rc" placeholder="…or paste a backup code (starts with ATLAS1:)" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
   <div class="ft"><button id="rGo">Restore from code</button></div>
@@ -509,7 +509,7 @@ $('set').onclick=e=>{const o=e.target.closest('[data-o2]');
   if(en){S.e=en.dataset.e;ls.s('engine',S.e)}
   if(k){const key=k.dataset.k;S[key]=!S[key];ls.s(key==='safari'?'newTab':key,S[key])}
   if(en||k){settings();render();changed()}};
-$('reset').onclick=()=>{if(!confirm('Reset Atlas? This removes your tabs, favorites, history and settings from this device. (Your cloud sync and backups are not deleted.)'))return;
+$('reset').onclick=()=>{if(!confirm('Reset Wick? This removes your tabs, favorites, history and settings from this device. (Your cloud sync and backups are not deleted.)'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('kite.')).forEach(k=>localStorage.removeItem(k))}catch{}location.replace('./')};
 $('ch').onclick=()=>{if(!confirm('Clear your history on this device?'))return;S.hist=[];ls.s('recent',[]);changed();$('ch').lastChild.textContent='Cleared'};
 $('stb').onclick=$('eb').onclick=()=>sheet('set');
@@ -526,24 +526,24 @@ $('wpf').onchange=()=>{const f=$('wpf').files[0];if(!f)return;const img=new Imag
     c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);let d=c.toDataURL('image/jpeg',.8);
     ls.s('wpimg',d);if(ls.g('wpimg','')!==d){d=c.toDataURL('image/jpeg',.55);ls.s('wpimg',d)}
     if(ls.g('wpimg','')===d){S.wp='photo';ls.s('wp','photo');applyWp();settings()}$('wpf').value=''};img.src=url};
-// ---------- Backup & restore: a copy that lives outside Atlas, so deleting Atlas loses nothing ----------
+// ---------- Backup & restore: a copy that lives outside Wick, so deleting Wick loses nothing ----------
 function snapshot(){return{app:'atlas',v:1,at:Date.now(),favs:S.fav.map(f=>({name:f[0],url:f[1]})),tabs:S.tabs,recent:S.hist,groups:S.groups,engine:S.e,wp:S.wp,
   wpimg:S.wp==='photo'?ls.g('wpimg',''):'',tabsOnReturn:S.tabsOnReturn,live:S.live,newTab:S.safari,autoBackup:S.autoBackup,accent:S.accent,textSize:S.textSize,tabBar:S.tabBar,homeTabs:S.homeTabs,homeFavs:S.homeFavs,autoClose:S.autoClose}}
 function backedUp(){ls.s('lastBackup',Date.now());$('bk').hidden=true}
 async function saveBackup(){
-  const name='Atlas Backup '+new Date().toISOString().slice(0,10)+'.json',json=JSON.stringify(snapshot());
+  const name='Wick Backup '+new Date().toISOString().slice(0,10)+'.json',json=JSON.stringify(snapshot());
   const file=new File([json],name,{type:'application/json'});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Atlas backup'});return backedUp()}}catch(e){if(e&&e.name==='AbortError')return}
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Wick backup'});return backedUp()}}catch(e){if(e&&e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);backedUp()}
 const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 const unb64=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');const s=atob(t+'==='.slice((t.length+3)%4));return Uint8Array.from(s,c=>c.charCodeAt(0))};
 async function pipe(u8,Stream){return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new Stream('deflate-raw'))).arrayBuffer())}
 async function makeCode(){const d=snapshot();d.wpimg='';let u8=new TextEncoder().encode(JSON.stringify(d));
   if(window.CompressionStream){try{return'ATLAS1:z'+b64(await pipe(u8,CompressionStream))}catch{}}return'ATLAS1:j'+b64(u8)}
-async function readCode(code){const m=code.trim().match(/^ATLAS1:([zj])([\w-]+)$/);if(!m)throw new Error('That doesn\'t look like an Atlas backup code.');
+async function readCode(code){const m=code.trim().match(/^ATLAS1:([zj])([\w-]+)$/);if(!m)throw new Error('That doesn\'t look like a Wick backup code.');
   let u8=unb64(m[2]);if(m[1]==='z')u8=await pipe(u8,DecompressionStream);return JSON.parse(new TextDecoder().decode(u8))}
 function restore(d){
-  if(!d||d.app!=='atlas'||!Array.isArray(d.favs))throw new Error('That isn\'t an Atlas backup.');
+  if(!d||d.app!=='atlas'||!Array.isArray(d.favs))throw new Error('That isn\'t a Wick backup.');
   if(Array.isArray(d.groups))ls.s('groups',d.groups.filter(g=>typeof g==='string'&&g));
   ls.s('favs',d.favs);ls.s('tabs',Array.isArray(d.tabs)?d.tabs:[]);ls.s('recent',Array.isArray(d.recent)?d.recent:[]);
   if(E[d.engine])ls.s('engine',d.engine);if(d.wp)ls.s('wp',d.wp);if(d.wpimg)ls.s('wpimg',d.wpimg);
@@ -598,7 +598,7 @@ function enableSync(code,fresh){sy.code=code||newCode();ls.s('syncCode',sy.code)
   if(code){ls.s('changedAt',0);ls.s('syncAt',0);pull()}else{if(!ls.g('changedAt',0))ls.s('changedAt',Date.now());push()}syncUI()}
 function syncUI(){const el=$('sy');if(!el)return;$('rSyncWrap').hidden=!SYNC;
   if(!SYNC){el.innerHTML='<p class="n" style="margin-top:4px">Auto-save is starting up. Check back in a moment.</p>';return}
-  if(!sy.code){el.innerHTML='<button class="o2" id="syOn"><span>Make a save</span><span class="m">→</span></button><button class="o2" id="syHave"><span>Continue from a save</span><span class="m">→</span></button><p class="n">Pick a save name and a password. Atlas saves your tabs, favorites, history and settings by itself, encrypted so only your password opens them. Type the same name and password on your iPhone, iPad, Mac, Windows PC or Android to continue there.</p>';return}
+  if(!sy.code){el.innerHTML='<button class="o2" id="syOn"><span>Make a save</span><span class="m">→</span></button><button class="o2" id="syHave"><span>Continue from a save</span><span class="m">→</span></button><p class="n">Pick a save name and a password. Wick saves your tabs, favorites, history and settings by itself, encrypted so only your password opens them. Type the same name and password on your iPhone, iPad, Mac, Windows PC or Android to continue there.</p>';return}
   const at=ls.g('syncAt',0),nm=saveName();
   el.innerHTML=`<div class="o2"><span>${nm?'Saved as <b>'+esc(nm)+'</b>':'Save code <b style="font-family:var(--mono)">'+esc(sy.code)+'</b>'}</span><span class="m">${at?'Saved '+new Date(at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Not saved yet'}</span></div>
     <button class="o2" id="syNow"><span>Save now</span><span class="m">→</span></button>
@@ -636,7 +636,7 @@ addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'
 // ---------- First-run setup ----------
 let step=0;
 function setupPage(){const dots='<div class="dots">'+[1,2,3].map(i=>`<i class="${i===step?'on':''}"></i>`).join('')+'</div>';let h='';
-  if(step===0)h=`<img class="lg" src="atlas-192.png" alt=""><h1>Welcome to Atlas</h1><p>A small, quiet browser. Start fresh, or pick up where you left off on any of your devices.</p></div>
+  if(step===0)h=`<img class="lg" src="atlas-192.png" alt=""><h1>Welcome to Wick</h1><p>A small, quiet browser. Start fresh, or pick up where you left off on any of your devices.</p></div>
     <div class="ft" style="flex-direction:column"><button class="w" data-go="1">Start fresh</button><button data-go="load">Continue from a save</button></div><button class="lnk" data-go="restore">Use a backup file instead</button>`;
   if(step==='load')h=`<h1>Continue from a save</h1><p>Type the save name and password you picked on your other device.</p>
     <input class="f" id="svn" placeholder="Save name" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username">
@@ -644,7 +644,7 @@ function setupPage(){const dots='<div class="dots">'+[1,2,3].map(i=>`<i class="$
     <p class="n" id="svm"></p></div><div class="ft"><button data-go="0">Back</button><button class="w" data-go="loadgo">Continue</button></div>`;
   if(step===1)h=`${dots}<h1>Search with</h1><p>You can change this any time in Settings.</p>${Object.keys(E).map(k=>`<button class="o2" data-se="${k}" aria-checked="${k===S.e}"><span>${E[k][0]}</span><span class="m">${k===S.e?'✓':''}</span></button>`).join('')}</div><div class="ft"><button data-go="0">Back</button><button class="w" data-go="2">Next</button></div>`;
   if(step===2)h=`${dots}<h1>Pick a wallpaper</h1><p>Soft light behind frosted glass, graphite, or one of your photos.</p><div class="wps" id="swps"></div></div><div class="ft"><button data-go="1">Back</button><button class="w" data-go="3">Next</button></div>`;
-  if(step===3)h=`${dots}<h1>Auto-save</h1><p>Atlas saves your tabs, favorites, history and settings by itself, encrypted so only your password opens them. Use the same name and password on your iPhone, iPad, Mac, Windows PC or Android.</p>
+  if(step===3)h=`${dots}<h1>Auto-save</h1><p>Wick saves your tabs, favorites, history and settings by itself, encrypted so only your password opens them. Use the same name and password on your iPhone, iPad, Mac, Windows PC or Android.</p>
     <button class="o2" data-sk="cloud" aria-checked="${S.cloud}"><span>Auto-save (recommended)</span><span class="m"></span></button>
     ${S.cloud?`<input class="f" id="svn" placeholder="Save name (like your first name)" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username" value="${esc(S.svn||'')}">
     <input class="f" id="svp" type="password" placeholder="Password (6+ characters)" autocomplete="new-password">
@@ -725,7 +725,7 @@ $('fmC').onclick=async()=>{const f=S.fav[fmI];if(!f)return;try{await navigator.c
 $('fmR').onclick=()=>{const f=S.fav[fmI];if(!f)return;const n=prompt('Name',f[0]);if(n&&n.trim()){f[0]=n.trim();favSave();close_()}};
 $('fmD').onclick=()=>{if(fmI<0||!S.fav[fmI])return;S.fav.splice(fmI,1);favSave();close_()};
 
-// ---------- Atlas 2: clock and grouped settings ----------
+// ---------- Wick 2: clock and grouped settings ----------
 (function(){const t=$('ckT'),d=$('ckD');function tick(){const n=new Date();t.textContent=n.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M$/i,'');d.textContent=n.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})}
   // Tick right when the minute changes, so the clock is never up to 15 seconds behind.
   (function loop(){tick();setTimeout(loop,60000-Date.now()%60000+50)})();

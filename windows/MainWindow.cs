@@ -156,7 +156,7 @@ namespace Atlas
 
         public MainWindow(string startUrl, string action = null)
         {
-            Title = "Atlas";
+            Title = "Wick";
             Width = Math.Min(1280, SystemParameters.WorkArea.Width - 40);
             Height = Math.Min(820, SystemParameters.WorkArea.Height - 40);
             MinWidth = 560; MinHeight = 420;
@@ -246,7 +246,7 @@ namespace Atlas
             reloadIcon = (TextBlock)reloadBtn.Content;
             starBtn = IconButton("", ToggleFavorite, "Add to favorites");
             starIcon = (TextBlock)starBtn.Content;
-            updateBtn = new Button { Content = "Update", Style = Res<Style>("Btn"), Visibility = Visibility.Collapsed, FontWeight = FontWeights.SemiBold, ToolTip = "A new version of Atlas is out" };
+            updateBtn = new Button { Content = "Update", Style = Res<Style>("Btn"), Visibility = Visibility.Collapsed, FontWeight = FontWeights.SemiBold, ToolTip = "A new version of Wick is out" };
             updateBtn.SetResourceReference(ForegroundProperty, "Accent");
             updateBtn.Click += (s, e) => NewTab("https://atlas.browser-atlas.workers.dev/#get");
             var menuBtn = IconButton("", ShowMenu, "More");
@@ -688,7 +688,7 @@ namespace Atlas
             }
             catch (WebView2RuntimeNotFoundException)
             {
-                if (MessageBox.Show(this, "Atlas needs Microsoft Edge WebView2, which comes with Windows 10 and 11 but is missing here. Open the download page?", "Atlas", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+                if (MessageBox.Show(this, "Wick needs Microsoft Edge WebView2, which comes with Windows 10 and 11 but is missing here. Open the download page?", "Wick", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
                     Process.Start("https://developer.microsoft.com/microsoft-edge/webview2/");
                 return;
             }
@@ -1077,7 +1077,7 @@ namespace Atlas
             starIcon.Text = fav ? "" : "";
             if (fav) starIcon.SetResourceReference(TextBlock.ForegroundProperty, "Accent"); else starIcon.ClearValue(TextBlock.ForegroundProperty);
             starBtn.IsEnabled = cur != null && IsWeb(cur.Url);
-            Title = cur != null && cur.Title.Length > 0 ? cur.Title + " — Atlas" : "Atlas";
+            Title = cur != null && cur.Title.Length > 0 ? cur.Title + " — Wick" : "Wick";
             if (cur != null && cur.Priv) toolbar.Background = Theme.B("#4DC9BEF0"); else toolbar.SetResourceReference(Border.BackgroundProperty, "Frost");
         }
 
@@ -1283,7 +1283,7 @@ namespace Atlas
                 var now = TextButton("Save now", async () => { await Pull(); RenderSettings(); }); now.MinHeight = 34;
                 var off = TextButton("Turn off", () =>
                 {
-                    if (MessageBox.Show(this, "Turn off auto-save on this computer? Your stuff stays here and in your save.", "Atlas", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+                    if (MessageBox.Show(this, "Turn off auto-save on this computer? Your stuff stays here and in your save.", "Wick", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
                     S.SaveCode = ""; S.SaveName = ""; Store.Save(); RenderSettings();
                 }); off.MinHeight = 34; off.Margin = new Thickness(6, 0, 0, 0);
                 r.Children.Add(now); r.Children.Add(off);
@@ -1332,7 +1332,7 @@ namespace Atlas
             Button clr = null;
             clr = TextButton("Clear", async () =>
             {
-                if (MessageBox.Show(this, "Clear cookies and website data? You will be signed out of websites.", "Atlas", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+                if (MessageBox.Show(this, "Clear cookies and website data? You will be signed out of websites.", "Wick", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
                 try
                 {
                     var e = await Env();
@@ -1346,11 +1346,11 @@ namespace Atlas
             Row("Clear cookies & site data", "Signs you out of websites.", clr);
             var rst = TextButton("Reset", () =>
             {
-                if (MessageBox.Show(this, "Reset Atlas favorites and settings?", "Atlas", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+                if (MessageBox.Show(this, "Reset Wick favorites and settings?", "Wick", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
                 Store.Reset(); ApplyLook(); RenderSettings(); OpenSetup();
             }); rst.MinHeight = 34;
-            Row("Reset Atlas", "Favorites and settings go back to default.", rst);
-            var ver = Label("Atlas for Windows " + BuildId + " · Ninebolt Studios", 12, dim: true);
+            Row("Reset Wick", "Favorites and settings go back to default.", rst);
+            var ver = Label("Wick for Windows " + BuildId + " · Ninebolt Studios", 12, dim: true);
             ver.Margin = new Thickness(0, 6, 0, 8);
             p.Children.Add(ver);
         }
@@ -1381,7 +1381,7 @@ namespace Atlas
                 S.Wp = "photo"; Changed(); ApplyLook(); RenderSettings();
                 if (setupLayer.Visibility == Visibility.Visible) SetupPage();
             }
-            catch { MessageBox.Show(this, "That picture couldn't be opened.", "Atlas"); }
+            catch { MessageBox.Show(this, "That picture couldn't be opened.", "Wick"); }
         }
 
         // ================= Suggestions =================
@@ -1583,7 +1583,7 @@ namespace Atlas
             {
                 var logo = new Image { Width = 64, Height = 64, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12), Source = Icon };
                 c.Children.Add(logo);
-                H1("Welcome to Atlas");
+                H1("Welcome to Wick");
                 P("A small, quiet browser. Start fresh, or pick up where you left off on your phone, iPad or another computer.");
                 var a = TextButton("Start fresh", () => { step = "1"; SetupPage(); }, primary: true); a.MinHeight = 48;
                 var b = TextButton("Continue from a save", () => { step = "load"; SetupPage(); }); b.MinHeight = 48; b.Margin = new Thickness(0, 10, 0, 0);
@@ -1648,7 +1648,7 @@ namespace Atlas
             else if (step == "3")
             {
                 Dots(3); H1("Auto-save");
-                P("Atlas saves your favorites, tabs and settings by itself, encrypted so only your password opens them. Use the same name and password on your iPhone, iPad, Mac, Windows PC and Android.");
+                P("Wick saves your favorites, tabs and settings by itself, encrypted so only your password opens them. Use the same name and password on your iPhone, iPad, Mac, Windows PC and Android.");
                 var tg = new Grid { Margin = new Thickness(0, 0, 0, 10) };
                 tg.ColumnDefinitions.Add(new ColumnDefinition());
                 tg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -1861,7 +1861,7 @@ namespace Atlas
             var r = await GetVault(k);
             if (r.Status == 200)
             {
-                if (MessageBox.Show(this, "You already have a save called \"" + name + "\". Load it on this computer?", "Atlas", MessageBoxButton.YesNo) == MessageBoxResult.Yes) { await LoadSave(name, pass); return; }
+                if (MessageBox.Show(this, "You already have a save called \"" + name + "\". Load it on this computer?", "Wick", MessageBoxButton.YesNo) == MessageBoxResult.Yes) { await LoadSave(name, pass); return; }
                 throw new Exception("Pick a different save name or password.");
             }
             S.SaveCode = k.Code; S.SaveName = name; S.ChangedAt = NowMs(); Store.Save();
@@ -2180,7 +2180,7 @@ namespace Atlas
             var close = TextButton("Close", () => historyPanel.Visibility = Visibility.Collapsed, glass: false); close.MinHeight = 32;
             var clear = TextButton("Clear history", () =>
             {
-                if (MessageBox.Show(this, "Clear your browsing history on this computer?", "Atlas", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+                if (MessageBox.Show(this, "Clear your browsing history on this computer?", "Wick", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
                 S.Hist.Clear(); Store.Save(); FillHistory();
             }, glass: false); clear.MinHeight = 32;
             DockPanel.SetDock(close, Dock.Right); DockPanel.SetDock(clear, Dock.Right);
@@ -2323,7 +2323,7 @@ namespace Atlas
                     var close = false;
                     if (n > 0)
                     {
-                        var r = MessageBox.Show(this, "Close the " + n + (n == 1 ? " tab" : " tabs") + " in “" + old + "” too?\n\nChoose No to move them to your main tabs.", "Atlas", MessageBoxButton.YesNoCancel);
+                        var r = MessageBox.Show(this, "Close the " + n + (n == 1 ? " tab" : " tabs") + " in “" + old + "” too?\n\nChoose No to move them to your main tabs.", "Wick", MessageBoxButton.YesNoCancel);
                         if (r == MessageBoxResult.Cancel) return;
                         close = r == MessageBoxResult.Yes;
                     }
