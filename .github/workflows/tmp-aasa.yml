@@ -1,0 +1,16 @@
+name: tmp aasa check
+on:
+  push:
+    paths: [".github/workflows/tmp-aasa.yml"]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for h in www.google.com google.com www.google.co.uk encrypted.google.com; do
+            echo "======== $h"
+            curl -sL -A "AASA-Bot/1.0" "https://$h/.well-known/apple-app-site-association" -o a.json -w '%{http_code}\n'
+            jq -c '.applinks' a.json 2>/dev/null | head -c 6000 || head -c 3000 a.json
+            echo
+            echo "-- apple cdn"; curl -s "https://app-site-association.cdn-apple.com/a/v1/$h" | jq -c '.applinks' 2>/dev/null | head -c 6000; echo
+          done
