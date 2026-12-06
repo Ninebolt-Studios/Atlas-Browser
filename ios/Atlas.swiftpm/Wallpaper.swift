@@ -4,12 +4,12 @@ import UIKit
 
 /// The picture behind the new-tab page: a few dark gradients, or your own photo.
 enum Wallpaper: String, CaseIterable, Identifiable {
-    case live, aurora, dusk, ember, ocean, forest, sunset, rose, mint, midnight, black, photo
+    case wick, live, aurora, dusk, ember, ocean, forest, sunset, rose, mint, midnight, black, photo
 
     var id: String { rawValue }
     static var presets: [Wallpaper] { allCases.filter { $0 != .photo } }
     /// Dark wallpapers get white text on the new-tab page.
-    var isDark: Bool { self == .black || self == .midnight || self == .photo }
+    var isDark: Bool { self == .wick || self == .black || self == .midnight || self == .photo }
 
     static var photoURL: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -20,6 +20,8 @@ enum Wallpaper: String, CaseIterable, Identifiable {
     /// Soft shapes (sky, sunlight, leaves) that show through Atlas's frosted glass.
     @ViewBuilder var fill: some View {
         switch self {
+        case .wick:
+            Self.scene(0x0A0807, [(0x6A3510, 0.5, 0.1, 0.6), (0x3A1D0C, 0.88, 0.65, 0.5), (0x2A160B, 0.15, 0.95, 0.6)])
         case .black:
             Self.scene(0x1F2227, [(0x6B7280, 0.2, 0.15, 0.55), (0x4B5563, 0.85, 0.6, 0.5), (0x374151, 0.3, 0.95, 0.6)])
         case .dusk:
@@ -81,11 +83,11 @@ final class PhotoCache {
 
 struct WallpaperBackground: View {
     var isPrivate = false
-    @AppStorage("wallpaper") private var wallpaper = Wallpaper.aurora.rawValue
+    @AppStorage("wallpaper") private var wallpaper = Wallpaper.wick.rawValue
     @AppStorage("wallpaperVersion") private var version = 0
 
     var body: some View {
-        let wp = Wallpaper(rawValue: wallpaper) ?? .aurora
+        let wp = Wallpaper(rawValue: wallpaper) ?? .wick
         ZStack {
             if isPrivate {
                 Wallpaper.dusk.fill
@@ -134,7 +136,7 @@ struct LiveWallpaper: View {
 
 /// The wallpaper picker shown in Settings.
 struct WallpaperPicker: View {
-    @AppStorage("wallpaper") private var wallpaper = Wallpaper.aurora.rawValue
+    @AppStorage("wallpaper") private var wallpaper = Wallpaper.wick.rawValue
     @AppStorage("wallpaperVersion") private var version = 0
     @State private var item: PhotosPickerItem?
 

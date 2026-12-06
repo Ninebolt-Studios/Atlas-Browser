@@ -12,9 +12,9 @@ struct HomeView: View {
         Array(store.visibleTabs(isPrivate: isPrivate).filter { $0.url != nil }.prefix(5))
     }
 
-    @AppStorage("wallpaper") private var wallpaper = Wallpaper.aurora.rawValue
+    @AppStorage("wallpaper") private var wallpaper = Wallpaper.wick.rawValue
     /// Graphite and photo wallpapers are dark, so text on them turns white.
-    private var darkWallpaper: Bool { (Wallpaper(rawValue: wallpaper) ?? .aurora).isDark }
+    private var darkWallpaper: Bool { (Wallpaper(rawValue: wallpaper) ?? .wick).isDark }
 
     var body: some View {
         ScrollView {
@@ -188,8 +188,8 @@ struct LetterIcon: View {
 }
 
 extension Color {
-    /// Atlas's one accent colour: the blue dot from the icon.
-    static let atlas = Color(red: 0.18, green: 0.42, blue: 1.0)
+    /// Wick's one accent colour: the orange of the flame.
+    static let atlas = Color(red: 0.94, green: 0.55, blue: 0.0)
 }
 
 struct AtlasMark: View {

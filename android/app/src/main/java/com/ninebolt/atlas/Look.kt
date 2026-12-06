@@ -18,7 +18,7 @@ import java.io.File
 
 /** The frosted-glass look: soft wallpaper blobs behind milky, see-through panels. */
 object Look {
-    val wallpapers = listOf("live", "aurora", "dusk", "ember", "ocean", "forest", "sunset", "rose", "mint", "midnight", "black")
+    val wallpapers = listOf("wick", "live", "aurora", "dusk", "ember", "ocean", "forest", "sunset", "rose", "mint", "midnight", "black")
 
     private class Blob(val x: Float, val y: Float, val rx: Float, val ry: Float, val color: Int)
     private class Set(val bg: Int, val blobs: List<Blob>)
@@ -28,6 +28,7 @@ object Look {
 
     // Same sets as every other Atlas.
     private val sets = mapOf(
+        "wick" to Set(c("#0A0807"), listOf(b(.50, .10, .55, .40, "#6A3510"), b(.88, .65, .40, .32, "#3A1D0C"), b(.15, .95, .50, .35, "#2A160B"))),
         "aurora" to Set(c("#DFE7EE"), listOf(b(.78, .08, .34, .26, "#FFFBE8"), b(.10, .22, .42, .32, "#A7CBE8"), b(.92, .55, .36, .30, "#86B38A"), b(.08, .75, .40, .30, "#6F9F78"), b(.60, 1.0, .50, .30, "#C9B49A"))),
         "dusk" to Set(c("#D9D2EA"), listOf(b(.78, .14, .38, .28, "#FFD6A5"), b(.18, .30, .45, .35, "#B8A9E0"), b(.85, .70, .40, .32, "#E6A8C8"), b(.25, 1.0, .55, .35, "#7D6BB3"))),
         "ember" to Set(c("#EFD9C3"), listOf(b(.80, .12, .40, .30, "#FFF1C9"), b(.15, .35, .45, .35, "#F2B880"), b(.88, .72, .40, .32, "#E08E6D"), b(.30, 1.0, .55, .35, "#B5714F"))),
@@ -43,7 +44,7 @@ object Look {
     /** The live wallpaper only moves while the home page is showing. */
     @Volatile var animate = true
 
-    fun isDark(wp: String) = wp == "black" || wp == "photo" || wp == "midnight"
+    fun isDark(wp: String) = wp == "wick" || wp == "black" || wp == "photo" || wp == "midnight"
     fun base(wp: String) = (sets[wp] ?: sets.getValue("aurora")).bg
 
     // Text and panel colors for the current wallpaper.
@@ -52,7 +53,7 @@ object Look {
     fun frost(wp: String) = if (isDark(wp)) Color.argb(46, 255, 255, 255) else Color.argb(64, 255, 255, 255)
     fun frost2(wp: String) = if (isDark(wp)) Color.argb(66, 255, 255, 255) else Color.argb(115, 255, 255, 255)
     fun rim(wp: String) = if (isDark(wp)) Color.argb(64, 255, 255, 255) else Color.argb(217, 255, 255, 255)
-    val accent = Color.parseColor("#2F6BFF")
+    val accent = Color.parseColor("#F08C00")
 
     fun glass(ctx: Context, wp: String, radius: Int, strong: Boolean = false) = GradientDrawable().apply {
         setColor(if (strong) frost2(wp) else frost(wp))

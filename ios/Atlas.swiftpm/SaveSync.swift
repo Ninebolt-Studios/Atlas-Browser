@@ -160,7 +160,7 @@ final class SaveSync: ObservableObject {
         let favs = store.bookmarks.map { $0.title + "|" + $0.url.absoluteString }.joined(separator: ",")
         let tabs = store.tabs.filter { !$0.isPrivate }.compactMap { t in t.url.map { $0.absoluteString + "@" + t.group } }.sorted().joined(separator: ",")
             + "#" + store.groups.joined(separator: ",")
-        let wp = defaults.string(forKey: "wallpaper") ?? "aurora"
+        let wp = defaults.string(forKey: "wallpaper") ?? "wick"
         return [favs, store.engine.rawValue, wp, String(defaults.integer(forKey: "wallpaperVersion")), tabs].joined(separator: "\n")
     }
 
@@ -197,7 +197,7 @@ final class SaveSync: ObservableObject {
         d["groups"] = store.groups
         d["favs"] = store.bookmarks.map { ["name": $0.title, "url": $0.url.absoluteString] }
         d["engine"] = Self.engineKeys[store.engine] ?? "ddg"
-        let wp = defaults.string(forKey: "wallpaper") ?? "aurora"
+        let wp = defaults.string(forKey: "wallpaper") ?? "wick"
         d["wp"] = wp
         d["wpimg"] = ""
         if wp == "photo", let data = try? Data(contentsOf: Wallpaper.photoURL), let small = Self.shrink(data) {

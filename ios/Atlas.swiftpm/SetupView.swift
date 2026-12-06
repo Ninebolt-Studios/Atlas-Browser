@@ -5,7 +5,7 @@ struct SetupView: View {
     @EnvironmentObject private var store: BrowserStore
     @ObservedObject private var saves = SaveSync.shared
     @AppStorage("setupDone") private var setupDone = false
-    @AppStorage("wallpaper") private var wallpaper = Wallpaper.aurora.rawValue
+    @AppStorage("wallpaper") private var wallpaper = Wallpaper.wick.rawValue
 
     private enum Step { case welcome, load, engine, wallpaper, autosave }
     @State private var step = Step.welcome

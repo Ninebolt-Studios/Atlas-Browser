@@ -193,7 +193,7 @@ class MainActivity : ComponentActivity() {
 
     // ---------------- Stored settings ----------------
     private var wp: String
-        get() = prefs.getString("wp", "aurora") ?: "aurora"
+        get() = prefs.getString("wp", "wick") ?: "wick"
         set(v) { prefs.edit().putString("wp", v).apply(); changed() }
     private var engineKey: String
         get() {

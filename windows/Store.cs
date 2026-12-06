@@ -27,10 +27,10 @@ namespace Atlas
         public double ReaderSize { get; set; } = 1;
         public bool BlockAds { get; set; } = true;
         public bool Restore { get; set; } = true;
-        public string Accent { get; set; } = "blue";
+        public string Accent { get; set; } = "orange";
         public double Zoom { get; set; } = 1;
         public string TabWidth { get; set; } = "m";
-        public string Wp { get; set; } = "aurora";
+        public string Wp { get; set; } = "wick";
         public bool SetupDone { get; set; }
         public string SaveCode { get; set; } = "";
         public string SaveName { get; set; } = "";

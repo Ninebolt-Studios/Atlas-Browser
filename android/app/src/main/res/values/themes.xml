@@ -4,7 +4,7 @@
         <item name="android:windowBackground">@color/paper</item>
         <item name="android:statusBarColor">@color/paper</item>
         <item name="android:navigationBarColor">@color/paper</item>
-        <item name="android:colorAccent">#2F6BFF</item>
+        <item name="android:colorAccent">#F08C00</item>
     </style>
     <color name="paper">#DFE7EE</color>
 </resources>

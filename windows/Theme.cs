@@ -13,7 +13,7 @@ namespace Atlas
     /// The frosted-glass look: soft wallpaper blobs behind milky, see-through panels.
     static class Theme
     {
-        public static readonly string[] Wallpapers = { "live", "aurora", "dusk", "ember", "ocean", "forest", "sunset", "rose", "mint", "midnight", "black" };
+        public static readonly string[] Wallpapers = { "wick", "live", "aurora", "dusk", "ember", "ocean", "forest", "sunset", "rose", "mint", "midnight", "black" };
         public static readonly Dictionary<string, string> Accents = new Dictionary<string, string>
         {
             ["blue"] = "#2F6BFF", ["purple"] = "#8B6CF6", ["green"] = "#23A64A", ["orange"] = "#F08C00", ["pink"] = "#F0365A", ["white"] = "#1D1F23"
@@ -23,6 +23,7 @@ namespace Atlas
         static readonly Dictionary<string, (string bg, (double x, double y, double rx, double ry, string c)[] blobs)> Sets =
             new Dictionary<string, (string, (double, double, double, double, string)[])>
         {
+            ["wick"] = ("#0A0807", new[] { (.50, .10, .55, .40, "#6A3510"), (.88, .65, .40, .32, "#3A1D0C"), (.15, .95, .50, .35, "#2A160B") }),
             ["aurora"] = ("#DFE7EE", new[] { (.78, .08, .34, .26, "#FFFBE8"), (.10, .22, .42, .32, "#A7CBE8"), (.92, .55, .36, .30, "#86B38A"), (.08, .75, .40, .30, "#6F9F78"), (.60, 1.0, .50, .30, "#C9B49A") }),
             ["dusk"] = ("#D9D2EA", new[] { (.78, .14, .38, .28, "#FFD6A5"), (.18, .30, .45, .35, "#B8A9E0"), (.85, .70, .40, .32, "#E6A8C8"), (.25, 1.0, .55, .35, "#7D6BB3") }),
             ["ember"] = ("#EFD9C3", new[] { (.80, .12, .40, .30, "#FFF1C9"), (.15, .35, .45, .35, "#F2B880"), (.88, .72, .40, .32, "#E08E6D"), (.30, 1.0, .55, .35, "#B5714F") }),
@@ -35,7 +36,7 @@ namespace Atlas
             ["black"] = ("#1F2227", new[] { (.20, .15, .40, .30, "#6B7280"), (.85, .60, .35, .28, "#4B5563"), (.30, .95, .50, .35, "#374151") })
         };
 
-        public static bool IsDark(string wp) => wp == "black" || wp == "midnight" || wp == "photo";
+        public static bool IsDark(string wp) => wp == "wick" || wp == "black" || wp == "midnight" || wp == "photo";
 
         public static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
         public static SolidColorBrush B(string hex) { var b = new SolidColorBrush(C(hex)); b.Freeze(); return b; }
@@ -131,7 +132,7 @@ namespace Atlas
             r["Line"] = B(dark ? "#26FFFFFF" : "#1A000000");
             r["Solid"] = B(dark ? "#F2F4F6" : "#1D1F23");
             r["OnSolid"] = B(dark ? "#1D1F23" : "#FFFFFF");
-            r["Accent"] = B(Accents.TryGetValue(accent ?? "", out var a) ? (accent == "white" && dark ? "#FFFFFF" : a) : Accents["blue"]);
+            r["Accent"] = B(Accents.TryGetValue(accent ?? "", out var a) ? (accent == "white" && dark ? "#FFFFFF" : a) : Accents["orange"]);
         }
 
         public static ResourceDictionary Styles() => (ResourceDictionary)XamlReader.Parse(Xaml);

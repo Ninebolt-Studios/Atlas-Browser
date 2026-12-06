@@ -73,11 +73,11 @@ Devices sync through end-to-end encrypted "vaults". The server only ever sees a 
 ### Shared constants
 - **Search engines**: `ddg, google, bing, brave, startpage, ecosia`.
 - **Shortcuts**: `w, yt, gh, r, a, m, g` + a space + query (the web app also has `img`).
-- **Wallpaper keys**: `live` (animated), `aurora, dusk, ember, ocean, forest, sunset, rose, mint, midnight, black, photo`.
-  - Dark wallpapers (white text): `black`, `midnight`, `photo`.
+- **Wallpaper keys**: `wick` (the default: dark with a warm glow), `live` (animated), `aurora, dusk, ember, ocean, forest, sunset, rose, mint, midnight, black, photo`.
+  - Dark wallpapers (white text): `wick`, `black`, `midnight`, `photo`. In the web app these also switch the panels to warm dark cards (`body.dk`).
   - Each platform has its own copy of the blob colors. Keep them in sync: Swift `Wallpaper.swift`, Kotlin `Look.kt`, C# `Theme.cs` `Sets`, web `WP` map.
   - `wpimg` is a JPEG data URL, synced only when it's under ~900 KB.
-- **Accents**: `blue, purple, green, orange, pink, white`.
+- **Accents**: `blue, purple, green, orange, pink, white`. Default is `orange` (the flame). iOS and Android have no accent setting; their fixed accent is the same orange.
 
 ### Page scripts
 `ios/Atlas.swiftpm/PageScripts.swift` is the **source of truth** for the JavaScript injected into pages: `darkMode`, `keepPlaying` (background audio), `extractArticle` (reader view), the reader page HTML, `ReaderTheme` (paper/white/sepia/night) and `ReaderFont` (serif/sans/rounded). `android/.../Scripts.kt` and `windows/Scripts.cs` were **generated from it** by a small Python script that pulls out each `static let name = #"""...""""#` block. The script isn't in the repo; it was a scratch file. When you change a script, copy it to every platform that has it. In C# verbatim strings, `"` is written `""`.
