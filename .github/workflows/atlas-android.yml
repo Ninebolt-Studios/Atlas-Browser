@@ -37,6 +37,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete atlas-android --yes --cleanup-tag 2>/dev/null || true
-          gh release create atlas-android Atlas-Android.apk --title "Atlas for Android" --target "$GITHUB_SHA" \
-            --notes "Atlas browser for Android phones and tablets (Samsung, Pixel, …). Download and open the APK to install. Built from ${GITHUB_SHA::7}."
+          NOTES="Wick browser for Android phones and tablets (Samsung, Pixel, …). Download and open the APK to install. Built from ${GITHUB_SHA::7}."
+          # Replace the file in place, so the download link never goes missing if a step fails.
+          if gh release view atlas-android >/dev/null 2>&1; then
+            gh release upload atlas-android Atlas-Android.apk --clobber
+            gh release edit atlas-android --notes "$NOTES" || true
+          else
+            gh release create atlas-android Atlas-Android.apk --title "Atlas for Android" --target "$GITHUB_SHA" --notes "$NOTES"
+          fi

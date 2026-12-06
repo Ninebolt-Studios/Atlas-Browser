@@ -72,7 +72,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete atlas-latest --yes --cleanup-tag 2>/dev/null || true
-          gh release create atlas-latest Atlas.ipa --title "Atlas app (latest build)" \
-            --notes "Unsigned build of the Atlas browser for iPhone and iPad. Install with Sideloadly using your Apple ID. Built from ${GITHUB_SHA::7}." \
-            --target "$GITHUB_SHA"
+          NOTES="Unsigned build of the Wick browser for iPhone and iPad. Install with Sideloadly using your Apple ID. Built from ${GITHUB_SHA::7}."
+          # Replace the file in place, so the download link never goes missing if a step fails.
+          if gh release view atlas-latest >/dev/null 2>&1; then
+            gh release upload atlas-latest Atlas.ipa --clobber
+            gh release edit atlas-latest --notes "$NOTES" || true
+          else
+            gh release create atlas-latest Atlas.ipa --title "Atlas app (latest build)" --notes "$NOTES" --target "$GITHUB_SHA"
+          fi
