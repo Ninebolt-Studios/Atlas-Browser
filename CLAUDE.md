@@ -18,7 +18,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **Any user-facing feature is expected on every platform.** When adding or changing a feature, implement it in iOS, Android and Windows, and in the web app where possible. Then update the feature cards in the root `index.html`. The web app opens sites in iOS's own viewer, not in a frame, so page-level features can't exist there: ad blocking, reader view, dark websites, downloads and page scripts.
 
 Live URLs:
-- Website and web app: https://atlas.browser-atlas.workers.dev (also GitHub Pages: https://ninebolt-studios.github.io/Atlas-Browser/)
+- Website and web app: https://wick.browser-atlas.workers.dev (the old https://atlas.browser-atlas.workers.dev gets the same copy; also GitHub Pages: https://ninebolt-studios.github.io/Atlas-Browser/)
 - Sync server: https://atlas-sync.browser-atlas.workers.dev
 
 Repo: `Ninebolt-Studios/Atlas-Browser`. Work is committed and pushed **straight to `main`**; every push triggers the cloud builds. A push may print a "repository moved" notice; it's harmless.
@@ -181,7 +181,7 @@ Fix these from a cloud session or a computer with the tools. Remove each line on
 ## Rules for working in this repo
 
 - **Never ask for, accept or store passwords, API keys or tokens in chat or code.** The Cloudflare token lives only in the GitHub Actions secret `CLOUDFLARE_API_TOKEN`.
-- **Cloudflare account**: only touch `atlas`, `atlas-sync` and the `atlas-sync` D1 database. Don't touch the `washandrenew` D1 database or the `washandrenewlaundry` worker; they belong to someone else. Don't rename the account's `workers.dev` subdomain.
+- **Cloudflare account**: only touch `wick`, `atlas`, `atlas-sync` and the `atlas-sync` D1 database. Don't touch the `washandrenew` D1 database or the `washandrenewlaundry` worker; they belong to someone else. Don't rename the account's `workers.dev` subdomain.
 - Don't help with iOS "executors", anti-revoke tools or other ways around Apple's signing. The `.ipa` is installed normally with Sideloadly, which needs an Apple ID owned by someone **13 or older**. Don't suggest faking an age.
 - Keep user-facing copy (website, settings text, release notes) in plain, friendly language for non-technical users. Describe features honestly: don't claim something works on a platform where it doesn't.
 - Downloads are deliberately tiny (≈2 MB native, ≈0.2 MB Android, ~20 KB web app). Don't bundle large assets or filter lists into the apps.
