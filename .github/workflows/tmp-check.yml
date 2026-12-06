@@ -1,0 +1,12 @@
+name: tmp check
+on: { push: { branches: [main], paths: [".github/workflows/tmp-check.yml"] } }
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for h in wick.browser-atlas.workers.dev atlas.browser-atlas.workers.dev atlas-sync.browser-atlas.workers.dev; do
+            echo "== $h"; dig +short $h; curl -sS -m 15 -o /dev/null -D - https://$h/ | head -12
+          done
+          curl -sS -m 15 -o /dev/null -w '%{http_code} %{redirect_url}\n' "https://atlas-sync.browser-atlas.workers.dev/go?u=https%3A%2F%2Fwww.google.com%2Fsearch%3Fq%3Dx"
+          curl -sS -m 15 https://wick.browser-atlas.workers.dev/ | head -c 400
