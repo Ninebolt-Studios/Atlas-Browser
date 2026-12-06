@@ -387,7 +387,7 @@ let rt;
 const APPS=/(^|\.)(google\.com|youtube\.com|youtu\.be|tiktok\.com|instagram\.com|reddit\.com|x\.com|twitter\.com|pinterest\.com|spotify\.com|amazon\.com|facebook\.com|threads\.net|twitch\.tv|discord\.com|discord\.gg|netflix\.com|duckduckgo\.com|bing\.com|wikipedia\.org|github\.com|linkedin\.com|snapchat\.com|roblox\.com)$/i;
 // The Google app claims google.com/search links on iPhone, except searches marked as Safari's own (client=safari).
 const gfix=u=>{try{const x=new URL(u);if(/(^|\.)google\.[a-z.]+$/i.test(x.hostname)&&x.pathname==='/search'&&!x.searchParams.has('client')){x.searchParams.set('client','safari');if(!x.searchParams.has('iga'))x.searchParams.set('iga','0');return x.href}}catch{}return u};
-const via=u=>{u=gfix(u);try{if(!S.safari&&/(^|\.)google\.[a-z.]+$/i.test(new URL(u).hostname)&&new URL(u).pathname==='/search')return 'https://atlas-sync.browser-atlas.workers.dev/go?u='+encodeURIComponent(u);return APPS.test(new URL(u).hostname)&&!S.safari?'open.html?u='+encodeURIComponent(u):u}catch{return u}};
+const via=u=>{u=gfix(u);try{if(/(^|\.)google\.[a-z.]+$/i.test(new URL(u).hostname)&&new URL(u).pathname==='/search')return u;return APPS.test(new URL(u).hostname)&&!S.safari?'open.html?u='+encodeURIComponent(u):u}catch{return u}};
 function nav(u){u=via(u);const a=document.createElement('a');a.href=u;if(S.safari){a.target='_blank';a.rel='noopener'}document.body.append(a);a.click();a.remove()}
 function go(t,viaLink){if(!t)return;
   const all=S.p?S.pt:S.tabs,list=all.filter(x=>x.url!==t.u),nt={id:Date.now().toString(36),kind:t.k==='u'?'site':'search',label:t.l,url:t.u,t:Date.now()};
