@@ -5,8 +5,7 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#e4e9ef",
-  "theme_color": "#e4e9ef",
+  "background_color": "#000000",
   "icons": [
     {
       "src": "atlas-192.png",
