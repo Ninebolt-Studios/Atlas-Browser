@@ -20,7 +20,7 @@ jobs:
           mkdir -p site/public
           cp index.html *.png *.jpg Atlas.mobileconfig site/public/
           cp -r app site/public/app
-          cp site/_headers site/public/_headers
+          cp site/_headers site/robots.txt site/sitemap.xml site/public/
           printf '<!doctype html><meta charset="utf-8"><title>Not found</title><meta http-equiv="refresh" content="0; url=/"><body style="background:#0a0807;color:#a39a90;font:16px system-ui;display:grid;place-items:center;height:100vh"><a href="/" style="color:#ffb547">Back to Wick</a></body>' > site/public/404.html
           ls -R site/public | head -40
       - name: Deploy

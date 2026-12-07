@@ -3,12 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Wick — a small, fast, private browser for iPhone, iPad, Android, Mac and Windows</title>
-<meta name="description" content="Wick is a small, fast, private browser for iPhone, iPad, Android, Mac and Windows. Tabs, favorites, private mode and wallpapers. No App Store needed.">
+<title>Wick Browser — a free, private web browser for iPhone, iPad, Android, Mac and Windows</title>
+<meta name="description" content="Wick Browser by Ninebolt Studios is a free, small, fast, private web browser for iPhone, iPad, Android, Mac and Windows. Tabs, favorites, private mode and wallpapers. No App Store needed.">
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="Wick — a little light in a dark industry">
 <meta property="og:description" content="A small, fast, private browser. Free for iPhone, iPad, Android, Mac and Windows.">
-<meta property="og:image" content="app/atlas-512.png">
+<meta property="og:image" content="https://wick.browser-atlas.workers.dev/app/atlas-512.png">
+<meta property="og:url" content="https://wick.browser-atlas.workers.dev/">
+<meta property="og:site_name" content="Wick Browser">
+<link rel="canonical" href="https://wick.browser-atlas.workers.dev/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Wick Browser","alternateName":"Wick","applicationCategory":"BrowserApplication","operatingSystem":"iOS, iPadOS, Android, macOS, Windows","description":"A free, small, fast, private web browser with ad blocking, tabs, private mode and wallpapers.","url":"https://wick.browser-atlas.workers.dev/","image":"https://wick.browser-atlas.workers.dev/app/atlas-512.png","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Ninebolt Studios"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="atlas-192.png?v=3">
@@ -58,9 +62,9 @@ h1,h2{letter-spacing:-.045em;line-height:1.04;font-weight:700;margin:0}
 .big{font-size:clamp(72px,16vw,200px);font-weight:800;letter-spacing:-.06em;opacity:clamp(0,calc(1 - var(--p,0) * 2.6),1);transform:scale(calc(1 - var(--p,0) * .3))}
 .tag1{font-size:clamp(20px,2.6vw,28px);color:var(--dim);font-weight:500;opacity:clamp(0,calc(1 - var(--p,0) * 3),1)}
 .reveal{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);z-index:3;display:grid;justify-items:center;gap:22px;padding:0 22px;text-align:center}
-.reveal h1{font-size:clamp(44px,7.5vw,96px);max-width:15ch;color:#1a0d03;text-shadow:0 0 40px rgba(255,240,200,.6)}
-.reveal h1 span{display:block;opacity:clamp(0,calc((var(--p,0) - .38) * 5),1);transform:translateY(calc(clamp(0,(.58 - var(--p,0)) * 120px,30px)))}
-.reveal h1 span+span{opacity:clamp(0,calc((var(--p,0) - .52) * 5),1);transform:translateY(calc(clamp(0,(.72 - var(--p,0)) * 120px,30px)))}
+.reveal h2{font-size:clamp(44px,7.5vw,96px);max-width:15ch;color:#1a0d03;text-shadow:0 0 40px rgba(255,240,200,.6)}
+.reveal h2 span{display:block;opacity:clamp(0,calc((var(--p,0) - .38) * 5),1);transform:translateY(calc(clamp(0,(.58 - var(--p,0)) * 120px,30px)))}
+.reveal h2 span+span{opacity:clamp(0,calc((var(--p,0) - .52) * 5),1);transform:translateY(calc(clamp(0,(.72 - var(--p,0)) * 120px,30px)))}
 .reveal .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;opacity:clamp(0,calc((var(--p,0) - .7) * 5),1);pointer-events:none}
 .reveal .acts.on{pointer-events:auto}
 .reveal .btn{background:#1a0f05;color:#fff4e0;border-color:#1a0f05}
@@ -239,11 +243,11 @@ footer a{color:var(--dim)!important}
   <div class="glow" aria-hidden="true"></div>
   <div class="intro-in">
     <img src="atlas-512.png" alt="Wick icon">
-    <div class="big">Wick</div>
+    <h1 class="big">Wick</h1>
     <div class="tag1">The browser that doesn't watch you.</div>
   </div>
   <div class="reveal">
-    <h1><span>A little light</span><span>in a dark industry.</span></h1>
+    <h2><span>A little light</span><span>in a dark industry.</span></h2>
     <div class="acts"><a class="btn" href="#download">Get Wick free</a><a class="btn ghost" href="app/">Try it in your browser</a></div>
   </div>
   <div class="hint">Scroll</div>
@@ -416,7 +420,7 @@ footer a{color:var(--dim)!important}
 
 <footer><div class="wrap">
   <img src="atlas-192.png" alt="" width="22" height="22" style="border-radius:5px">
-  <span>Wick by Ninebolt Studios</span><span class="sp"></span>
+  <span>Wick Browser by Ninebolt Studios</span><span class="sp"></span>
   <a href="https://github.com/Ninebolt-Studios/Atlas-Browser" style="color:var(--dim);text-decoration:none">Source on GitHub</a>
 </div></footer>
 <dialog id="how"><button class="x" type="button" aria-label="Close">×</button><div class="in" id="howin"></div></dialog>
