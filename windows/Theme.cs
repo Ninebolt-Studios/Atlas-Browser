@@ -69,7 +69,7 @@ namespace Atlas
             host.CacheMode = new BitmapCache();
         }
 
-        /// The animated wallpaper: aurora colors that slowly drift around (a few frames a second, so it costs almost nothing).
+        /// The animated wallpaper: aurora colors that slowly drift around (at a gentle 30 frames a second).
         static void PaintLive(Grid host)
         {
             host.CacheMode = null;
@@ -89,7 +89,7 @@ namespace Atlas
                 {
                     var a = new System.Windows.Media.Animation.PointAnimation(new Point(x, y), to, TimeSpan.FromSeconds(secs))
                     { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever, EasingFunction = new System.Windows.Media.Animation.SineEase() };
-                    System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(a, 15);
+                    System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(a, 30);
                     b.BeginAnimation(prop, a);
                 }
                 host.Children.Add(new Rectangle { Fill = b });
@@ -118,10 +118,10 @@ namespace Atlas
                     var flick = new System.Windows.Media.Animation.DoubleAnimationUsingKeyFrames { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever };
                     double t = 0; foreach (var (v, d) in new[] { (.86, .35), (1.0, .25), (.92, .4), (.98, .3), (.84, .45), (1.0, .3), (.9, .35), (.97, .4) })
                     { t += d; flick.KeyFrames.Add(new System.Windows.Media.Animation.EasingDoubleKeyFrame(v, System.Windows.Media.Animation.KeyTime.FromTimeSpan(TimeSpan.FromSeconds(t)), new System.Windows.Media.Animation.SineEase())); }
-                    System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(flick, 15);
+                    System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(flick, 30);
                     rect.BeginAnimation(UIElement.OpacityProperty, flick);
                     var grow = new System.Windows.Media.Animation.DoubleAnimation(rx, rx * 1.06, TimeSpan.FromSeconds(1.7)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever, EasingFunction = new System.Windows.Media.Animation.SineEase() };
-                    System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(grow, 15);
+                    System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(grow, 30);
                     b.BeginAnimation(RadialGradientBrush.RadiusXProperty, grow);
                     first = false;
                 }
@@ -132,7 +132,7 @@ namespace Atlas
                     {
                         var a = new System.Windows.Media.Animation.PointAnimation(new Point(x, y), to, TimeSpan.FromSeconds(16 + rnd.Next(8)))
                         { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever, EasingFunction = new System.Windows.Media.Animation.SineEase() };
-                        System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(a, 15);
+                        System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(a, 30);
                         b.BeginAnimation(prop, a);
                     }
                 }

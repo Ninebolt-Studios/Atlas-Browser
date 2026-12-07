@@ -289,6 +289,8 @@ body.p #wp::after{background:rgba(124,92,255,.16)}
 .tc.gp{padding:0 12px;font:600 13px var(--round);color:var(--fg)}
 @keyframes pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
 .tc.new{animation:pop .22s cubic-bezier(.3,.7,.4,1.2)}
+.tc.out{transition:max-width .18s cubic-bezier(.4,0,.2,1),opacity .12s,transform .18s cubic-bezier(.4,0,.2,1),padding .18s,margin .18s,border-width .18s;opacity:0;transform:scale(.8);padding-left:0;padding-right:0;margin-left:0;margin-right:0;border-width:0;overflow:hidden}
+.r.out{transition:height .2s cubic-bezier(.4,0,.2,1),opacity .14s,transform .2s cubic-bezier(.4,0,.2,1);opacity:0;transform:translateX(-24px)}
 </style>
 </head>
 <body>
@@ -469,7 +471,13 @@ function render(){const l=tabs();
   $('eb').textContent=E[S.e][0];q.placeholder=S.p?'Search privately':'Search or type a URL'}
 function tabClick(e){const lb=e.target.closest('[data-l]');if(lb){const t=S.tabs.find(t=>t.id===lb.dataset.l);if(t){S.tabs=S.tabs.filter(x=>x!==t);saveTabs();rlAdd(t.url,t.label);hap()}return}
   const x=e.target.closest('[data-x]'),o=e.target.closest('[data-o]');
-  if(x){const id=x.dataset.x;if(S.p)S.pt=S.pt.filter(t=>t.id!==id);else S.tabs=S.tabs.filter(t=>t.id!==id);saveTabs();render()}
+  if(x){const id=x.dataset.x,el=x.closest('.tc,.r'),done=()=>{if(S.p)S.pt=S.pt.filter(t=>t.id!==id);else S.tabs=S.tabs.filter(t=>t.id!==id);saveTabs();render()};
+    // Shrink the tab out first, so the others slide into its place; a swiped row is already on its way out.
+    if(!el||el.classList.contains('gone')||el.classList.contains('out')||matchMedia('(prefers-reduced-motion:reduce)').matches)return done();
+    el.style.pointerEvents='none';const chip=el.classList.contains('tc');
+    if(chip)el.style.maxWidth=el.offsetWidth+'px';else el.style.height=el.offsetHeight+'px';
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{el.classList.add('out');if(chip)el.style.maxWidth='0px';else el.style.height='0px'}));
+    setTimeout(done,chip?190:220)}
   else if(o){const t=tabs().find(t=>t.id===o.dataset.o);if(t){close_();go({k:t.kind==='site'?'u':'s',l:t.label,u:t.url},true)}else e.preventDefault()}}
 $('tp').onclick=tabClick;$('tl').onclick=tabClick;
 $('tbar').onclick=e=>{if(e.target.closest('#tbNew')){q.focus();return}if(e.target.closest('#tbG'))return sheet('gs');tabClick(e)};

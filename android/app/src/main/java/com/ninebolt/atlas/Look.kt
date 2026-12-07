@@ -132,7 +132,7 @@ object Look {
         return Stretch(bmp, true)
     }
 
-    /** The animated wallpaper: redraws a tiny bitmap ~12 times a second, only while it's on screen. */
+    /** The animated wallpaper: redraws a tiny bitmap ~30 times a second, only while it's on screen. */
     private class Live(val bw: Int, val bh: Int, val flame: Boolean = false) : Drawable(), Runnable {
         private val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
         private val cv = Canvas(bmp)
@@ -141,7 +141,7 @@ object Look {
         override fun draw(canvas: Canvas) {
             paint(cv, sets.getValue(if (flame) "wick" else "aurora"), bw.toFloat(), bh.toFloat(), android.os.SystemClock.uptimeMillis() / 9000.0, flame)
             canvas.drawBitmap(bmp, src, bounds, paint)
-            if (isVisible && animate) scheduleSelf(this, android.os.SystemClock.uptimeMillis() + 83)
+            if (isVisible && animate) scheduleSelf(this, android.os.SystemClock.uptimeMillis() + 33)
         }
         override fun run() = invalidateSelf()
         override fun setVisible(visible: Boolean, restart: Boolean): Boolean {

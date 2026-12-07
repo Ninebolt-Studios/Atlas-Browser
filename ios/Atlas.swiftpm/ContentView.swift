@@ -278,7 +278,9 @@ struct BrowserScreen: View {
                     ForEach(store.visibleTabs(isPrivate: tab.isPrivate)) { t in
                         TabChip(tab: t, isCurrent: t.id == tab.id)
                             .id(t.id)
-                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                            .transition(.asymmetric(
+                                insertion: .scale(scale: 0.8, anchor: .leading).combined(with: .opacity),
+                                removal: .scale(scale: 0.5).combined(with: .opacity)))
                     }
                     Button { withAnimation(.snappy) { _ = store.newTab(isPrivate: tab.isPrivate) } } label: {
                         Image(systemName: "plus")
@@ -290,7 +292,7 @@ struct BrowserScreen: View {
                     .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 12)
-                .animation(.snappy, value: store.tabs.count)
+                .animation(.smooth(duration: 0.25), value: store.tabs.count)
             }
             .onAppear { proxy.scrollTo(tab.id) }
             .onChange(of: tab.id) { withAnimation { proxy.scrollTo(tab.id) } }
@@ -711,7 +713,7 @@ struct TabChip: View {
                 .foregroundStyle(isCurrent ? .primary : .secondary)
                 .lineLimit(1)
                 .frame(maxWidth: 140, alignment: .leading)
-            Button { withAnimation(.snappy) { store.close(tab) } } label: {
+            Button { Haptics.select(); withAnimation(.smooth(duration: 0.25)) { store.close(tab) } } label: {
                 Image(systemName: "xmark")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.tertiary)

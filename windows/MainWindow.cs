@@ -570,7 +570,7 @@ namespace Atlas
             if (home.Visibility == Visibility.Visible)
             {
                 Tick();
-                if (!wasHome || old != t) home.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { EasingFunction = new CubicEase() });
+                if (!wasHome || old != t) home.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
             }
             RenderAll();
             if (t?.View != null && t.Url.Length > 0 && !addr.IsKeyboardFocusWithin) Dispatcher.BeginInvoke(new Action(FocusPage), DispatcherPriority.Input);
@@ -586,14 +586,24 @@ namespace Atlas
             var box = t.Ui?.Box;
             if (t.Closing) return;
             if (box == null || !box.IsLoaded) { CloseTab(t); return; }
+            // Switch to the neighbor right away, so the click feels instant; the old tab then slides shut.
+            if (cur == t)
+            {
+                var vis = Visible();
+                var vi = vis.IndexOf(t);
+                vis.Remove(t);
+                if (vis.Count == 0) { CloseTab(t); return; }
+                Select(vis[Math.Max(0, Math.Min(vi, vis.Count - 1))]);
+            }
             t.Closing = true;
-            var sc = new ScaleTransform(1, 1);
-            box.LayoutTransform = sc;
-            var d = TimeSpan.FromMilliseconds(130);
-            var shrink = new DoubleAnimation(1, 0, d) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
-            shrink.Completed += (s, e) => CloseTab(t);
-            box.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, d));
-            sc.BeginAnimation(ScaleTransform.ScaleXProperty, shrink);
+            box.IsHitTestVisible = false;
+            box.ClipToBounds = true;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var collapse = new DoubleAnimation(box.ActualWidth, 0, TimeSpan.FromMilliseconds(170)) { EasingFunction = ease };
+            collapse.Completed += (s, e) => CloseTab(t);
+            box.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(100)));
+            box.BeginAnimation(MarginProperty, new ThicknessAnimation(new Thickness(0), TimeSpan.FromMilliseconds(170)) { EasingFunction = ease });
+            box.BeginAnimation(WidthProperty, collapse);
         }
 
         void CloseTab(Tab t)
@@ -1028,17 +1038,17 @@ namespace Atlas
                 else if (e.ChangedButton == MouseButton.Left && !(e.OriginalSource is DependencyObject d && IsInside(d, x))) Select(t);
             };
             b.MouseRightButtonUp += (s, e) => { TabMenu(t, b); e.Handled = true; };
-            // Opening animation: the tab grows into the strip.
-            var sc = new ScaleTransform(0.3, 1);
-            b.LayoutTransform = sc; b.Opacity = 0;
+            // Opening animation: the tab slides open (its width grows) and fades in.
+            b.Opacity = 0; b.ClipToBounds = true;
             var shown = false;
             b.Loaded += (s, e) =>
             {
                 if (t.Closing || shown) return;
                 shown = true;
-                var d = TimeSpan.FromMilliseconds(180);
-                sc.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.3, 1, d) { EasingFunction = new CubicEase() });
-                b.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, d));
+                var d = TimeSpan.FromMilliseconds(190);
+                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+                b.BeginAnimation(WidthProperty, new DoubleAnimation(0, b.Width, d) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+                b.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, d) { BeginTime = TimeSpan.FromMilliseconds(40) });
             };
             ui.Box = b;
             return ui;
@@ -1909,11 +1919,22 @@ namespace Atlas
             if (!show && (addr.IsKeyboardFocusWithin || findBar.Visibility == Visibility.Visible || cur == null || cur.Url.Length == 0 || readerLayer.Visibility == Visibility.Visible)) return;
             if (show == barsShown) return;
             barsShown = show;
-            var d = TimeSpan.FromMilliseconds(200);
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            toolbar.BeginAnimation(HeightProperty, new DoubleAnimation(show ? 46 : 0, d) { EasingFunction = ease });
-            toolbar.BeginAnimation(MarginProperty, new ThicknessAnimation(show ? new Thickness(8, 2, 8, 8) : new Thickness(8, 0, 8, 2), d) { EasingFunction = ease });
-            toolbar.BeginAnimation(OpacityProperty, new DoubleAnimation(show ? 1 : 0, d));
+            // The page is a separate window (WebView2), so resizing it every frame is slow and jerky.
+            // Fade the toolbar, and change its size only once: before showing, after hiding.
+            var d = TimeSpan.FromMilliseconds(140);
+            toolbar.BeginAnimation(HeightProperty, null);
+            toolbar.BeginAnimation(MarginProperty, null);
+            if (show)
+            {
+                toolbar.Height = 46; toolbar.Margin = new Thickness(8, 2, 8, 8);
+                toolbar.BeginAnimation(OpacityProperty, new DoubleAnimation(1, d) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            }
+            else
+            {
+                var fade = new DoubleAnimation(0, d);
+                fade.Completed += (s, e) => { if (!barsShown) { toolbar.Height = 0; toolbar.Margin = new Thickness(8, 0, 8, 2); } };
+                toolbar.BeginAnimation(OpacityProperty, fade);
+            }
             toolbar.IsHitTestVisible = show;
         }
 

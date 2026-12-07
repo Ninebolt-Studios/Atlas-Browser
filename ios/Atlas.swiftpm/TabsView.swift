@@ -50,14 +50,17 @@ struct TabsView: View {
                                 dismiss()
                             },
                             onClose: {
-                                withAnimation(.snappy) { store.close(tab) }
+                                Haptics.select()
+                                withAnimation(.smooth(duration: 0.28)) { store.close(tab) }
                             }
                         )
-                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                        .transition(.asymmetric(
+                            insertion: .scale(scale: 0.9).combined(with: .opacity),
+                            removal: .scale(scale: 0.6).combined(with: .opacity)))
                     }
                 }
                 .padding()
-                .animation(.snappy, value: shown.map(\.id))
+                .animation(.smooth(duration: 0.28), value: shown.map(\.id))
             }
             .searchable(text: $query, prompt: "Search tabs")
             .background(Color(.systemGroupedBackground))

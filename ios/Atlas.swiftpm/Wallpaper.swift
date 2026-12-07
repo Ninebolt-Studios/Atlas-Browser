@@ -111,7 +111,7 @@ struct WallpaperBackground: View {
     }
 }
 
-/// The animated wallpaper: the aurora's lights drift slowly. It redraws only a few times a second
+/// The animated wallpaper: the aurora's lights drift slowly. It redraws at a smooth but low frame rate
 /// and only while the new-tab page is on screen, so it costs almost no battery.
 struct LiveWallpaper: View {
     private static let blobs: [(UInt32, CGFloat, CGFloat, CGFloat, Double)] = [
@@ -120,7 +120,7 @@ struct LiveWallpaper: View {
     ]
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 12)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
             let t = context.date.timeIntervalSinceReferenceDate / 9
             ZStack {
                 Color(hex: 0xDFE7EE)
@@ -136,10 +136,10 @@ struct LiveWallpaper: View {
     }
 }
 
-/// The live Wick wallpaper: the warm glow flickers gently like a candle. Same low frame rate as the live one.
+/// The live Wick wallpaper: the warm glow flickers gently like a candle. Same frame rate as the live one.
 struct FlameWallpaper: View {
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 15)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             let flicker = 0.045 * sin(t * 2.1) + 0.025 * sin(t * 5.3 + 1) + 0.015 * sin(t * 9.7 + 2)
             ZStack {

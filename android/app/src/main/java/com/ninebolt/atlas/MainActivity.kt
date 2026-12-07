@@ -1,6 +1,5 @@
 package com.ninebolt.atlas
 
-import android.animation.LayoutTransition
 import android.annotation.SuppressLint
 import android.app.Dialog
 import android.app.DownloadManager
@@ -426,7 +425,6 @@ class MainActivity : ComponentActivity() {
         }
         tabRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(8), dp(6), dp(8), 0) }
         tabStrip = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(tabRow) }
-        tabRow.layoutTransition = LayoutTransition()
         col.addView(progress); col.addView(refresher); col.addView(sugg); col.addView(tabStrip); col.addView(bar); col.addView(mini)
         shell.addView(col, FrameLayout.LayoutParams(-1, -1))
 
@@ -698,6 +696,7 @@ class MainActivity : ComponentActivity() {
 
     private fun newTab(url: String, select: Boolean = true): Tab {
         val tab = Tab(url, "", group)
+        freshTab = tab
         tabs.add(if (current in tabs.indices) current + 1 else tabs.size, tab)
         tap()
         if (select) select(tabs.indexOf(tab)) else updateCount()
@@ -741,8 +740,9 @@ class MainActivity : ComponentActivity() {
         Look.animate = shown === home
         if (Look.animate) shell.background?.invalidateSelf()
         // A quick fade between tabs.
+        shown.animate().cancel()
         shown.alpha = 0f
-        shown.animate().alpha(1f).setDuration(140).start()
+        shown.animate().alpha(1f).setDuration(120).setInterpolator(android.view.animation.DecelerateInterpolator()).withLayer().start()
         updateCount()
         showUrl()
     }
@@ -803,7 +803,12 @@ class MainActivity : ComponentActivity() {
                 setPadding(dp(14), dp(7), dp(14), dp(7))
                 layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) }
                 setOnClickListener { select(i) }
-                setOnLongClickListener { closeTab(i); true }
+                setOnLongClickListener { v -> closeChip(v, i); true }
+                if (t === freshTab) {
+                    freshTab = null
+                    alpha = 0f; scaleX = 0.85f; scaleY = 0.85f
+                    animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(160).setInterpolator(android.view.animation.DecelerateInterpolator()).withLayer().start()
+                }
             })
         }
         tabRow.addView(TextView(this).apply {
@@ -814,6 +819,20 @@ class MainActivity : ComponentActivity() {
         })
         val pos = visible().indexOf(current) + if (groups.isNotEmpty()) 1 else 0
         tabStrip.post { tabRow.getChildAt(pos)?.let { tabStrip.smoothScrollTo(maxOf(0, it.left - dp(40)), 0) } }
+    }
+
+    private var freshTab: Tab? = null
+    private var chipClosing = false
+
+    /** Shrinks and fades a tab in the strip, then closes it. */
+    private fun closeChip(v: View, i: Int) {
+        if (chipClosing) return
+        chipClosing = true
+        tap()
+        v.isEnabled = false
+        v.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).setDuration(110)
+            .setInterpolator(android.view.animation.AccelerateInterpolator()).withLayer()
+            .withEndAction { chipClosing = false; closeTab(i) }.start()
     }
 
     private fun showUrl() {
