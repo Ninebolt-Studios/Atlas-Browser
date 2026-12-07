@@ -64,7 +64,8 @@ Devices sync through end-to-end encrypted "vaults". The server only ever sees a 
 - **Snapshot JSON**:
   ```
   {app:'atlas', v:1, at, favs:[{name,url}], tabs:[{id,kind:'site'|'search',label,url,t,group?}],
-   recent:[{kind,label,url,t?,n?}], groups:[string], engine, wp, wpimg, accent, ...}
+   recent:[{kind,label,url,t?,n?}], groups:[string], reading:[{url,title,t,read?}],
+   engine, wp, wpimg, accent, ...}
   ```
   - Newest change wins (`updated` / `changedAt`).
   - Every platform must **preserve keys it doesn't understand**. Windows merges into the last remote copy. A device that drops `groups` or tab `group` would erase another device's tab groups.
@@ -139,7 +140,7 @@ The three files don't hold the same set of scripts:
   - Single instance: a `Mutex` plus a named pipe `AtlasBrowser-<user>`. A second launch forwards `url` / `new` / `private` / `focus` to `MainWindow.HandleCommand` and exits.
   - Taskbar jump list ("New tab" `--new`, "New private tab" `--private`), standing in for a widget.
   - `--selftest` is used by CI.
-- `MainWindow.cs` (~2400 lines) is the entire UI:
+- `MainWindow.cs` (~2400 lines) is almost the entire UI (it's a `partial` class; `Features.cs` holds the reading list, most visited, tab search and bookmark import):
   - Tabs (`Tab.Group`, `Visible()`, `SwitchTab`, animated open and close), and suggestions (open tabs → favorites → history ranked by visits).
   - Page views: `CreateView` wires up each WebView2 (blocking, page scripts, downloads, link-preview context-menu items, the toolbar-hide message `atlas:bars:hide|show`).
   - Reader overlay, downloads popup, history panel on the home page, group menus, link-preview window.

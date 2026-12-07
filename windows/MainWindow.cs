@@ -32,7 +32,7 @@ namespace Atlas
         public DateTime HiddenAt = DateTime.UtcNow;
     }
 
-    sealed class MainWindow : Window
+    sealed partial class MainWindow : Window
     {
         static readonly string[][] Engines =
         {
@@ -121,7 +121,7 @@ namespace Atlas
         Border toolbar, findBar, addrBox;
         TextBox addr, findBox;
         TextBlock lockIcon, starIcon, reloadIcon, maxIcon;
-        Button backBtn, fwdBtn, reloadBtn, starBtn, updateBtn;
+        Button backBtn, fwdBtn, reloadBtn, starBtn, updateBtn, readLaterBtn, tabSearchBtn;
         // Home page
         ScrollViewer home;
         TextBlock clockTime, clockDate;
@@ -246,6 +246,7 @@ namespace Atlas
             reloadIcon = (TextBlock)reloadBtn.Content;
             starBtn = IconButton("", ToggleFavorite, "Add to favorites");
             starIcon = (TextBlock)starBtn.Content;
+            readLaterBtn = IconButton("\uE7BC", SaveForLater, "Save to reading list");
             updateBtn = new Button { Content = "Update", Style = Res<Style>("Btn"), Visibility = Visibility.Collapsed, FontWeight = FontWeights.SemiBold, ToolTip = "A new version of Wick is out" };
             updateBtn.SetResourceReference(ForegroundProperty, "Accent");
             updateBtn.Click += (s, e) => NewTab("https://atlas.browser-atlas.workers.dev/#get");
@@ -270,8 +271,8 @@ namespace Atlas
             addrBox.SetResourceReference(Border.BackgroundProperty, "Frost2");
 
             var bar = new Grid { Margin = new Thickness(6, 0, 6, 0) };
-            foreach (var w in new[] { 0, 0, 0, 1, 0, 0, 0, 0, 0 }) bar.ColumnDefinitions.Add(new ColumnDefinition { Width = w == 1 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
-            var parts = new UIElement[] { backBtn, fwdBtn, reloadBtn, addrBox, readerBtn, starBtn, downloadsBtn, updateBtn, menuBtn };
+            foreach (var w in new[] { 0, 0, 0, 1, 0, 0, 0, 0, 0, 0 }) bar.ColumnDefinitions.Add(new ColumnDefinition { Width = w == 1 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+            var parts = new UIElement[] { backBtn, fwdBtn, reloadBtn, addrBox, readerBtn, readLaterBtn, starBtn, downloadsBtn, updateBtn, menuBtn };
             for (int i = 0; i < parts.Length; i++) { Grid.SetColumn(parts[i], i); bar.Children.Add(parts[i]); }
             toolbar = GlassBox(bar, 14);
             toolbar.Height = 46; toolbar.Margin = new Thickness(8, 2, 8, 8);
@@ -353,6 +354,11 @@ namespace Atlas
 
             favPanel = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 28, 0, 8), MaxWidth = 700 };
             col.Children.Add(favPanel);
+            mostPanel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 8) };
+            var mostHead = Label("Most visited", 12.5, dim: true, bold: true); mostHead.HorizontalAlignment = HorizontalAlignment.Center;
+            mostTiles = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 700 };
+            mostPanel.Children.Add(mostHead); mostPanel.Children.Add(mostTiles);
+            col.Children.Add(mostPanel);
 
             // Add a favorite.
             var an = new TextBox { Style = Res<Style>("Field") };
@@ -387,7 +393,8 @@ namespace Atlas
                 if (settingsPanel.Visibility == Visibility.Visible) { RenderSettings(); settingsPanel.BringIntoView(); }
             });
             var histBtn = TextButton("History", () => { if (historyPanel.Visibility == Visibility.Visible) historyPanel.Visibility = Visibility.Collapsed; else ShowHistory(); });
-            foreach (var b in new[] { editBtn, privBtn, engineBtn, histBtn, setBtn }) { b.Margin = new Thickness(4); actions.Children.Add(b); }
+            var readBtn = TextButton("Reading list", () => { if (readingPanel.Visibility == Visibility.Visible) readingPanel.Visibility = Visibility.Collapsed; else ShowReading(); });
+            foreach (var b in new[] { editBtn, privBtn, engineBtn, histBtn, readBtn, setBtn }) { b.Margin = new Thickness(4); actions.Children.Add(b); }
             col.Children.Add(actions);
 
             settingsPanel = GlassBox(new StackPanel(), 20, strong: true);
@@ -399,6 +406,11 @@ namespace Atlas
             historyPanel.Padding = new Thickness(20, 12, 20, 12); historyPanel.Margin = new Thickness(0, 16, 0, 0); historyPanel.MaxWidth = 640;
             historyPanel.Visibility = Visibility.Collapsed;
             col.Children.Add(historyPanel);
+
+            readingPanel = GlassBox(new StackPanel(), 20, strong: true);
+            readingPanel.Padding = new Thickness(20, 12, 20, 12); readingPanel.Margin = new Thickness(0, 16, 0, 0); readingPanel.MaxWidth = 640;
+            readingPanel.Visibility = Visibility.Collapsed;
+            col.Children.Add(readingPanel);
 
             home = new ScrollViewer { Content = col, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
         }
@@ -984,6 +996,8 @@ namespace Atlas
                 plusBtn.Height = 32; plusBtn.Width = 32;
             }
             want.Add(plusBtn);
+            if (tabSearchBtn == null) { tabSearchBtn = IconButton("\uE721", () => ShowTabSearch(tabSearchBtn), "Search tabs (Ctrl+Shift+A)"); tabSearchBtn.Height = 32; tabSearchBtn.Width = 32; }
+            if (tabs.Count > 3) want.Add(tabSearchBtn);
             // Only touch the strip when tabs were added, closed or moved.
             var same = tabStrip.Children.Count == want.Count;
             for (int i = 0; same && i < want.Count; i++) same = tabStrip.Children[i] == want[i];
@@ -1077,6 +1091,7 @@ namespace Atlas
             starIcon.Text = fav ? "" : "";
             if (fav) starIcon.SetResourceReference(TextBlock.ForegroundProperty, "Accent"); else starIcon.ClearValue(TextBlock.ForegroundProperty);
             starBtn.IsEnabled = cur != null && IsWeb(cur.Url);
+            readLaterBtn.IsEnabled = cur != null && !cur.Priv && IsWeb(cur.Url);
             Title = cur != null && cur.Title.Length > 0 ? cur.Title + " — Wick" : "Wick";
             if (cur != null && cur.Priv) toolbar.Background = Theme.B("#4DC9BEF0"); else toolbar.SetResourceReference(Border.BackgroundProperty, "Frost");
         }
@@ -1102,6 +1117,7 @@ namespace Atlas
                 }));
             }
             favPanel.Children.Add(Tile("+", null, "Add", () => { addPanel.Visibility = addPanel.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible; }));
+            RenderMostVisited();
             RenderHomeBits();
         }
 
@@ -1177,6 +1193,7 @@ namespace Atlas
             Add("New tab", "Ctrl+T", () => NewTab());
             Add("New private tab", "Ctrl+Shift+N", () => NewTab(priv: true));
             Add("Reopen closed tab", "Ctrl+Shift+T", Reopen);
+            Add("Search tabs", "Ctrl+Shift+A", () => ShowTabSearch(toolbar));
             m.Items.Add(new Separator());
             Add("Find on page", "Ctrl+F", OpenFind);
             Add("Zoom in", "Ctrl+=", () => Zoom(.1));
@@ -1189,6 +1206,8 @@ namespace Atlas
             m.Items.Add(dark);
             m.Items.Add(new Separator());
             Add("Tab groups…", "", () => ShowGroupMenu(groupBtn != null && groupBtn.IsVisible ? (UIElement)groupBtn : plusBtn));
+            if (cur != null && !cur.Priv && IsWeb(cur.Url)) Add("Save to reading list", "", SaveForLater);
+            Add("Reading list", "", ShowReading);
             Add("History", "Ctrl+H", ShowHistory);
             Add("Downloads", "Ctrl+J", ShowDownloads);
             Add("Developer tools", "F12", () => cur?.View?.CoreWebView2?.OpenDevToolsWindow());
@@ -1257,6 +1276,7 @@ namespace Atlas
                 acc.Children.Add(dot);
             }
             Row("Accent", null, acc);
+            Row("Import bookmarks", "Adds the bookmarks from another browser to your favorites. For Firefox or Safari, export them as a file first.", ImportButtons());
 
             var wps = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, MaxWidth = 330 };
             foreach (var w in Theme.Wallpapers)
@@ -1513,6 +1533,7 @@ namespace Atlas
             else if (ctrl && key == Key.W || ctrl && key == Key.F4) H(() => { if (cur != null) CloseTabAnimated(cur); });
             else if (ctrl && key == Key.L || alt && key == Key.D || key == Key.F6) H(() => { SetBars(true); addr.Focus(); });
             else if (ctrl && key == Key.H) H(ShowHistory);
+            else if (ctrl && shift && key == Key.A) H(() => ShowTabSearch(toolbar));
             else if (ctrl && key == Key.J) H(ShowDownloads);
             else if (key == Key.F9) H(() => _ = ToggleReader());
             else if (key == Key.Escape && readerLayer.Visibility == Visibility.Visible) H(CloseReader);
@@ -1724,7 +1745,12 @@ namespace Atlas
                 ["app"] = "atlas", ["v"] = 1, ["at"] = now,
                 ["favs"] = S.Favs.Select(f => (object)new Dictionary<string, object> { ["name"] = f[0], ["url"] = f[1] }).ToList(),
                 ["tabs"] = allTabs, ["recent"] = recent, ["engine"] = S.Engine, ["wp"] = S.Wp, ["accent"] = S.Accent,
-                ["groups"] = S.Groups.Cast<object>().ToList()
+                ["groups"] = S.Groups.Cast<object>().ToList(),
+                ["reading"] = S.Reading.Select(r => (object)new Dictionary<string, object>
+                {
+                    ["url"] = r[0], ["title"] = r[1],
+                    ["t"] = r.Length > 2 && long.TryParse(r[2], out var tk) && tk > 621355968000000000 ? (tk - 621355968000000000) / 10000 : now,
+                }.With(x => { if (IsRead(r)) x["read"] = true; })).ToList()
             };
             if (S.Wp == "photo" && File.Exists(Store.PhotoPath))
             {
@@ -1755,6 +1781,12 @@ namespace Atlas
                 else if (Theme.Wallpapers.Contains(wp)) S.Wp = wp;
                 var acc = Store.Str(d, "accent");
                 if (Theme.Accents.ContainsKey(acc)) S.Accent = acc;
+                if (d.ContainsKey("reading"))
+                    S.Reading = Store.Objects(d["reading"]).Where(r => IsWeb(Store.Str(r, "url"))).Take(200).Select(r =>
+                    {
+                        long ms = 0; try { ms = Convert.ToInt64(r.TryGetValue("t", out var tv) ? tv : 0); } catch { }
+                        return new[] { Store.Str(r, "url"), Store.Str(r, "title"), ms > 0 ? (ms * 10000 + 621355968000000000).ToString() : "", r.TryGetValue("read", out var rd) && rd is bool b && b ? "1" : "" };
+                    }).ToList();
                 // Tab groups: the save's list wins; tabs in a removed group go back to the main tabs.
                 if (d.TryGetValue("groups", out var gs) && gs is System.Collections.IEnumerable ge && !(gs is string))
                 {
@@ -2173,6 +2205,7 @@ namespace Atlas
         {
             HomeTab();
             settingsPanel.Visibility = Visibility.Collapsed;
+            if (readingPanel != null) readingPanel.Visibility = Visibility.Collapsed;
             historyPanel.Visibility = Visibility.Visible;
             var p = (StackPanel)historyPanel.Child;
             p.Children.Clear();

@@ -16,6 +16,9 @@ final class BrowserStore: ObservableObject {
     @Published var bookmarks: [Bookmark] = [] {
         didSet { persist(bookmarks, key: Keys.bookmarks) }
     }
+    @Published var readingList: [ReadingItem] = [] {
+        didSet { persist(readingList, key: Keys.reading) }
+    }
     @Published var history: [HistoryItem] = [] {
         didSet { scheduleHistorySave() }
     }
@@ -76,6 +79,7 @@ final class BrowserStore: ObservableObject {
         static let session = "session"
         static let darkWebsites = "darkWebsites"
         static let groups = "tabGroups"
+        static let reading = "readingList"
     }
 
     init() {
@@ -91,6 +95,7 @@ final class BrowserStore: ObservableObject {
         privateDataStore = .nonPersistent()
         bookmarks = Self.load([Bookmark].self, key: Keys.bookmarks) ?? Bookmark.defaults
         history = Self.load([HistoryItem].self, key: Keys.history) ?? []
+        readingList = Self.load([ReadingItem].self, key: Keys.reading) ?? []
 
         restoreSession()
         Task {
@@ -378,6 +383,61 @@ final class BrowserStore: ObservableObject {
             bookmarks.append(Bookmark(title: title, url: url))
             Haptics.success()
         }
+    }
+
+    // MARK: Reading list
+
+    func isInReadingList(_ url: URL?) -> Bool {
+        guard let url else { return false }
+        return readingList.contains { $0.url == url }
+    }
+
+    func saveForLater(_ tab: BrowserTab) {
+        guard let url = tab.url, url.scheme?.hasPrefix("http") == true, !tab.isPrivate else { return }
+        readingList.removeAll { $0.url == url }
+        readingList.insert(ReadingItem(title: tab.title.isEmpty ? url.displayHost : tab.title, url: url), at: 0)
+        if readingList.count > 200 { readingList.removeLast(readingList.count - 200) }
+        Haptics.success()
+    }
+
+    func openReading(_ item: ReadingItem) {
+        if let i = readingList.firstIndex(where: { $0.id == item.id }) { readingList[i].read = true }
+        open(item.url)
+    }
+
+    /// Sites you keep coming back to (3+ visits), not already in favorites.
+    func mostVisited(limit: Int = 4) -> [URL] {
+        let favHosts = Set(bookmarks.map(\.url.displayHost))
+        var counts: [String: Int] = [:]
+        var newest: [String: URL] = [:]
+        for item in history {
+            let host = item.url.displayHost
+            guard !favHosts.contains(host) else { continue }
+            counts[host, default: 0] += 1
+            if newest[host] == nil { newest[host] = item.url }
+        }
+        return counts.filter { $0.value >= 3 }.sorted { $0.value > $1.value }.prefix(limit).compactMap { newest[$0.key] }
+    }
+
+    /// Adds the links from a bookmarks file exported by another browser to favorites. Returns how many were new.
+    func importBookmarks(html: String) -> Int {
+        guard let regex = try? NSRegularExpression(pattern: #"<a\s[^>]*href="([^"]+)"[^>]*>(.*?)</a>"#, options: [.caseInsensitive, .dotMatchesLineSeparators]) else { return 0 }
+        var have = Set(bookmarks.map(\.url.absoluteString))
+        var added: [Bookmark] = []
+        for m in regex.matches(in: html, range: NSRange(html.startIndex..., in: html)) {
+            guard added.count < 150, let ur = Range(m.range(at: 1), in: html), let tr = Range(m.range(at: 2), in: html) else { continue }
+            let link = Self.decode(String(html[ur]))
+            guard let url = URL(string: link), url.scheme?.hasPrefix("http") == true, have.insert(link).inserted else { continue }
+            let name = Self.decode(String(html[tr]).replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)).trimmingCharacters(in: .whitespacesAndNewlines)
+            added.append(Bookmark(title: String((name.isEmpty ? url.displayHost : name).prefix(60)), url: url))
+        }
+        if !added.isEmpty { bookmarks.append(contentsOf: added) }
+        return added.count
+    }
+
+    private static func decode(_ s: String) -> String {
+        s.replacingOccurrences(of: "&amp;", with: "&").replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "&#39;", with: "'").replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
     }
 
     func recordVisit(url: URL, title: String) {

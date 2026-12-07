@@ -518,6 +518,12 @@ struct BrowserMenuItems: View {
                         ? Label("Remove Bookmark", systemImage: "star.slash")
                         : Label("Add Bookmark", systemImage: "star")
                 }
+                Button { store.saveForLater(tab) } label: {
+                    store.isInReadingList(tab.url)
+                        ? Label("In Reading List", systemImage: "checkmark")
+                        : Label("Save to Reading List", systemImage: "text.badge.plus")
+                }
+                .disabled(tab.isPrivate || store.isInReadingList(tab.url))
                 Button(action: tab.showFind) {
                     Label("Find on Page", systemImage: "doc.text.magnifyingglass")
                 }
@@ -544,7 +550,7 @@ struct BrowserMenuItems: View {
             }
             Divider()
             Button { sheet = .library } label: {
-                Label("Bookmarks & History", systemImage: "book")
+                Label("Bookmarks, Reading List & History", systemImage: "book")
             }
             Button { sheet = .downloads } label: {
                 Label(Downloads.shared.activeCount > 0 ? "Downloads (\(Downloads.shared.activeCount))" : "Downloads",

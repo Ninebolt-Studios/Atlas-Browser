@@ -1,10 +1,12 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @EnvironmentObject private var store: BrowserStore
     @Environment(\.dismiss) private var dismiss
     @State private var confirmClearData = false
     @State private var message: String?
+    @State private var importing = false
     @AppStorage("tabBar") private var showTabBar = true
     @AppStorage("haptics") private var haptics = true
     @ObservedObject private var lists = FilterLists.shared
@@ -48,6 +50,14 @@ struct SettingsView: View {
                 }
 
                 AutoSaveSection()
+
+                Section {
+                    Button("Import Bookmarks…") { importing = true }
+                } header: {
+                    Text("Bookmarks")
+                } footer: {
+                    Text("In Safari, Chrome or Firefox, export your bookmarks as a file, then pick it here. They're added to your favorites.")
+                }
 
                 Section {
                     WallpaperPicker()
@@ -163,6 +173,17 @@ struct SettingsView: View {
                         message = "Cookies and website data cleared."
                     }
                 }
+            }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.html, .plainText, .data]) { result in
+                guard case .success(let url) = result else { return }
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                guard let data = try? Data(contentsOf: url), let html = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
+                    message = "That file couldn't be read."
+                    return
+                }
+                let n = store.importBookmarks(html: html)
+                message = n == 0 ? "No new bookmarks found in that file." : "Added \(n) bookmark\(n == 1 ? "" : "s") to your favorites."
             }
             .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button("OK", role: .cancel) {}

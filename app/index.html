@@ -50,6 +50,10 @@ ul{list-style:none;margin:0;padding:0}
 .r b{font-weight:400;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .r .x{width:40px;height:40px;color:var(--faint);font-size:19px}
 .r:active{background:rgba(255,255,255,.03)}
+.r .rl{width:36px;height:40px;color:var(--faint);display:grid;place-items:center}.r .rl svg{width:16px;height:16px}
+.r.rd b{color:var(--dim)}
+#rp,#rlst{border-radius:24px;padding:2px 0;background:var(--grain),var(--frost);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--rim)}
+#rp .r,#rlst .r{padding-left:14px}#rp .r:last-child,#rlst .r:last-child{border:0}
 .favs{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:14px 8px;padding-top:8px}
 .favs a{color:inherit;text-decoration:none;-webkit-touch-callout:none}
 .favs button,.favs a{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--dim);min-width:0}
@@ -296,6 +300,8 @@ body.p #wp::after{background:rgba(124,92,255,.16)}
     <div id="tw"><h2>Tabs<button id="all"></button></h2><ul id="tp"></ul></div>
     <div id="fw"><h2>Favorites<button id="ed">Edit</button></h2>
     <div class="favs" id="fv"></div></div>
+    <div id="mw" hidden><h2>Most visited</h2><div class="favs" id="mv"></div></div>
+    <div id="rw" hidden><h2>Reading list<button id="rAll"></button></h2><ul id="rp"></ul></div>
   </main>
   <div class="dock">
     <div id="bk" hidden><span>Back up your tabs &amp; favorites?</span><button class="s" id="bkS">Save</button><button class="x" id="bkX" aria-label="Not now">×</button></div>
@@ -309,8 +315,13 @@ body.p #wp::after{background:rgba(124,92,255,.16)}
   </div>
 </div>
 <div id="sc"></div>
-<div class="sh" id="tabs"><div class="hd"><b id="tt">Tabs</b><button data-c>Done</button></div><ul id="tl"></ul>
-  <div class="ft"><button id="ca">Close all</button><button id="tg">Groups</button><button class="w" id="nt">New tab</button></div></div>
+<div class="sh" id="tabs"><div class="hd"><b id="tt">Tabs</b><button data-c>Done</button></div>
+  <input class="f" id="tq" type="search" placeholder="Search tabs" autocapitalize="off" autocorrect="off" spellcheck="false"><ul id="tl"></ul>
+  <div class="ft"><button id="ca">Close all</button><button id="tg">Groups</button><button id="trl">Reading</button><button class="w" id="nt">New tab</button></div></div>
+<div class="sh" id="rs"><div class="hd"><b>Reading list</b><button data-c>Done</button></div>
+  <form id="rf2" style="all:unset;display:block"><input class="f" id="ru" placeholder="Paste a link to read later" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"></form>
+  <ul id="rlst"></ul>
+  <p class="n">Save pages to read later: tap the bookmark next to a tab, or paste a link above. Your reading list is saved to all your devices.</p></div>
 <div class="sh" id="gs"><div class="hd"><b>Tab groups</b><button data-c>Done</button></div><div id="gl"></div>
   <div class="ft"><button class="w" id="gNew">New group</button></div>
   <p class="n">Groups keep tabs apart (like Work and Home) and are saved to all your devices.</p></div>
@@ -337,6 +348,9 @@ body.p #wp::after{background:rgba(124,92,255,.16)}
   <button class="o2" id="reset"><span style="color:#ff453a">Reset Wick</span><span class="m">→</span></button>
   <p class="sec">Auto-save</p>
   <div id="sy"></div>
+  <p class="sec">Bookmarks</p>
+  <button class="o2" id="bImp"><span>Import bookmarks</span><span class="m">→</span></button><input type="file" id="impf" accept=".html,.htm,text/html" hidden>
+  <p class="n">In Chrome, Safari or Firefox, export your bookmarks as a file, then pick it here. They're added to your favorites.</p>
   <p class="sec">Backup</p>
   <button class="o2" data-k="autoBackup"><span>Remind me to back up</span><span class="m"></span></button>
   <button class="o2" id="bSave"><span>Save backup to Files</span><span class="m">→</span></button>
@@ -373,7 +387,8 @@ const ls={g(k,d){try{const v=localStorage.getItem('kite.'+k);return v==null?d:JS
 const $=id=>document.getElementById(id),q=$('q');
 const oldFav=ls.g('favs',null);
 const S={e:E[ls.g('engine')]?ls.g('engine'):'ddg',fav:oldFav?oldFav.map(f=>[f.name,f.url]):FAV,tabs:ls.g('tabs',[]),pt:[],hist:ls.g('recent',[]),p:ls.g('private',false),
-  wp:ls.g('wp','wick'),accent:ls.g('accent','orange'),textSize:ls.g('textSize','m'),tabBar:ls.g('tabBar',true),homeTabs:ls.g('homeTabs',true),homeFavs:ls.g('homeFavs',true),autoClose:ls.g('autoClose','never'),cloud:true,autoBackup:ls.g('autoBackup',true),tabsOnReturn:ls.g('tabsOnReturn',true),live:ls.g('live',false),safari:ls.g('newTab',false),ed:false,open:null,sg:[],groups:ls.g('groups',[]),group:ls.g('group','')};
+  wp:ls.g('wp','wick'),accent:ls.g('accent','orange'),textSize:ls.g('textSize','m'),tabBar:ls.g('tabBar',true),homeTabs:ls.g('homeTabs',true),homeFavs:ls.g('homeFavs',true),autoClose:ls.g('autoClose','never'),cloud:true,autoBackup:ls.g('autoBackup',true),tabsOnReturn:ls.g('tabsOnReturn',true),live:ls.g('live',false),safari:ls.g('newTab',false),ed:false,open:null,sg:[],groups:ls.g('groups',[]),group:ls.g('group',''),rl:ls.g('reading',[])};
+if(!Array.isArray(S.rl))S.rl=[];
 if(!Array.isArray(S.groups))S.groups=[];if(!S.groups.includes(S.group))S.group='';
 const QI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg>';
 const ico=u=>{const h=host(u);let hn='';try{hn=new URL(u).hostname}catch{}const L=(h[0]||'•').toUpperCase().replace(/[^A-Z0-9]/,'•');
@@ -414,7 +429,18 @@ function go(t,viaLink){if(!t)return;
   // Tapping Done on the site brings you back to your tab list.
   if(S.tabsOnReturn){clearTimeout(rt);rt=setTimeout(()=>{if(!S.open)sheet('tabs')},700)}}
 const tgt=()=>S.safari?' target="_blank" rel="noopener"':'';
-const row=t=>`<li class="r"><a class="lk" href="${esc(via(t.url))}"${tgt()} data-o="${t.id}"><i>${t.kind==='search'?QI:ico(t.url)}</i><b>${esc(t.label)}</b></a><button class="x" data-x="${t.id}" aria-label="Close">×</button></li>`;
+const BM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21Z"/></svg>';
+const row=(t,more)=>`<li class="r"><a class="lk" href="${esc(via(t.url))}"${tgt()} data-o="${t.id}"><i>${t.kind==='search'?QI:ico(t.url)}</i><b>${esc(t.label)}</b></a>${more&&!S.p&&t.kind==='site'?`<button class="rl" data-l="${t.id}" aria-label="Read later">${BM}</button>`:''}<button class="x" data-x="${t.id}" aria-label="Close">×</button></li>`;
+// ---------- Reading list ----------
+const rlRow=x=>`<li class="r${x.read?' rd':''}"><a class="lk" href="${esc(via(x.url))}"${tgt()} data-r="${esc(x.url)}"><i>${ico(x.url)}</i><b>${esc(x.title||host(x.url))}</b></a><button class="x" data-rx="${esc(x.url)}" aria-label="Remove">×</button></li>`;
+function rlAdd(url,title){S.rl=[{url,title:title||host(url),t:Date.now()}].concat(S.rl.filter(x=>x.url!==url)).slice(0,200);rlSave()}
+function rlSave(){ls.s('reading',S.rl);changed();render();if(S.open==='rs')rlUI()}
+function rlUI(){$('rlst').innerHTML=S.rl.length?S.rl.map(rlRow).join(''):'<li class="empty" style="padding:12px 8px">Nothing saved yet.</li>'}
+function rlClick(e){const x=e.target.closest('[data-rx]'),a=e.target.closest('[data-r]');
+  if(x){S.rl=S.rl.filter(i=>i.url!==x.dataset.rx);return rlSave()}
+  if(a){const it=S.rl.find(i=>i.url===a.dataset.r);if(!it)return e.preventDefault();it.read=true;ls.s('reading',S.rl);changed();close_();go({k:'u',l:it.title||host(it.url),u:it.url},true)}}
+// Most visited: sites you keep coming back to that aren't favorites yet.
+function mostVisited(){const seen=new Set(S.fav.map(f=>host(f[1])));return S.hist.filter(h=>h.kind==='site'&&(h.n||1)>=2).sort((a,b)=>(b.n||1)-(a.n||1)).filter(h=>{const k=host(h.url);if(seen.has(k))return false;seen.add(k);return true}).slice(0,4)}
 const ACC={blue:'#4d7cff',purple:'#a78bfa',green:'#30d158',orange:'#ff9f0a',pink:'#ff5c8a',white:'#1d1f23'};
 const TXT={s:['Small',.9],m:['Normal',1],l:['Large',1.12]};
 const CLOSE={never:['Never',0],day:['A day',864e5],week:['A week',6048e5],month:['A month',2592e6]};
@@ -430,15 +456,19 @@ function render(){const l=tabs();
   if(seenIds)$('tbar').querySelectorAll('[data-o]').forEach(a=>{if(!seenIds.has(a.dataset.o))a.closest('.tc').classList.add('new')});seenIds=new Set(l.map(t=>t.id));
   $('fw').hidden=!S.homeFavs;
   $('tb').textContent=l.length;$('tw').hidden=!l.length||!S.homeTabs;$('all').textContent=l.length>3?'Show all '+l.length:'';
-  $('tp').innerHTML=l.slice(0,3).map(row).join('');
-  $('tl').innerHTML=l.length?l.map(row).join(''):'<li class="empty">No tabs. Search or tap a favorite.</li>';
+  $('tp').innerHTML=l.slice(0,3).map(t=>row(t)).join('');
+  const tq=($('tq').value||'').trim().toLowerCase(),tl=tq?l.filter(t=>(t.label+' '+t.url).toLowerCase().includes(tq)):l;$('tq').hidden=l.length<4&&!tq;
+  $('tl').innerHTML=tl.length?tl.map(t=>row(t,1)).join(''):`<li class="empty">${tq?'No tabs match.':'No tabs. Search or tap a favorite.'}</li>`;
+  const mv=S.p?[]:mostVisited();$('mw').hidden=!mv.length||!S.homeFavs;$('mv').innerHTML=mv.map((h,i)=>`<a href="${esc(via(h.url))}"${tgt()} data-m="${i}"><em>${ico(h.url)}</em><span>${esc(host(h.url))}</span></a>`).join('');
+  const un=S.rl.filter(x=>!x.read);$('rw').hidden=S.p||!un.length;$('rp').innerHTML=un.slice(0,3).map(rlRow).join('');$('rAll').textContent=S.rl.length>3?'Show all '+S.rl.length:'';$('trl').hidden=S.p;
   $('tt').textContent=S.p?'Private tabs':S.group||'Tabs';$('tg').hidden=S.p;
   $('fv').className='favs'+(S.ed?' ed':'');
   $('fv').innerHTML=S.fav.map((f,i)=>S.ed?`<button data-f="${i}"><em>${ico(f[1])}</em><span>Remove</span></button>`:`<a href="${esc(via(f[1]))}"${tgt()} data-f="${i}"><em>${ico(f[1])}</em><span>${esc(f[0])}</span></a>`).join('')+'<button class="add" data-f="+"><em>+</em><span>Add</span></button>';
   $('ed').textContent=S.ed?'Done':'Edit';
   document.body.classList.toggle('p',S.p);$('pv').hidden=!S.p;$('pb').className=S.p?'on':'';
   $('eb').textContent=E[S.e][0];q.placeholder=S.p?'Search privately':'Search or type a URL'}
-function tabClick(e){const x=e.target.closest('[data-x]'),o=e.target.closest('[data-o]');
+function tabClick(e){const lb=e.target.closest('[data-l]');if(lb){const t=S.tabs.find(t=>t.id===lb.dataset.l);if(t){S.tabs=S.tabs.filter(x=>x!==t);saveTabs();rlAdd(t.url,t.label);hap()}return}
+  const x=e.target.closest('[data-x]'),o=e.target.closest('[data-o]');
   if(x){const id=x.dataset.x;if(S.p)S.pt=S.pt.filter(t=>t.id!==id);else S.tabs=S.tabs.filter(t=>t.id!==id);saveTabs();render()}
   else if(o){const t=tabs().find(t=>t.id===o.dataset.o);if(t){close_();go({k:t.kind==='site'?'u':'s',l:t.label,u:t.url},true)}else e.preventDefault()}}
 $('tp').onclick=tabClick;$('tl').onclick=tabClick;
@@ -448,6 +478,17 @@ $('fv').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const i=b.
   if(S.ed){S.fav.splice(+i,1);ls.s('favs',S.fav.map(f=>({name:f[0],url:f[1]})));changed();if(!S.fav.length)S.ed=false;return render()}
   go({k:'u',l:host(S.fav[i][1]),u:S.fav[i][1]},true)};
 $('ed').onclick=()=>{S.ed=!S.ed;render()};
+$('mv').onclick=e=>{const a=e.target.closest('[data-m]');if(!a)return;const h=mostVisited()[+a.dataset.m];if(h)go({k:'u',l:host(h.url),u:h.url},true)};
+$('rp').onclick=rlClick;$('rlst').onclick=rlClick;
+$('rAll').onclick=$('trl').onclick=()=>{sheet('rs');rlUI()};
+$('tq').oninput=render;
+$('rf2').onsubmit=e=>{e.preventDefault();const v=$('ru').value.trim(),u=/^https?:\/\//i.test(v)?v:isUrl(v)?'https://'+v:null;if(!u){$('ru').select();return}$('ru').value='';$('ru').blur();rlAdd(u,host(u))};
+// Import bookmarks from a browser's exported HTML file.
+$('bImp').onclick=()=>$('impf').click();
+$('impf').onchange=async()=>{const f=$('impf').files[0];$('impf').value='';if(!f)return;try{
+  const doc=new DOMParser().parseFromString(await f.text(),'text/html'),have=new Set(S.fav.map(x=>x[1]));let n=0;
+  doc.querySelectorAll('a[href]').forEach(a=>{const u=a.getAttribute('href');if(n>=150||!/^https?:\/\//i.test(u)||have.has(u))return;have.add(u);S.fav.push([(a.textContent||'').trim().slice(0,60)||host(u),u]);n++});
+  if(!n)return alert('No new bookmarks found in that file.');favSave();alert(`Added ${n} bookmark${n===1?'':'s'} to your favorites.`)}catch{alert('Couldn\'t read that file.')}};
 // Typing: suggestions from history and favorites (and DuckDuckGo only if turned on).
 let live=[],seq=0,lt;
 function typed(){const t=q.value.trim();$('f').classList.toggle('t',!!t);
@@ -472,7 +513,7 @@ $('sg').onpointerdown=e=>e.preventDefault();
 $('sg').onclick=e=>{const b=e.target.closest('[data-s]');if(b){const s=S.sg[+b.dataset.s];go({k:s.k,l:s.k==='u'?host(s.u):s.l,u:s.u})}};
 $('f').onsubmit=e=>{e.preventDefault();go(resolve(q.value))};
 // Sheets
-function sheet(id){close_();S.open=id;if(id==='set')settings();if(id==='gs')groupsUI();if(id==='hs')histUI();if(id==='add'){$('an').value=$('au').value='';$('as').disabled=true}$('sc').className='o';$(id).classList.add('o')}
+function sheet(id){close_();S.open=id;if(id==='tabs'&&$('tq').value){$('tq').value='';render()}if(id==='set')settings();if(id==='gs')groupsUI();if(id==='hs')histUI();if(id==='add'){$('an').value=$('au').value='';$('as').disabled=true}$('sc').className='o';$(id).classList.add('o')}
 function close_(){if(!S.open)return;$(S.open).classList.remove('o');$('sc').className='';S.open=null;document.activeElement?.blur()}
 $('sc').onclick=close_;document.querySelectorAll('[data-c]').forEach(b=>b.onclick=e=>{e.preventDefault();close_()});
 $('tb').onclick=$('all').onclick=()=>sheet('tabs');
@@ -541,7 +582,7 @@ $('wpf').onchange=()=>{const f=$('wpf').files[0];if(!f)return;const img=new Imag
     ls.s('wpimg',d);if(ls.g('wpimg','')!==d){d=c.toDataURL('image/jpeg',.55);ls.s('wpimg',d)}
     if(ls.g('wpimg','')===d){S.wp='photo';ls.s('wp','photo');applyWp();settings()}$('wpf').value=''};img.src=url};
 // ---------- Backup & restore: a copy that lives outside Wick, so deleting Wick loses nothing ----------
-function snapshot(){return{app:'atlas',v:1,at:Date.now(),favs:S.fav.map(f=>({name:f[0],url:f[1]})),tabs:S.tabs,recent:S.hist,groups:S.groups,engine:S.e,wp:S.wp,
+function snapshot(){return{app:'atlas',v:1,at:Date.now(),favs:S.fav.map(f=>({name:f[0],url:f[1]})),tabs:S.tabs,recent:S.hist,groups:S.groups,reading:S.rl,engine:S.e,wp:S.wp,
   wpimg:S.wp==='photo'?ls.g('wpimg',''):'',tabsOnReturn:S.tabsOnReturn,live:S.live,newTab:S.safari,autoBackup:S.autoBackup,accent:S.accent,textSize:S.textSize,tabBar:S.tabBar,homeTabs:S.homeTabs,homeFavs:S.homeFavs,autoClose:S.autoClose}}
 function backedUp(){ls.s('lastBackup',Date.now());$('bk').hidden=true}
 async function saveBackup(){
@@ -559,7 +600,7 @@ async function readCode(code){const m=code.trim().match(/^ATLAS1:([zj])([\w-]+)$
 function restore(d){
   if(!d||d.app!=='atlas'||!Array.isArray(d.favs))throw new Error('That isn\'t a Wick backup.');
   if(Array.isArray(d.groups))ls.s('groups',d.groups.filter(g=>typeof g==='string'&&g));
-  ls.s('favs',d.favs);ls.s('tabs',Array.isArray(d.tabs)?d.tabs:[]);ls.s('recent',Array.isArray(d.recent)?d.recent:[]);
+  ls.s('favs',d.favs);ls.s('tabs',Array.isArray(d.tabs)?d.tabs:[]);if(Array.isArray(d.reading))ls.s('reading',d.reading);ls.s('recent',Array.isArray(d.recent)?d.recent:[]);
   if(E[d.engine])ls.s('engine',d.engine);if(d.wp)ls.s('wp',d.wp);if(d.wpimg)ls.s('wpimg',d.wpimg);
   ['tabsOnReturn','live','newTab','autoBackup','tabBar','homeTabs','homeFavs'].forEach(k=>{if(typeof d[k]==='boolean')ls.s(k,d[k])});['accent','textSize','autoClose'].forEach(k=>{if(typeof d[k]==='string')ls.s(k,d[k])});
   ls.s('setupDone',true);ls.s('lastBackup',Date.now());ls.s('changedAt',0);location.replace('./')}
@@ -593,7 +634,7 @@ async function seal(o){const{key}=await K(),iv=crypto.getRandomValues(new Uint8A
 async function unseal(d){const{key}=await K(),u=unb64(d);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},key,u.slice(12))))}
 const vault=async()=>SYNC+'/v1/vault/'+(await K()).id;
 function applyRemote(d,updated){
-  if(!d||d.app!=='atlas')return;ls.s('favs',d.favs||[]);if(Array.isArray(d.groups))ls.s('groups',d.groups.filter(g=>typeof g==='string'&&g));ls.s('tabs',d.tabs||[]);ls.s('recent',d.recent||[]);
+  if(!d||d.app!=='atlas')return;ls.s('favs',d.favs||[]);if(Array.isArray(d.groups))ls.s('groups',d.groups.filter(g=>typeof g==='string'&&g));ls.s('tabs',d.tabs||[]);ls.s('recent',d.recent||[]);if(Array.isArray(d.reading))ls.s('reading',d.reading);
   if(E[d.engine])ls.s('engine',d.engine);if(d.wp)ls.s('wp',d.wp);if(d.wpimg)ls.s('wpimg',d.wpimg);
   ['tabsOnReturn','live','newTab','autoBackup','tabBar','homeTabs','homeFavs'].forEach(k=>{if(typeof d[k]==='boolean')ls.s(k,d[k])});['accent','textSize','autoClose'].forEach(k=>{if(typeof d[k]==='string')ls.s(k,d[k])});
   ls.s('setupDone',true);ls.s('changedAt',updated);ls.s('syncAt',updated);location.replace('./')}

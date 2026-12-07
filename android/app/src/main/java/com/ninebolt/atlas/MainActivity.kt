@@ -135,6 +135,7 @@ class MainActivity : ComponentActivity() {
         fileCallback = null
     }
     private val pickPhoto = registerForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) savePhoto(uri) }
+    private val pickBookmarks = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) importBookmarks(uri) }
 
     private val engines = linkedMapOf(
         "ddg" to ("DuckDuckGo" to "https://duckduckgo.com/?q="),
@@ -973,6 +974,21 @@ class MainActivity : ComponentActivity() {
         favGrid.addView(tile("+", null, "Add", cell) { addBox.visibility = if (addBox.visibility == View.VISIBLE) View.GONE else View.VISIBLE })
         homeCol.addView(favGrid)
 
+        val most = History.mostVisited(this, list.mapNotNull { Uri.parse(it.second).host?.removePrefix("www.") }.toSet(), 4)
+        if (most.isNotEmpty()) {
+            homeCol.addView(header("Most visited"))
+            homeCol.addView(GridLayout(this).apply {
+                columnCount = 4
+                most.forEach { h -> val host = Uri.parse(h.url).host?.removePrefix("www.") ?: h.url; addView(tile(host, h.url, host, cell) { go(h.url) }) }
+            })
+        }
+
+        val unread = reading.filter { !it.optBoolean("read") }
+        if (unread.isNotEmpty()) {
+            homeCol.addView(header("Reading list", if (reading.size > 3) "Show all" else null) { showReading() })
+            unread.take(3).forEach { o -> homeCol.addView(row(o.optString("title").ifEmpty { o.optString("url") }, Uri.parse(o.optString("url")).host) { openReading(o.optString("url")) }) }
+        }
+
         (addBox.parent as? ViewGroup)?.removeView(addBox)
         addBox.removeAllViews()
         val an = field("Name")
@@ -1031,6 +1047,8 @@ class MainActivity : ComponentActivity() {
         homeCol.addView(header("Settings"))
         homeCol.addView(row("Search engine", engines.getValue(engineKey).first) { pickEngine() })
         homeCol.addView(row("History", "Search by site or by day") { showHistory() })
+        homeCol.addView(row("Reading list", "Pages you saved for later") { showReading() })
+        homeCol.addView(row("Import bookmarks", "From Chrome, Firefox or Samsung Internet: export them as a file first") { pickBookmarks.launch(arrayOf("text/html", "application/octet-stream", "*/*")) })
         homeCol.addView(row("Downloads") { showDownloads() })
         homeCol.addView(row("More settings", "Ads, dark websites, tab bar, clear data") { showSettings() })
         homeCol.addView(text("Tip: type yt, w, gh, r or g, a space, then your search to go straight to YouTube, Wikipedia, GitHub, Reddit or Google.", 13f, dim = true).apply { setPadding(dp(4), dp(16), dp(4), 0) })
@@ -1278,6 +1296,7 @@ class MainActivity : ComponentActivity() {
         val d = JSONObject(base.toString())
         d.put("app", "atlas").put("v", 1).put("at", now)
         d.put("favs", JSONArray().apply { favs.forEach { put(JSONObject().put("name", it.first).put("url", it.second)) } })
+        d.put("reading", runCatching { JSONArray(prefs.getString("reading", "[]")) }.getOrDefault(JSONArray()))
         d.put("tabs", tabsOut).put("engine", engineKey).put("wp", wp).put("accent", accentKey).put("groups", JSONArray(groups))
         val f = Look.photoFile(this)
         if (wp == "photo" && f.exists() && f.length() < 650_000) d.put("wpimg", "data:image/jpeg;base64," + android.util.Base64.encodeToString(f.readBytes(), android.util.Base64.NO_WRAP))
@@ -1295,6 +1314,7 @@ class MainActivity : ComponentActivity() {
                     .map { it.optString("name").ifEmpty { Uri.parse(it.optString("url")).host ?: "" } to it.optString("url") }.toMutableList()
             }
             d.optString("engine").takeIf { it in engines }?.let { engineKey = it }
+            d.optJSONArray("reading")?.let { prefs.edit().putString("reading", it.toString()).apply() }
             val w = d.optString("wp")
             val img = d.optString("wpimg")
             if (w == "photo" && img.startsWith("data:image")) {
@@ -1466,10 +1486,44 @@ class MainActivity : ComponentActivity() {
 
     private fun showTabs() {
         val list = visible()
-        val titles = list.map { i -> (if (i == current) "●  " else "     ") + tabLabel(tabs[i]) }.toTypedArray()
-        val d = dialog()
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(4), dp(16), dp(8)) }
+        val q = field("Search tabs")
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (tabs.size > 4) col.addView(q)
+        col.addView(rows)
+        lateinit var d: AlertDialog
+        fun draw(query: String) {
+            rows.removeAllViews()
+            // Searching looks through every tab, in all groups.
+            val pool = if (query.isEmpty()) list else tabs.indices.toList()
+            val hits = pool.filter { i -> query.isEmpty() || (tabLabel(tabs[i]) + " " + tabs[i].url).lowercase().contains(query.lowercase()) }
+            if (hits.isEmpty()) rows.addView(text("No tabs match.", 14f, dim = true).apply { setPadding(0, dp(12), 0, 0) })
+            for (i in hits) {
+                val t = tabs[i]
+                rows.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, dp(9), 0, dp(9))
+                    addView(text((if (i == current) "●  " else "") + tabLabel(t), 15f, bold = i == current).apply { isSingleLine = true; ellipsize = TextUtils.TruncateAt.END })
+                    val where = if (t.group != group) t.group.ifEmpty { "Tabs" } + " · " else ""
+                    if (t.url.startsWith("http")) addView(text(where + (Uri.parse(t.url).host?.removePrefix("www.") ?: ""), 12f, dim = true))
+                    setOnClickListener {
+                        d.dismiss()
+                        if (t.group != group) switchGroup(t.group)
+                        select(tabs.indexOf(t))
+                    }
+                    setOnLongClickListener { closeTab(tabs.indexOf(t)); d.dismiss(); showTabs(); true }
+                })
+            }
+        }
+        q.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(e: Editable?) { draw(e?.toString()?.trim() ?: "") }
+        })
+        draw("")
+        d = dialog()
             .setTitle(group.ifEmpty { "Tabs" } + " (${list.size}) · hold to close")
-            .setItems(titles) { _, which -> select(list[which]) }
+            .setView(ScrollView(this).apply { addView(col) })
             .setPositiveButton("New tab") { _, _ -> newTab("") }
             .setNeutralButton("Groups…") { _, _ -> showGroups() }
             .setNegativeButton("Close all") { _, _ ->
@@ -1478,7 +1532,67 @@ class MainActivity : ComponentActivity() {
             }
             .create()
         d.show()
-        d.listView?.setOnItemLongClickListener { _, _, position, _ -> closeTab(list[position]); d.dismiss(); showTabs(); true }
+    }
+
+    // ---------------- Reading list ----------------
+    /** Saved as the same JSON the save uses: [{url, title, t, read?}], newest first. */
+    private val reading: List<JSONObject>
+        get() = runCatching { JSONArray(prefs.getString("reading", "[]")).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } }.getOrDefault(emptyList())
+
+    private fun saveReading(list: List<JSONObject>) {
+        prefs.edit().putString("reading", JSONArray().apply { list.take(200).forEach { put(it) } }.toString()).apply()
+        changed(); renderHome()
+    }
+
+    private fun addReading(url: String, title: String) =
+        saveReading(listOf(JSONObject().put("url", url).put("title", title).put("t", System.currentTimeMillis())) + reading.filter { it.optString("url") != url })
+
+    private fun openReading(url: String) {
+        saveReading(reading.map { if (it.optString("url") == url) JSONObject(it.toString()).put("read", true) else it })
+        go(url)
+    }
+
+    private fun showReading() {
+        val items = reading
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(4), dp(16), dp(8)) }
+        lateinit var d: AlertDialog
+        if (items.isEmpty()) col.addView(text("Nothing saved yet. Open the menu on any page and tap \"Save to reading list\".", 14f, dim = true).apply { setPadding(0, dp(8), 0, 0) })
+        for (o in items) {
+            val url = o.optString("url")
+            col.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(9), 0, dp(9))
+                alpha = if (o.optBoolean("read")) .6f else 1f
+                addView(text(o.optString("title").ifEmpty { url }, 15f, bold = !o.optBoolean("read")).apply { isSingleLine = true; ellipsize = TextUtils.TruncateAt.END })
+                addView(text((Uri.parse(url).host?.removePrefix("www.") ?: "") + if (o.optBoolean("read")) " · read" else "", 12f, dim = true))
+                setOnClickListener { d.dismiss(); openReading(url) }
+                setOnLongClickListener { saveReading(reading.filter { it.optString("url") != url }); d.dismiss(); showReading(); true }
+            })
+        }
+        d = dialog().setTitle("Reading list" + if (items.isNotEmpty()) " · hold to remove" else "")
+            .setView(ScrollView(this).apply { addView(col) })
+            .setNegativeButton("Done", null).create()
+        d.show()
+    }
+
+    // ---------------- Bookmark import ----------------
+    /** Reads a bookmarks file exported from another browser and adds the links to your favorites. */
+    private fun importBookmarks(uri: Uri) {
+        val html = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
+        if (html == null) { Toast.makeText(this, "That file couldn't be read.", Toast.LENGTH_SHORT).show(); return }
+        val list = favs
+        val have = list.map { it.second }.toHashSet()
+        var added = 0
+        Regex("<a\\s[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).findAll(html).forEach { m ->
+            val url = android.text.Html.fromHtml(m.groupValues[1], 0).toString()
+            if (added >= 150 || !url.startsWith("http") || !have.add(url)) return@forEach
+            val name = android.text.Html.fromHtml(m.groupValues[2], 0).toString().trim().ifEmpty { Uri.parse(url).host ?: url }
+            list.add(name.take(60) to url); added++
+        }
+        if (added == 0) { Toast.makeText(this, "No new bookmarks found in that file.", Toast.LENGTH_SHORT).show(); return }
+        favs = list
+        renderHome()
+        Toast.makeText(this, "Added $added bookmark" + (if (added == 1) "" else "s") + " to your favorites.", Toast.LENGTH_LONG).show()
     }
 
     // ---------------- Tab groups ----------------
@@ -1823,7 +1937,7 @@ class MainActivity : ComponentActivity() {
     private fun showMenu() {
         val dark = prefs.getBoolean("darkWebsites", false)
         val items = arrayOf("New tab", "Reopen closed tab", "Reload", "Forward", "Reader", "Find on page", "Share", "Add to favorites",
-            if (dark) "Dark websites: on" else "Dark websites: off", "History", "Downloads", "Tab groups", "Home page", "Settings")
+            if (dark) "Dark websites: on" else "Dark websites: off", "History", "Downloads", "Tab groups", "Home page", "Settings", "Save to reading list", "Reading list")
         dialog().setItems(items) { _, which ->
             val v = currentView()
             val t = curTab()
@@ -1844,6 +1958,8 @@ class MainActivity : ComponentActivity() {
                 11 -> showGroups()
                 12 -> showHomeIn(current)
                 13 -> showSettings()
+                14 -> t?.url?.takeIf { it.startsWith("http") }?.let { u -> addReading(u, tabLabel(t)); tap(); Toast.makeText(this, "Saved to your reading list", Toast.LENGTH_SHORT).show() }
+                15 -> showReading()
             }
         }.show()
     }

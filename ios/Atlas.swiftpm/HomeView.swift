@@ -71,6 +71,47 @@ struct HomeView: View {
                     }
                     .padding(.top, 6)
                 }
+
+                if !isPrivate {
+                    let most = store.mostVisited()
+                    if !most.isEmpty {
+                        SectionHeader(title: "Most Visited")
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                            ForEach(most, id: \.self) { url in
+                                Button { store.open(url) } label: {
+                                    FavoriteTile(bookmark: Bookmark(title: url.displayHost, url: url))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.top, 6)
+                    }
+
+                    let unread = store.readingList.filter { !$0.read }.prefix(3)
+                    if !unread.isEmpty {
+                        SectionHeader(title: "Reading List")
+                        ForEach(Array(unread)) { item in
+                            Button { store.openReading(item) } label: {
+                                HStack(spacing: 12) {
+                                    LetterIcon(title: item.title, size: 28)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(item.title).lineLimit(1)
+                                        Text(item.url.displayHost).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.vertical, 6)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                Button(role: .destructive) { store.readingList.removeAll { $0.id == item.id } } label: {
+                                    Label("Remove", systemImage: "trash")
+                                }
+                            }
+                        }
+                    }
+                }
             }
             .padding(.horizontal, 20)
             .padding(.top, 20)

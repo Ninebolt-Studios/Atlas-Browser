@@ -19,6 +19,7 @@ namespace Atlas
         public List<string[]> Hist { get; set; } = new List<string[]>();   // [url, title, last visit (UTC ticks), visits], newest first
         public List<string[]> Session { get; set; } = new List<string[]>(); // [url, title, group]
         public List<string> Groups { get; set; } = new List<string>();      // tab groups besides the main one ("")
+        public List<string[]> Reading { get; set; } = new List<string[]>(); // reading list: [url, title, added (UTC ticks), "1" when read]
         public string Group { get; set; } = "";
         public bool DarkSites { get; set; }
         public bool AutoHideBar { get; set; } = true;
@@ -57,6 +58,7 @@ namespace Atlas
             if (S.Hist == null) S.Hist = new List<string[]>();
             if (S.Session == null) S.Session = new List<string[]>();
             if (S.Groups == null) S.Groups = new List<string>();
+            if (S.Reading == null) S.Reading = new List<string[]>();
             if (S.Group == null || !S.Groups.Contains(S.Group)) S.Group = "";
         }
 

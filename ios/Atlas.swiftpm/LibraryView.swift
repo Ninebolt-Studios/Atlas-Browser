@@ -7,6 +7,7 @@ struct LibraryView: View {
 
     enum Kind: String, CaseIterable {
         case bookmarks = "Bookmarks"
+        case reading = "Reading"
         case history = "History"
     }
 
@@ -16,6 +17,11 @@ struct LibraryView: View {
     private var filteredBookmarks: [Bookmark] {
         guard !query.isEmpty else { return store.bookmarks }
         return store.bookmarks.filter { matches($0.title, $0.url) }
+    }
+
+    private var filteredReading: [ReadingItem] {
+        guard !query.isEmpty else { return store.readingList }
+        return store.readingList.filter { matches($0.title, $0.url) }
     }
 
     /// History search also understands days: "tuesday", "yesterday", "last week", "nov 28".
@@ -87,6 +93,30 @@ struct LibraryView: View {
                         guard query.isEmpty else { return }
                         store.bookmarks.move(fromOffsets: from, toOffset: to)
                     }
+                case .reading:
+                    if filteredReading.isEmpty {
+                        ContentUnavailableView("Nothing Saved", systemImage: "text.badge.plus",
+                                               description: Text("Use ⋯ → Save to Reading List on any page to read it later."))
+                    }
+                    ForEach(filteredReading) { item in
+                        Button {
+                            store.openReading(item)
+                            dismiss()
+                        } label: {
+                            HStack(spacing: 12) {
+                                LetterIcon(title: item.title, size: 32)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.title).foregroundStyle(item.read ? .secondary : .primary).fontWeight(item.read ? .regular : .semibold).lineLimit(1)
+                                    Text(item.url.displayHost + (item.read ? " · read" : ""))
+                                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                            }
+                        }
+                    }
+                    .onDelete { offsets in
+                        let ids = offsets.map { filteredReading[$0].id }
+                        store.readingList.removeAll { ids.contains($0.id) }
+                    }
                 case .history:
                     if filteredHistory.isEmpty {
                         ContentUnavailableView("No History", systemImage: "clock",
@@ -106,7 +136,7 @@ struct LibraryView: View {
                     }
                 }
             }
-            .searchable(text: $query, prompt: section == .history ? "Search history, or a day like \"tuesday\"" : "Search bookmarks")
+            .searchable(text: $query, prompt: section == .history ? "Search history, or a day like \"tuesday\"" : section == .reading ? "Search reading list" : "Search bookmarks")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
@@ -114,7 +144,7 @@ struct LibraryView: View {
                         ForEach(Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.segmented)
-                    .frame(width: 240)
+                    .frame(width: 300)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }.bold()
@@ -122,7 +152,7 @@ struct LibraryView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     if section == .bookmarks {
                         EditButton()
-                    } else {
+                    } else if section == .history {
                         Button("Clear", role: .destructive) { store.clearHistory() }
                             .disabled(store.history.isEmpty)
                     }

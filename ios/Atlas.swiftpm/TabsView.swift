@@ -8,6 +8,7 @@ struct TabsView: View {
     @State private var naming: Naming?
     @State private var nameText = ""
     @State private var confirmDelete = false
+    @State private var query = ""
 
     private enum Naming: Identifiable { case new, rename; var id: Int { self == .new ? 0 : 1 } }
 
@@ -16,7 +17,10 @@ struct TabsView: View {
     }
 
     private var shown: [BrowserTab] {
-        store.visibleTabs(isPrivate: privateMode)
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return store.visibleTabs(isPrivate: privateMode) }
+        // Searching looks through every group.
+        return store.tabs.filter { $0.isPrivate == privateMode && ($0.displayTitle.localizedCaseInsensitiveContains(q) || ($0.url?.absoluteString.localizedCaseInsensitiveContains(q) ?? false)) }
     }
 
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 250), spacing: 14)]
@@ -24,7 +28,9 @@ struct TabsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                if shown.isEmpty {
+                if shown.isEmpty && !query.isEmpty {
+                    ContentUnavailableView.search(text: query).padding(.top, 60)
+                } else if shown.isEmpty {
                     ContentUnavailableView(
                         privateMode ? "No Private Tabs" : "No Tabs",
                         systemImage: privateMode ? "eyeglasses" : "square.on.square",
@@ -53,6 +59,7 @@ struct TabsView: View {
                 .padding()
                 .animation(.snappy, value: shown.map(\.id))
             }
+            .searchable(text: $query, prompt: "Search tabs")
             .background(Color(.systemGroupedBackground))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

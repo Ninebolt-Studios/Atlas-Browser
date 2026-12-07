@@ -124,6 +124,15 @@ struct Bookmark: Codable, Identifiable, Hashable {
     ]
 }
 
+/// A page saved for later. Synced as {url, title, t, read?}.
+struct ReadingItem: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var title: String
+    var url: URL
+    var added = Date()
+    var read = false
+}
+
 struct HistoryItem: Codable, Identifiable, Hashable {
     var id = UUID()
     var title: String

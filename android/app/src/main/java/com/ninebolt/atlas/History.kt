@@ -34,6 +34,18 @@ object History {
         save(ctx)
     }
 
+    /** Sites you keep coming back to: hosts with the most visits (at least 3), newest address for each. */
+    fun mostVisited(ctx: Context, skipHosts: Set<String>, limit: Int): List<Item> {
+        val counts = HashMap<String, Int>(); val newest = LinkedHashMap<String, Item>()
+        for (h in all(ctx)) {
+            val host = runCatching { java.net.URI(h.url).host?.removePrefix("www.") }.getOrNull() ?: continue
+            if (host in skipHosts) continue
+            counts[host] = (counts[host] ?: 0) + 1
+            if (host !in newest) newest[host] = h
+        }
+        return counts.filter { it.value >= 3 }.entries.sortedByDescending { it.value }.take(limit).mapNotNull { newest[it.key] }
+    }
+
     fun remove(ctx: Context, url: String) { all(ctx).removeAll { it.url == url }; save(ctx) }
     fun clear(ctx: Context) { all(ctx).clear(); save(ctx) }
 

@@ -162,7 +162,8 @@ final class SaveSync: ObservableObject {
         let tabs = store.tabs.filter { !$0.isPrivate }.compactMap { t in t.url.map { $0.absoluteString + "@" + t.group } }.sorted().joined(separator: ",")
             + "#" + store.groups.joined(separator: ",")
         let wp = defaults.string(forKey: "wallpaper") ?? "wick"
-        return [favs, store.engine.rawValue, wp, String(defaults.integer(forKey: "wallpaperVersion")), defaults.string(forKey: "accent") ?? "orange", tabs].joined(separator: "\n")
+        let reading = store.readingList.map { $0.url.absoluteString + ($0.read ? "+" : "") }.joined(separator: ",")
+        return [favs, reading, store.engine.rawValue, wp, String(defaults.integer(forKey: "wallpaperVersion")), defaults.string(forKey: "accent") ?? "orange", tabs].joined(separator: "\n")
     }
 
     private func openURLs(_ store: BrowserStore) -> [String] {
@@ -197,6 +198,11 @@ final class SaveSync: ObservableObject {
         d["at"] = t
         d["groups"] = store.groups
         d["favs"] = store.bookmarks.map { ["name": $0.title, "url": $0.url.absoluteString] }
+        d["reading"] = store.readingList.map { r -> [String: Any] in
+            var o: [String: Any] = ["url": r.url.absoluteString, "title": r.title, "t": (r.added.timeIntervalSince1970 * 1000).rounded()]
+            if r.read { o["read"] = true }
+            return o
+        }
         d["engine"] = Self.engineKeys[store.engine] ?? "ddg"
         let wp = defaults.string(forKey: "wallpaper") ?? "wick"
         d["wp"] = wp
@@ -226,6 +232,14 @@ final class SaveSync: ObservableObject {
                 guard let s = f["url"] as? String, let url = URL(string: s), url.scheme?.hasPrefix("http") == true else { return nil }
                 let name = (f["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? url.displayHost
                 return Bookmark(title: name, url: url)
+            }
+        }
+        if let reading = d["reading"] as? [[String: Any]] {
+            store.readingList = reading.prefix(200).compactMap { r in
+                guard let s = r["url"] as? String, let url = URL(string: s), url.scheme?.hasPrefix("http") == true else { return nil }
+                let title = (r["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? url.displayHost
+                let added = (r["t"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) } ?? Date()
+                return ReadingItem(title: title, url: url, added: added, read: r["read"] as? Bool ?? false)
             }
         }
         if let g = d["groups"] as? [String] {
