@@ -1,6 +1,6 @@
 # Wick Browser by Ninebolt Studios
 
-**Wick Browser** is a free, small, fast, private web browser for **iPhone, iPad, Android, Mac and Windows**, made by **Ninebolt Studios**. It blocks ads and trackers, syncs your tabs with end-to-end encryption, and doesn't watch you. (Wick used to be called Atlas.)
+**Wick Browser** is a free, open-source, small, fast, private web browser for **iPhone, iPad, Android, Mac and Windows**, made by **Ninebolt Studios**. It blocks ads and trackers, syncs your tabs with end-to-end encryption, and doesn't watch you. (Wick used to be called Atlas.)
 
 **Website:** https://wick.browser-atlas.workers.dev
 
@@ -15,6 +15,10 @@
 | Mac (Apple Silicon & Intel) | [Wick-Mac.dmg](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-desktop/Wick-Mac.dmg) |
 
 Inside the code, the app is still called `atlas` (folders, file names and ids), so older installs and links keep working.
+
+## License
+
+Wick Browser is open source under the [MIT License](LICENSE). Copyright © 2026 Ninebolt Studios.
 
 ## What's in this repo
 
