@@ -5,103 +5,197 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Wick — a small, fast, private browser for iPhone, iPad, Android, Mac and Windows</title>
 <meta name="description" content="Wick is a small, fast, private browser for iPhone, iPad, Android, Mac and Windows. Tabs, favorites, private mode and wallpapers. No App Store needed.">
-<meta name="theme-color" content="#0a0807">
-<meta property="og:title" content="Wick — a quiet browser for iPhone and iPad">
-<meta property="og:description" content="Small, fast and private. Tabs, favorites, private mode and wallpapers.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="Wick — a little light in a dark industry">
+<meta property="og:description" content="A small, fast, private browser. Free for iPhone, iPad, Android, Mac and Windows.">
 <meta property="og:image" content="app/atlas-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="atlas-192.png?v=3">
 <link rel="apple-touch-icon" href="atlas-touch.png?v=3">
 <style>
-/* Wick site: dark page, one small ball of light travels down with you and lights each part as you reach it. */
-:root{--bg:#0a0807;--fg:#f1ebe3;--dim:#a39a90;--faint:#7a7169;--line:#241e1a;--card:#120e0c;--hi:#ffb547;--fire:#ff8a1f;--soft:#1a1411;color-scheme:dark}
+/* Wick site, product-page style: full-screen scenes that play as you scroll, huge type, one warm light. */
+:root{--bg:#000;--fg:#f5f1ea;--dim:#a1988e;--faint:#6e665e;--line:#221c18;--card:#0f0c0a;--tile:#121010;--hi:#ffb547;--fire:#ff8a1f;--soft:#1a1411;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;background:var(--bg);color:var(--fg)}
-body{font:17px/1.6 Inter,-apple-system,BlinkMacSystemFont,"Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+html{background:var(--bg)}
+html,body{margin:0;color:var(--fg)}
+body{background:var(--bg);font:17px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
 a{color:inherit}
 b{font-weight:600}
-.wrap{max-width:1120px;margin:0 auto;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
-nav{position:sticky;top:0;z-index:6;background:#0a0807;border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;align-items:center;height:60px;gap:6px}
-nav img{width:26px;height:26px;border-radius:7px;margin-right:4px}
-nav b{font-size:18px;font-weight:700;letter-spacing:-.03em}
+.wrap{max-width:1080px;margin:0 auto;padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px,env(safe-area-inset-right,0px))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 24px;border-radius:24px;background:var(--hi);color:#1a0f05;font-weight:600;font-size:16px;text-decoration:none;border:1px solid var(--hi)}
+.btn.ghost{background:transparent;color:var(--hi);border-color:transparent}
+.btn.ghost::after{content:'›';font-size:22px;line-height:1;margin-top:-2px}
+.btn.sm{height:30px;padding:0 13px;font-size:13px;border-radius:15px}
+.btn:hover{opacity:.9}
+
+/* Top bar */
+nav{position:sticky;top:0;z-index:10;background:rgba(0,0,0,.72);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(255,255,255,.06)}
+nav .wrap{display:flex;align-items:center;height:48px;gap:4px}
+nav img{width:22px;height:22px;border-radius:6px;margin-right:6px}
+nav b{font-size:17px;font-weight:700;letter-spacing:-.02em}
 nav .sp{flex:1}
-nav a.l{color:var(--dim);text-decoration:none;font-size:15px;padding:6px 10px}
-nav a.l:hover{color:var(--fg)}
-@media(max-width:640px){nav a.l{display:none}}
-.btn{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 20px;border-radius:10px;background:var(--fg);color:var(--bg);font-weight:600;font-size:16px;text-decoration:none;white-space:nowrap;border:1px solid var(--fg)}
-.btn.ghost{background:transparent;color:var(--fg);border-color:#3a322c}
-.btn.sm{height:36px;padding:0 14px;font-size:14px;border-radius:8px}
-.btn:hover{opacity:.88}
-/* the light */
-#orb{position:fixed;left:0;top:0;width:72px;height:72px;margin:-36px 0 0 -36px;border-radius:50%;z-index:1;pointer-events:none;background:radial-gradient(circle,#fff 0,#fff4cf 35%,#ffc24a 70%,#ff8a1f 100%);box-shadow:0 0 40px 14px rgba(255,190,90,.5);will-change:transform}
-#orb::before{content:"";position:absolute;left:50%;top:50%;width:900px;height:900px;margin:-450px 0 0 -450px;border-radius:50%;background:radial-gradient(circle,rgba(255,150,40,.26) 0,rgba(255,138,31,.12) 18%,rgba(255,138,31,.04) 40%,rgba(255,138,31,0) 70%)}
-.dimmed{opacity:.45;transition:opacity .7s ease}
-.dimmed.lit{opacity:1}
-main,header,section,footer{position:relative;z-index:2}
-.hero{padding:96px 0 72px;border-bottom:1px solid var(--line)}
-.flame{width:84px;height:84px;border-radius:20px;display:block;margin-bottom:28px;box-shadow:0 0 60px rgba(255,138,31,.25)}
-h1{font-size:clamp(40px,7vw,78px);line-height:1;letter-spacing:-.05em;margin:0 0 22px;max-width:860px;font-weight:700}
-.lede{color:var(--dim);font-size:clamp(17px,2vw,20px);max-width:660px;margin:0 0 34px}
-.lede b{color:var(--fg)}
-.sb{display:flex;width:min(680px,100%);background:#120e0c;border:1px solid #4a3d33;border-radius:14px;overflow:hidden;margin-bottom:36px}
-.sb:focus-within{border-color:var(--hi);box-shadow:0 0 0 4px rgba(255,181,71,.12)}
-.sb input{flex:1;min-width:0;border:0;padding:0 20px;height:60px;font:500 18px Inter,system-ui,sans-serif;color:var(--fg);background:transparent;outline:0;border-radius:0;-webkit-appearance:none}
-.sb input::placeholder{color:#7d7368}
-.sb button{border:0;background:var(--hi);color:#1a0f05;font:600 16px Inter,system-ui,sans-serif;padding:0 24px;cursor:pointer}
-.get{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;border:1px solid #3a302a;border-radius:12px;overflow:hidden;background:var(--card)}
+nav a.l{color:#cfc7bd;text-decoration:none;font-size:13px;padding:6px 10px}
+nav a.l:hover{color:#fff}
+@media(max-width:560px){nav a.l{display:none}}
+
+/* Scenes: a tall section with a screen-sized stage that stays put while you scroll through it.
+   The script sets --p from 0 to 1 as you go. */
+.scene{position:relative}
+.stick{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;display:grid;place-items:center}
+.cl{--a:0;--b:1}
+h1,h2{letter-spacing:-.045em;line-height:1.04;font-weight:700;margin:0}
+
+/* 1 · The light */
+#intro{height:280vh}
+#intro .stick{text-align:center}
+.glow{position:absolute;left:50%;top:46%;width:34vmax;height:34vmax;margin:-17vmax 0 0 -17vmax;border-radius:50%;
+ background:radial-gradient(circle closest-side,#fff 0,#fff3c8 16%,#ffc24a 38%,rgba(255,150,40,.55) 58%,rgba(255,138,31,.18) 80%,rgba(255,138,31,0) 100%);
+ transform:scale(calc(.32 + var(--p,0) * 4.2));will-change:transform}
+.halo{position:absolute;inset:-20%;background:radial-gradient(50% 45% at 50% 44%,rgba(255,140,40,calc(.10 + var(--p,0) * .22)) 0,rgba(0,0,0,0) 70%)}
+.intro-in{position:relative;z-index:2;display:grid;justify-items:center;gap:14px;padding:0 22px}
+.intro-in img{width:76px;height:76px;border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.6);opacity:clamp(0,calc(1 - var(--p,0) * 3),1)}
+.big{font-size:clamp(72px,16vw,200px);font-weight:800;letter-spacing:-.06em;opacity:clamp(0,calc(1 - var(--p,0) * 2.6),1);transform:scale(calc(1 - var(--p,0) * .3))}
+.tag1{font-size:clamp(20px,2.6vw,28px);color:var(--dim);font-weight:500;opacity:clamp(0,calc(1 - var(--p,0) * 3),1)}
+.reveal{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);z-index:3;display:grid;justify-items:center;gap:22px;padding:0 22px;text-align:center}
+.reveal h1{font-size:clamp(44px,7.5vw,96px);max-width:15ch;color:#1a0d03;text-shadow:0 0 40px rgba(255,240,200,.6)}
+.reveal h1 span{display:block;opacity:clamp(0,calc((var(--p,0) - .38) * 5),1);transform:translateY(calc(clamp(0,(.58 - var(--p,0)) * 120px,30px)))}
+.reveal h1 span+span{opacity:clamp(0,calc((var(--p,0) - .52) * 5),1);transform:translateY(calc(clamp(0,(.72 - var(--p,0)) * 120px,30px)))}
+.reveal .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;opacity:clamp(0,calc((var(--p,0) - .7) * 5),1);pointer-events:none}
+.reveal .acts.on{pointer-events:auto}
+.reveal .btn{background:#1a0f05;color:#fff4e0;border-color:#1a0f05}
+.reveal .btn.ghost{background:rgba(26,15,5,.08);color:#1a0f05;border-color:rgba(26,15,5,.25)}
+.hint{position:absolute;bottom:calc(26px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;color:var(--faint);font-size:13px;opacity:clamp(0,calc(1 - var(--p,0) * 8),1)}
+.hint::after{content:'';display:block;width:1px;height:28px;margin:8px auto 0;background:linear-gradient(var(--faint),transparent)}
+
+/* 2 · The statement: words light up as you read */
+#say{height:240vh;background:#000}
+.say{font-size:clamp(30px,4.6vw,60px);line-height:1.15;letter-spacing:-.035em;font-weight:700;max-width:20ch;margin:0 auto;padding:0 22px}
+.say .w{color:#2c2520;transition:color .25s}
+.say .w.on{color:var(--fg)}
+.say .w.hi.on{color:var(--hi)}
+
+/* 3 · The phone */
+#phone{height:340vh}
+#phone .stick{background:radial-gradient(60% 50% at 50% 60%,#1c1009 0,#000 70%)}
+.ph-wrap{display:grid;grid-template-columns:auto minmax(0,380px);gap:64px;align-items:center}
+@media(max-width:820px){.ph-wrap{grid-template-columns:1fr;gap:22px;justify-items:center;text-align:center}}
+.dev{width:min(300px,64vw);aspect-ratio:9/19.3;border-radius:15%/7%;padding:3.6%;background:linear-gradient(145deg,#3a3532,#151312 40%,#2a2725);box-shadow:0 0 0 1px #4a4440,0 50px 120px rgba(0,0,0,.8),0 0 80px rgba(255,140,40,.12);
+ transform:translateY(calc((1 - min(1,var(--p,0) * 4)) * 90px)) scale(calc(.86 + min(1,var(--p,0) * 4) * .14));opacity:clamp(.35,calc(.35 + var(--p,0) * 10),1)}
+@media(max-width:820px){.dev{width:min(230px,56vw,calc((100svh - 330px) * .466))}}
+#phone .stick{padding-top:48px}
+.scr{position:relative;height:100%;border-radius:13%/6.2%;overflow:hidden;background:radial-gradient(55% 40% at 50% 10%,#6a3510 0%,transparent 70%),radial-gradient(40% 32% at 88% 65%,#3a1d0c 0%,transparent 70%),radial-gradient(50% 35% at 15% 95%,#2a160b 0%,transparent 70%),#0a0807;
+ color:#f1ebe3;font-family:-apple-system,BlinkMacSystemFont,Inter,sans-serif;display:flex;flex-direction:column;padding:13% 7% 6%;container-type:inline-size;font-size:4.4cqw}
+.scr::before{content:'';position:absolute;top:2.2%;left:50%;width:32%;height:3.4%;margin-left:-16%;border-radius:20px;background:#000}
+.pc{text-align:center;margin-bottom:9%}
+.pc b{display:block;font-size:19cqw;font-weight:300;letter-spacing:-.03em;line-height:1}
+.pc small{font-size:4.2cqw;color:#d8cfc4}
+.pcard{border-radius:16px;background:rgba(18,14,11,.72);border:1px solid rgba(255,215,170,.13);padding:3.5cqw 4cqw;font-size:4.4cqw;margin-bottom:8%;transition:opacity .4s,filter .4s}
+.pcard i{font-style:normal;font-weight:600;font-size:3.8cqw;color:#a39a90;display:block;margin-bottom:3px}
+.prow{display:flex;align-items:center;gap:7px;padding:4px 0}
+.prow em{font-style:normal;width:7cqw;height:7cqw;border-radius:2cqw;background:rgba(255,240,220,.1);display:grid;place-items:center;font-size:3.6cqw;font-weight:700}
+.pfav{display:grid;grid-template-columns:repeat(4,1fr);gap:6%;text-align:center;font-size:3.3cqw;white-space:nowrap;color:#d8cfc4;transition:opacity .4s}
+.pfav span{display:grid;place-items:center;aspect-ratio:1;border-radius:13px;border:1px solid rgba(255,215,170,.13);background:rgba(255,240,220,.08);font-size:6cqw;font-weight:600;color:#f1ebe3;margin-bottom:3px}
+.psg{position:absolute;left:6%;right:6%;bottom:17%;border-radius:16px;background:rgba(28,21,16,.92);border:1px solid rgba(255,215,170,.13);padding:2.5cqw 4cqw;font-size:4.4cqw;opacity:0;transform:translateY(10px);transition:.4s}
+.psg div{padding:5px 0;border-bottom:1px solid rgba(255,230,200,.08)}.psg div:last-child{border:0}
+.psg em{font-style:normal;color:#ffb547}
+.pbar{margin-top:auto;display:flex;align-items:center;gap:8px;height:15cqw;border-radius:7.5cqw;background:rgba(18,14,11,.8);border:1px solid rgba(255,215,170,.18);padding:0 1.5cqw 0 5cqw;font-size:4.4cqw;white-space:nowrap;color:#8d847a;transition:.4s}
+.pbar b{margin-left:auto;width:12cqw;height:12cqw;border-radius:6cqw;flex:none;background:#ff9f0a;color:#1a0f05;display:grid;place-items:center;font-size:14px}
+.ppriv{position:absolute;top:8.5%;left:0;right:0;text-align:center;font-size:10px;font-weight:600;color:#c9b6ff;opacity:0;transition:.4s}
+.scr.s1 .psg{opacity:1;transform:none}.scr.s1 .pbar{border-color:#ffb547;color:#f1ebe3}.scr.s1 .pfav{opacity:.25}
+.scr.s2{box-shadow:inset 0 0 0 999px rgba(70,40,140,.18)}.pc .pv{display:none;color:#c9b6ff;font-weight:600}.scr.s2 .pc .pv{display:block}.scr.s2 .pc .gm{display:none}.scr.s2 .pcard{opacity:.15;filter:blur(2px)}
+.caps{display:grid}
+.cap{grid-area:1/1;opacity:0;transform:translateY(16px);transition:opacity .5s,transform .5s}
+.cap.on{opacity:1;transform:none}
+.cap small{display:block;color:var(--hi);font-weight:600;font-size:15px;margin-bottom:10px}
+.cap h2{font-size:clamp(32px,4.4vw,52px);margin-bottom:14px}
+.cap p{color:var(--dim);font-size:clamp(16px,1.6vw,19px);margin:0}
+.dots{display:flex;gap:7px;margin-top:26px}
+@media(max-width:820px){.dots{justify-content:center;margin-top:16px}.cap p{max-width:30ch;margin:0 auto}}
+.dots i{width:7px;height:7px;border-radius:4px;background:#3a322c;transition:.3s}
+.dots i.on{width:22px;background:var(--hi)}
+
+/* Ordinary sections */
+section.s{padding:120px 0 0}
+.eyebrow{color:var(--hi);font-weight:600;font-size:17px;margin:0 0 10px}
+h2.hd{font-size:clamp(40px,6.4vw,80px);max-width:14ch}
+.lead2{color:var(--dim);font-size:clamp(18px,2vw,22px);max-width:36ch;margin:18px 0 56px}
+.up{opacity:0;transform:translateY(40px);transition:opacity .9s ease,transform .9s cubic-bezier(.2,.7,.2,1)}
+.up.in{opacity:1;transform:none}
+
+/* Privacy: three tall tiles */
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:820px){.trio{grid-template-columns:1fr}}
+.t3{border-radius:28px;background:linear-gradient(180deg,#17110d,#0c0a08);border:1px solid #2a211b;padding:34px 30px 38px;min-height:300px;display:flex;flex-direction:column}
+.t3 .n{font-size:clamp(54px,6vw,76px);font-weight:800;letter-spacing:-.05em;line-height:1;background:linear-gradient(180deg,#fff0d0,#ff9a2e);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:auto;padding-bottom:30px}
+.t3 b{font-size:22px;letter-spacing:-.02em;display:block;margin-bottom:6px}
+.t3 p{margin:0;color:var(--dim)}
+
+/* Features: bento tiles */
+.bento{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media(max-width:900px){.bento{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{border-radius:24px;background:var(--tile);border:1px solid #221c18;padding:26px 24px 28px;position:relative;overflow:hidden}
+.tile svg{width:30px;height:30px;color:var(--hi);margin-bottom:34px;display:block}
+.tile b{display:block;font-size:19px;letter-spacing:-.02em;margin-bottom:4px;line-height:1.2}
+.tile p{margin:0;color:var(--dim);font-size:15px;line-height:1.45}
+.tile.w2{grid-column:span 2;background:radial-gradient(80% 90% at 85% 0%,#3a1d0c 0,transparent 60%),var(--tile)}
+.tile.w2 b{font-size:clamp(24px,2.6vw,32px)}
+.tile.w2 p{font-size:17px;max-width:30ch}
+@media(max-width:560px){.bento{gap:10px}.tile{padding:20px 18px 22px;border-radius:20px}.tile svg{margin-bottom:22px;width:26px;height:26px}.tile b{font-size:16.5px}.tile p{font-size:13.5px}}
+.more{color:var(--faint);font-size:15px;margin:22px 4px 0;max-width:70ch}
+
+/* Numbers */
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;text-align:center}
+@media(max-width:820px){.nums{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.nums div{padding:26px 0}
+.nums b{display:block;font-size:clamp(48px,6vw,80px);font-weight:800;letter-spacing:-.05em;line-height:1}
+.nums span{color:var(--dim);font-size:15px}
+
+/* Download */
+#download{text-align:center}
+#download h2.hd{margin:0 auto}
+#download .lead2{margin:18px auto 40px}
+.get{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;text-align:left}
 @media(max-width:1000px){.get{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.get{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.get{grid-template-columns:1fr}}
-.g{display:flex;align-items:center;gap:12px;padding:16px;text-decoration:none;box-shadow:-1px 0 0 var(--line),0 -1px 0 var(--line);transition:background .15s}
-.g:hover{background:var(--soft)}
-.g svg{width:24px;height:24px;flex:none}
+.g{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:22px 20px;border-radius:22px;background:var(--tile);border:1px solid #221c18;text-decoration:none;transition:transform .2s,background .2s}
+@media(max-width:420px){.g{flex-direction:row;align-items:center;padding:16px 18px}}
+.g:hover{transform:translateY(-3px);background:#17120f}
+.g svg{width:28px;height:28px;flex:none}
 .g span{display:flex;flex-direction:column;min-width:0}
-.g b{font-size:15px;line-height:1.25}
-.g small{color:var(--dim);font-size:12.5px;line-height:1.3}
-.g.rec{background:var(--hi);color:#1a0f05}
+.g b{font-size:16px;line-height:1.25}
+.g small{color:var(--dim);font-size:13px;line-height:1.35;margin-top:2px}
+.g.rec{background:var(--hi);color:#1a0f05;border-color:var(--hi)}
 .g.rec small{color:#5a3a12}
-.g .best{display:block;font-style:normal;font-size:12px;font-weight:600;color:#5a3a12;margin-bottom:1px;white-space:nowrap}
-.note{color:var(--faint);font-size:14px;margin:14px 0 0}
+.g .best{display:block;font-style:normal;font-size:12px;font-weight:700;color:#5a3a12;margin-bottom:2px;white-space:nowrap}
+.note{color:var(--faint);font-size:14px;margin:18px 0 0}
 .note a{color:var(--dim)}
-section{padding:84px 0 0}
-h1,h2{text-shadow:0 2px 18px rgba(10,8,7,.7)}
-h2{font-size:clamp(30px,4.4vw,48px);letter-spacing:-.045em;line-height:1.05;margin:0 0 12px;font-weight:700}
-.sub{color:var(--dim);max-width:620px;margin:0 0 40px}
-.deal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:1px solid var(--line)}
-@media(max-width:820px){.deal{grid-template-columns:1fr}}
-.deal div{padding:26px 26px 30px 0;border-bottom:1px solid var(--line)}
-.deal b{display:block;font-size:20px;letter-spacing:-.025em;margin-bottom:6px;color:var(--hi)}
-.deal p{margin:0;color:var(--dim)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));border-top:1px solid var(--line)}
-.f{padding:26px 24px 28px 0;border-bottom:1px solid var(--line)}
-.f svg{width:22px;height:22px;color:var(--hi);margin-bottom:12px}
-.f b{display:block;font-size:17px;margin-bottom:5px;letter-spacing:-.015em}
-.f p{margin:0;color:var(--dim);font-size:15.5px;max-width:34em}
-@media(max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:0}.f{padding:18px 14px 20px 0}.f:nth-child(2n){padding:18px 0 20px 14px}.f b{font-size:15.5px}.f p{font-size:14px;line-height:1.45}.f svg{margin-bottom:8px}}
-.more{margin-top:22px}
+
+/* Install help (kept from before) */
+section{padding:120px 0 0}
+#get h2,#help h2{font-size:clamp(32px,4.4vw,52px);letter-spacing:-.045em;line-height:1.05;margin:0 0 12px}
+.sub{color:var(--dim);max-width:620px;margin:0 0 36px}
+.dimmed{opacity:1}
 .hps{display:grid;gap:10px}
 .card.hp{padding:0 24px}.hp>summary{list-style:none;cursor:pointer;padding:20px 0;display:flex;align-items:center;gap:12px}
 .hp>summary::-webkit-details-marker{display:none}.hp>summary::after{content:'+';font-size:24px;color:var(--hi);line-height:1}
 .hp[open]>summary::after{content:'\2212'}.hp h3{margin:0!important;font-size:19px!important;flex:1;text-align:left}.hp[open]{padding-bottom:20px}
-.ver{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:16px}
-.card{background:var(--card);border:1px solid #2e2621;border-radius:14px;padding:28px 26px}
+.ver{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:14px}
+.card{background:var(--tile);border:1px solid #221c18;border-radius:24px;padding:28px 26px}
 .card .tag{display:inline-block;font-size:13px;font-weight:600;color:var(--hi);margin-bottom:10px}
 .card h3{font-size:24px;margin:0 0 8px;letter-spacing:-.03em}
 .card > p{color:var(--dim);margin:0 0 18px;font-size:15.5px}
 .card ul{list-style:none;padding:0;margin:0 0 22px}
 .card ul li{padding:9px 0;border-top:1px solid var(--line);font-size:15.5px;display:flex;gap:10px}
 .card ul li::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--hi);margin-top:10px;flex:none}
+.card .btn{height:44px;font-size:15px}
+.card .btn.ghost{color:var(--fg);border-color:#3a322c;background:transparent}.card .btn.ghost::after{content:none}
 ol.steps{counter-reset:s;list-style:none;padding:0;margin:0 0 22px}
 ol.steps li{counter-increment:s;position:relative;padding:10px 0 10px 36px;border-top:1px solid var(--line);font-size:15.5px}
 ol.steps li::before{content:counter(s);position:absolute;left:0;top:11px;width:23px;height:23px;border-radius:50%;border:1px solid #5a4a3e;font-size:12.5px;font-weight:600;display:grid;place-items:center}
 .small{color:var(--faint);font-size:14px;margin:14px 0 0}
-.small a,.note a{color:var(--fg)}
-.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));border-top:1px solid var(--line)}
-.stat div{padding:22px 0}
-.stat div b{display:block;font-size:40px;letter-spacing:-.05em;font-weight:700;line-height:1.1}
-.stat div span{color:var(--dim);font-size:15px}
+.small a{color:var(--fg)}
 .cmd{display:flex;gap:8px;align-items:stretch;margin:8px 0 0}
 .cmd code{flex:1;min-width:0;padding:9px 11px;border-radius:8px;background:#1a1411;border:1px solid var(--line);font-size:12px;line-height:1.45;word-break:break-all;user-select:all;color:var(--fg)}
 .cmd .cp{flex:none;align-self:flex-start;height:38px;border:0;border-radius:8px;padding:0 14px;background:var(--fg);color:var(--bg);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
@@ -109,75 +203,124 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:11px;width:2
 .tut{margin:8px 0 0;border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14.5px}
 .tut summary{cursor:pointer;font-weight:600;color:var(--hi)}
 .tut ol{margin:10px 0 2px;padding-left:20px}.tut li{margin:5px 0}
-#how{border:1px solid #3a302a;border-radius:16px;background:#14100d;color:var(--fg);padding:0;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 40px)}
+#how{border:1px solid #3a302a;border-radius:20px;background:#14100d;color:var(--fg);padding:0;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 40px)}
 #how::backdrop{background:rgba(0,0,0,.7)}
 #how .in{padding:26px 24px 22px}
 #how h3{font-size:22px;letter-spacing:-.03em;margin:0 0 4px}
 #how .lead{color:var(--dim);font-size:14.5px;margin:0 0 16px}
 #how .x{position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:#1d1814;color:var(--fg);font-size:18px;cursor:pointer}
-#how .ok{display:block;width:100%;margin-top:18px;height:46px;border-radius:10px;border:0;background:var(--hi);color:#1a0f05;font:inherit;font-weight:600;cursor:pointer}
-footer{margin-top:84px;border-top:1px solid var(--line);padding:30px 0 50px;color:var(--dim);font-size:14px}
+#how .ok{display:block;width:100%;margin-top:18px;height:46px;border-radius:23px;border:0;background:var(--hi);color:#1a0f05;font:inherit;font-weight:600;cursor:pointer}
+footer{margin-top:110px;border-top:1px solid var(--line);padding:26px 0 46px;color:var(--faint);font-size:13px}
 footer .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 footer .sp{flex:1}
 footer a{color:var(--dim)!important}
-@media(max-width:600px){.hero{padding-top:48px}.flame{width:64px;height:64px;border-radius:15px;margin-bottom:20px}.sb input{height:56px;font-size:17px;padding:0 14px}.sb button{padding:0 18px}section{padding-top:60px}}
-@media(prefers-reduced-motion:reduce){.dimmed{opacity:1;transition:none}}
+
+/* Reduced motion: no scroll scenes, everything simply shown */
+@media(prefers-reduced-motion:reduce){
+ #intro,#say,#phone{height:auto}.stick{position:relative;height:auto;min-height:100svh;padding:90px 0}
+ .up{opacity:1;transform:none;transition:none}.say .w{color:var(--fg)}.dev{transform:none;opacity:1}
+}
 </style>
 </head>
 <body>
 <nav><div class="wrap">
   <img src="atlas-192.png" alt=""><b>Wick</b><span class="sp"></span>
-  <a class="l" href="#features">Features</a><a class="l" href="#get">iPhone &amp; iPad</a><a class="l" href="#help">Help</a>
+  <a class="l" href="#phone">Overview</a><a class="l" href="#privacy">Privacy</a><a class="l" href="#features">Features</a><a class="l" href="#help">Help</a>
   <a class="btn sm" href="#download">Download</a>
 </div></nav>
 
-<div id="orb" aria-hidden="true"></div>
-<header class="hero"><div class="wrap">
-  <img class="flame" src="atlas-512.png" alt="Wick icon">
-  <h1>A little light in a dark industry.</h1>
-  <p class="lede">A lot of the web runs on watching what you do and selling it to advertisers. <b>Wick doesn't.</b> It's a small, fast, private browser for iPhone, iPad, Android, Mac and Windows, and it's free.</p>
-  <form class="sb" id="sb" action="https://duckduckgo.com/" method="get" target="_blank" rel="noopener"><input name="q" id="sq" placeholder="Search or type a website" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search the web"><button type="submit">Search</button></form>
-  <div class="get" id="download">
+<section class="scene" id="intro" data-scene><div class="stick">
+  <div class="halo"></div>
+  <div class="glow" aria-hidden="true"></div>
+  <div class="intro-in">
+    <img src="atlas-512.png" alt="Wick icon">
+    <div class="big">Wick</div>
+    <div class="tag1">The browser that doesn't watch you.</div>
+  </div>
+  <div class="reveal">
+    <h1><span>A little light</span><span>in a dark industry.</span></h1>
+    <div class="acts"><a class="btn" href="#download">Get Wick free</a><a class="btn ghost" href="app/">Try it in your browser</a></div>
+  </div>
+  <div class="hint">Scroll</div>
+</div></section>
+
+<section class="scene" id="say" data-scene><div class="stick">
+  <p class="say" id="sayp">A lot of the web runs on watching what you do and selling it to advertisers. <span class="hi">Wick doesn't.</span> It's small, it's fast, it's private, and it's free on every device you own.</p>
+</div></section>
+
+<section class="scene" id="phone" data-scene><div class="stick"><div class="wrap ph-wrap">
+  <div class="dev"><div class="scr" id="scr">
+        <div class="pc"><b>9:41</b><small class="gm">Good morning</small><small class="pv">Private · nothing is saved</small></div>
+    <div class="pcard"><i>Tabs</i><div class="prow"><em>W</em>Wikipedia</div><div class="prow"><em>Y</em>YouTube</div><div class="prow"><em>R</em>Recipes</div></div>
+    <div class="pfav"><div><span>W</span>Wiki</div><div><span>Y</span>YouTube</div><div><span>G</span>GitHub</div><div><span>+</span>Add</div></div>
+    <div class="psg"><div><em>recipe</em> tuesday · History</div><div><em>Recipe</em>s · open tab</div><div>Search “<em>recipe</em>”</div></div>
+    <div class="pbar" id="pbar">Search or type a website<b>→</b></div>
+  </div></div>
+  <div>
+    <div class="caps">
+      <div class="cap on"><small>Tabs</small><h2>Everything you open, one tap away.</h2><p>Every site becomes a tab on your home page. Close one and you land right back on your list.</p></div>
+      <div class="cap"><small>Search</small><h2>It finds what you meant.</h2><p>Your open tabs, favorites and history come up first, so you get back to things in a tap.</p></div>
+      <div class="cap"><small>Private mode</small><h2>Close it, and it's gone.</h2><p>Private tabs are never saved. No history, no trace, nothing left behind.</p></div>
+    </div>
+    <div class="dots"><i class="on"></i><i></i><i></i></div>
+  </div>
+</div></div></section>
+
+<section class="s" id="privacy"><div class="wrap">
+  <p class="eyebrow up">Privacy</p>
+  <h2 class="hd up">Here's the deal.</h2>
+  <p class="lead2 up">No fine print. This is how Wick treats you.</p>
+  <div class="trio">
+    <div class="t3 up"><span class="n">0</span><b>Nothing sold</b><p>Wick has no ads and no tracking of its own. We don't collect what you search or where you go, so there's nothing to sell.</p></div>
+    <div class="t3 up"><span class="n">2</span><b>Lists that block trackers</b><p>The apps block ads and trackers on the sites you visit, using EasyList and EasyPrivacy, the same public lists privacy tools have trusted for years.</p></div>
+    <div class="t3 up"><span class="n">1</span><b>Password only you know</b><p>Your saved tabs and favorites are encrypted on your device before they're synced, so not even we can read them.</p></div>
+  </div>
+</div></section>
+
+<section class="s" id="features"><div class="wrap">
+  <p class="eyebrow up">Features</p>
+  <h2 class="hd up">Everything you need. Nothing you don't.</h2>
+  <p class="lead2 up">No feeds, no news, no clutter. Just a search bar, your tabs and the sites you love.</p>
+  <div class="bento">
+    <div class="tile w2 up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6Z"/><path d="m9 12 2 2 4-4"/></svg><b>Ads &amp; trackers blocked</b><p>Ads and trackers are stopped before they load, so pages are cleaner and faster. In the apps for iPhone, iPad, Android, Mac and Windows.</p></div>
+    <div class="tile w2 up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><b>Sync, encrypted</b><p>Your tabs and favorites follow you to every device, locked with a password only you know.</p></div>
+    <div class="tile  up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="13" rx="3"/><path d="M8 4h10a3 3 0 0 1 3 3v10"/></svg><b>Tabs &amp; groups</b><p>Keep Work, School and Home apart.</p></div>
+    <div class="tile  up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg><b>Smart search</b><p>Tabs, favorites and history first.</p></div>
+    <div class="tile  up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/></svg><b>Private mode</b><p>Private tabs are never saved.</p></div>
+    <div class="tile  up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H4Z"/><path d="M20 5h-4a2 2 0 0 0-2 2"/></svg><b>Reader view</b><p>Clean text, no clutter.</p></div>
+    <div class="tile  up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7a5 5 0 0 0 0 10Z" fill="currentColor"/></svg><b>Dark websites</b><p>Bright sites turn dark at night.</p></div>
+    <div class="tile  up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m3 16 5-5 4 4 3-3 6 6"/></svg><b>Wallpapers &amp; colors</b><p>The Wick glow, a live one, or your photo.</p></div>
+    <div class="tile  up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b>History that finds things</b><p>Try <i>"recipe tuesday"</i>.</p></div>
+    <div class="tile  up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><rect x="12" y="11" width="7" height="6" rx="1.5"/></svg><b>Picture-in-picture</b><p>Videos keep playing in a corner.</p></div>
+    <div class="tile w2 up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M5 19h14"/></svg><b>Downloads</b><p>See every file finish downloading, then open it or find it in Files, your Downloads folder or Explorer.</p></div>
+    <div class="tile w2 up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></svg><b>Native and tiny</b><p>Built for each device with its own engine. About 2 MB to download, and light on memory and battery.</p></div>
+  </div>
+  <p class="more up">Plus six search engines, find on page, link previews, tabs that sleep to save battery, keyboard shortcuts, gestures and a Home Screen widget. Some features are only in the apps, not the web version.</p>
+</div></section>
+
+<section class="s"><div class="wrap">
+  <div class="nums">
+    <div class="up"><b>~2 MB</b><span>to download</span></div>
+    <div class="up"><b>0</b><span>ads from us</span></div>
+    <div class="up"><b>5</b><span>kinds of devices</span></div>
+    <div class="up"><b>$0</b><span>forever</span></div>
+  </div>
+</div></section>
+
+<section class="s" id="download"><div class="wrap">
+  <h2 class="hd up">Get Wick.<br>It's free.</h2>
+  <p class="lead2 up">No App Store. No account. No admin password.</p>
+  <div class="get">
     <a class="g" id="g-ios" href="Atlas.mobileconfig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg><span><b>iPhone &amp; iPad</b><small>Install · open in Safari</small></span></a>
     <a class="g" id="g-ipa" href="https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-latest/Atlas.ipa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg><span><b>iPhone &amp; iPad app</b><small>.ipa · install with Sideloadly · 2 MB</small></span></a>
     <a class="g" id="g-android" href="https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-android/Atlas-Android.apk"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.6 9.5 19.4 6.4a.4.4 0 0 0-.7-.4l-1.8 3.1A11 11 0 0 0 12 8a11 11 0 0 0-4.9 1.1L5.3 6a.4.4 0 0 0-.7.4l1.8 3.1A10 10 0 0 0 1.5 17h21a10 10 0 0 0-4.9-7.5ZM7 14.3a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></svg><span><b>Android</b><small>Download · Samsung, Pixel &amp; more · 0.2 MB</small></span></a>
     <a class="g" id="g-win" href="https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-desktop/Atlas-Windows.exe"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.4 4.5v7H3zM11.4 4.4 21 3v8.5h-9.6zM3 12.5h7.4v7L3 18.5zM11.4 12.5H21V21l-9.6-1.4z"/></svg><span><b>Windows</b><small>Download · Windows 10 &amp; 11 · 2.5 MB</small></span></a>
     <a class="g" id="g-mac" href="https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-desktop/Atlas-Mac.dmg"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.8-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.6-1-2.6-4.1ZM13.9 5c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5Z"/></svg><span><b>Mac</b><small>Download · Apple Silicon &amp; Intel · 1.9 MB</small></span></a>
   </div>
-  <p class="note">Free · No App Store · No admin password · <a href="#help">Help opening it</a> · <a href="app/">Try it in your browser</a></p>
-</div></header>
-
-<section id="deal" class="dimmed"><div class="wrap">
-  <h2>Here's the deal.</h2>
-  <p class="sub">No fine print. This is how Wick treats you.</p>
-  <div class="deal">
-    <div><b>Nothing sold</b><p>Wick has no ads and no tracking of its own. We don't collect what you search or where you go, so there's nothing to sell.</p></div>
-    <div><b>Trackers blocked</b><p>Wick blocks ads and trackers on the sites you visit, using the same public lists privacy tools have trusted for years.</p></div>
-    <div><b>Locked with your password</b><p>Your saved tabs and favorites are encrypted on your device before they're synced, so not even we can read them.</p></div>
-  </div>
+  <p class="note">Need a hand? <a href="#help">Help opening it</a> · <a href="app/">Try it in your browser</a></p>
 </div></section>
 
-<section id="features" class="dimmed"><div class="wrap">
-  <h2>Everything you need.<br>Nothing you don't.</h2>
-  <p class="sub">No feeds, no news, no clutter. Just a search bar, your tabs and the sites you love.</p>
-  <div class="grid">
-    <div class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="13" rx="3"/><path d="M8 4h10a3 3 0 0 1 3 3v10"/></svg><b>Tabs &amp; groups</b><p>Every site is a tab. Keep Work, School and Home apart.</p></div>
-    <div class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg><b>Smart search</b><p>Your tabs, favorites and history come up first.</p></div>
-    <div class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/></svg><b>Private mode</b><p>Private tabs are never saved.</p></div>
-    <div class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6Z"/><path d="m9 12 2 2 4-4"/></svg><b>Ads &amp; trackers blocked</b><p>Stopped before they load, so pages are faster.</p></div>
-    <div class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><b>Sync, encrypted</b><p>Your tabs and favorites on every device. Only you can open them.</p></div>
-    <div class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H4Z"/><path d="M20 5h-4a2 2 0 0 0-2 2"/></svg><b>Reader view</b><p>Turns a cluttered article into clean text.</p></div>
-    <div class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7a5 5 0 0 0 0 10Z" fill="currentColor"/></svg><b>Dark websites</b><p>Turns bright sites dark at night.</p></div>
-    <div class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m3 16 5-5 4 4 3-3 6 6"/></svg><b>Wallpapers &amp; colors</b><p>The dark Wick glow, a live one, or your own photo.</p></div>
-    <div class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b>History that finds things</b><p>Search by words and days, like <i>"recipe tuesday"</i>.</p></div>
-    <div class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><rect x="12" y="11" width="7" height="6" rx="1.5"/></svg><b>Picture-in-picture</b><p>Videos keep playing in a small window.</p></div>
-    <div class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M5 19h14"/></svg><b>Downloads</b><p>Watch them finish, then open them.</p></div>
-    <div class="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></svg><b>Native and tiny</b><p>About 2 MB, light on memory and battery.</p></div>
-  </div>
-  <p class="small more">Plus six search engines, find on page, link previews, tabs that sleep to save battery, keyboard shortcuts, gestures and a Home Screen widget.</p>
-</div></section>
-
-<section id="get" class="dimmed"><div class="wrap">
+<section id="get"><div class="wrap">
   <h2>Wick on iPhone and iPad.</h2>
   <p class="sub">Two ways to get it. Start with Wick. The full app adds a real built-in browser.</p>
   <div class="ver">
@@ -212,7 +355,7 @@ footer a{color:var(--dim)!important}
   </div>
 </div></section>
 
-<section id="help" class="dimmed"><div class="wrap">
+<section id="help"><div class="wrap">
   <h2>Opening Wick the first time.</h2>
   <p class="sub">Android, Windows and Mac ask once before opening apps that aren't from their stores. After that, Wick opens like any other app.</p>
   <div class="hps">
@@ -304,20 +447,29 @@ footer a{color:var(--dim)!important}
 </script>
 <script>
 (function(){
- // The search box: a website goes straight there, anything else is searched.
- var f=document.getElementById('sb'),q=document.getElementById('sq');
- f.addEventListener('submit',function(e){var t=q.value.trim();if(!t){e.preventDefault();q.focus();return}
-  if(!/\s/.test(t)&&(/^https?:\/\//i.test(t)||/^[^\s\/]+\.[a-z]{2,}([\/?#].*)?$/i.test(t))){e.preventDefault();var a=document.createElement('a');a.href=/^https?:/i.test(t)?t:'https://'+t;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}});
- // The light: drifts down the page with you, weaving gently from side to side, and lights each part it reaches.
- var orb=document.getElementById('orb'),parts=[].slice.call(document.querySelectorAll('.dimmed')),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
- var x=0,y=0,tx=0,ty=0,run=false;
- function target(){var W=innerWidth,H=innerHeight,max=Math.max(1,document.documentElement.scrollHeight-H),p=scrollY/max;
-  var m=Math.min(W*.08,90);tx=W/2+Math.cos(p*Math.PI*5)*(W/2-m-30);ty=H*(.2+.35*p)}
- function light(){var oy=ty;parts.forEach(function(el){var r=el.getBoundingClientRect();if(r.top<oy+innerHeight*.35)el.classList.add('lit')})}
- function frame(){x+=(tx-x)*.08;y+=(ty-y)*.08;orb.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)';
-  if(Math.abs(tx-x)>.3||Math.abs(ty-y)>.3)requestAnimationFrame(frame);else run=false}
- function go(){target();light();if(still){x=tx;y=ty;orb.style.transform='translate('+x+'px,'+y+'px)';return}if(!run){run=true;requestAnimationFrame(frame)}}
- target();x=tx;y=ty;go();addEventListener('scroll',go,{passive:true});addEventListener('resize',go);
+ var still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ // The statement: split it into words that light up one by one.
+ var sp=document.getElementById('sayp'),words=[];
+ (function split(node){[].slice.call(node.childNodes).forEach(function(n){
+   if(n.nodeType===3){var f=document.createDocumentFragment();n.textContent.split(/(\s+)/).forEach(function(t){if(!t)return;if(/^\s+$/.test(t)){f.appendChild(document.createTextNode(t));return}
+     var s=document.createElement('span');s.className='w'+(node.classList&&node.classList.contains('hi')?' hi':'');s.textContent=t;words.push(s);f.appendChild(s)});n.parentNode.replaceChild(f,n)}
+   else split(n)})})(sp);
+ var scenes=[].slice.call(document.querySelectorAll('[data-scene]')),scr=document.getElementById('scr'),caps=[].slice.call(document.querySelectorAll('.cap')),dots=[].slice.call(document.querySelectorAll('.dots i')),acts=document.querySelector('.acts');
+ var last=-1,ticking=false;
+ function update(){ticking=false;var H=innerHeight;
+  scenes.forEach(function(el){var r=el.getBoundingClientRect(),len=Math.max(1,r.height-H),p=still?(el.id==='intro'?.9:1):Math.min(1,Math.max(0,-r.top/len));
+   el.style.setProperty('--p',p.toFixed(4));
+   if(el.id==='intro')acts.classList.toggle('on',p>.72);
+   if(el.id==='say'){var k=Math.round(p*1.15*words.length);words.forEach(function(w,i){w.classList.toggle('on',i<k)})}
+   if(el.id==='phone'){var s=still?0:Math.min(2,Math.floor(p*3.2));if(s!==last){last=s;scr.className='scr s'+s;caps.forEach(function(c,i){c.classList.toggle('on',i===s)});dots.forEach(function(d,i){d.classList.toggle('on',i===s)})}}
+  })}
+ function req(){if(!ticking){ticking=true;requestAnimationFrame(update)}}
+ addEventListener('scroll',req,{passive:true});addEventListener('resize',req);update();
+ // Things that rise into view.
+ var ups=[].slice.call(document.querySelectorAll('.up'));
+ if(still||!('IntersectionObserver' in window))ups.forEach(function(e){e.classList.add('in')});
+ else{var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{rootMargin:'0px 0px -8% 0px'});
+   ups.forEach(function(e,i){e.style.transitionDelay=((i%4)*70)+'ms';io.observe(e)})}
 })();
 </script>
 </body>
