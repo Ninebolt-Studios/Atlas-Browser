@@ -9,10 +9,10 @@
 | Device | How |
 |---|---|
 | iPhone & iPad (web app) | Open the [web app](https://wick.browser-atlas.workers.dev/app/) in Safari and tap **Share → Add to Home Screen**. |
-| iPhone & iPad (full app) | Install [Wick.ipa](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-latest/Wick.ipa) with Sideloadly. Needs an Apple ID owned by someone 13 or older; reinstall every 7 days. |
-| Android (Samsung, Pixel, …) | [Wick-Android.apk](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-android/Wick-Android.apk): download on the phone and tap to install. |
-| Windows 10 & 11 | [Wick-Windows.exe](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-desktop/Wick-Windows.exe): a small installer, no admin password. |
-| Mac (Apple Silicon & Intel) | [Wick-Mac.dmg](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-desktop/Wick-Mac.dmg) |
+| iPhone & iPad (full app) | Install [Wick.ipa](https://github.com/Ninebolt-Studios/Wick-Browser/releases/download/atlas-latest/Wick.ipa) with Sideloadly. Needs an Apple ID owned by someone 13 or older; reinstall every 7 days. |
+| Android (Samsung, Pixel, …) | [Wick-Android.apk](https://github.com/Ninebolt-Studios/Wick-Browser/releases/download/atlas-android/Wick-Android.apk): download on the phone and tap to install. |
+| Windows 10 & 11 | [Wick-Windows.exe](https://github.com/Ninebolt-Studios/Wick-Browser/releases/download/atlas-desktop/Wick-Windows.exe): a small installer, no admin password. |
+| Mac (Apple Silicon & Intel) | [Wick-Mac.dmg](https://github.com/Ninebolt-Studios/Wick-Browser/releases/download/atlas-desktop/Wick-Mac.dmg) |
 
 Inside the code, the app is still called `atlas` (folders, file names and ids), so older installs and links keep working.
 

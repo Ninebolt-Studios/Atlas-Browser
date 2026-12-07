@@ -382,7 +382,7 @@
 			<key>Precomposed</key>
 			<true/>
 			<key>URL</key>
-			<string>https://ninebolt-studios.github.io/Atlas-Browser/app/</string>
+			<string>https://wick.browser-atlas.workers.dev/app/</string>
 		</dict>
 	</array>
 	<key>PayloadDescription</key>

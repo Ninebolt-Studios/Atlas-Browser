@@ -4,7 +4,7 @@ as a full-screen web app. Usage: python3 tools/make_atlas_profile.py [URL]"""
 import plistlib, sys, uuid
 from pathlib import Path
 
-URL = sys.argv[1] if len(sys.argv) > 1 else "https://ninebolt-studios.github.io/Atlas-Browser/app/"
+URL = sys.argv[1] if len(sys.argv) > 1 else "https://wick.browser-atlas.workers.dev/app/"
 root = Path(__file__).resolve().parent.parent
 icon = (root / "app" / "atlas-touch.png").read_bytes()
 

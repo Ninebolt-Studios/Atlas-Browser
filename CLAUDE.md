@@ -18,17 +18,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **Any user-facing feature is expected on every platform.** When adding or changing a feature, implement it in iOS, Android and Windows, and in the web app where possible. Then update the feature cards in the root `index.html`. The web app opens sites in iOS's own viewer, not in a frame, so page-level features can't exist there: ad blocking, reader view, dark websites, downloads and page scripts.
 
 Live URLs:
-- Website and web app: https://wick.browser-atlas.workers.dev (the old https://atlas.browser-atlas.workers.dev gets the same copy; also GitHub Pages: https://ninebolt-studios.github.io/Atlas-Browser/)
+- Website and web app: https://wick.browser-atlas.workers.dev (the old https://atlas.browser-atlas.workers.dev gets the same copy; also GitHub Pages: https://ninebolt-studios.github.io/Wick-Browser/)
 - Sync server: https://atlas-sync.browser-atlas.workers.dev
 
-Repo: `Ninebolt-Studios/Atlas-Browser`. Work is committed and pushed **straight to `main`**; every push triggers the cloud builds. A push may print a "repository moved" notice; it's harmless.
+Repo: `Ninebolt-Studios/Wick-Browser` (renamed from `Atlas-Browser`; GitHub redirects the old links). Work is committed and pushed **straight to `main`**; every push triggers the cloud builds. A push may print a "repository moved" notice; it's harmless.
 
 ## Building and checking
 
 There is no test suite. **CI is the build and test step** for iOS, Mac and Android: the Swift toolchain and Android SDK usually aren't available locally. Push, then check the runs:
 
 ```bash
-gh api "repos/Ninebolt-Studios/Atlas-Browser/actions/runs?head_sha=$(git rev-parse HEAD)&per_page=10" --jq '.workflow_runs[]|.name+"|"+.status+"|"+(.conclusion//"")'
+gh api "repos/Ninebolt-Studios/Wick-Browser/actions/runs?head_sha=$(git rev-parse HEAD)&per_page=10" --jq '.workflow_runs[]|.name+"|"+.status+"|"+(.conclusion//"")'
 ```
 
 Workflows only run when their paths change (each also triggers on edits to its own workflow file, and all can be started by hand with `workflow_dispatch`):
@@ -175,7 +175,7 @@ Fix these from a cloud session or a computer with the tools. Remove each line on
 - **DuckDuckGo site icons on Android and Windows** (`icons.duckduckgo.com/ip3/<host>.ico`) build fine in CI, but nobody has yet checked on a real phone or PC that the `.ico` files show up. If they don't decode, the app shows the first letter instead, so nothing breaks.
 - **The Python tools can't run here**: `tools/blocklist.py` (built-in ad block list) and `tools/make_atlas_profile.py` (`Atlas.mobileconfig`). Changes to `tools/blocklist.txt` need a cloud session to regenerate the lists in all three apps.
 - **Give results to the owner in the folder.** Anything made for them goes into the folder, and you tell them its exact path in plain words (e.g. "it's in Atlas Browser → downloads → Atlas-Windows.exe"). That includes notes, guides, exported files and fresh copies of the apps.
-- **Fresh app downloads**: once CI has built them, put the latest builds in the folder's `downloads/` subfolder (it's already in `.gitignore`). `gh` isn't installed, so use `curl -L -o` with the public links: `https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/<release>/<file>`, e.g. `atlas-latest/Wick.ipa`, `atlas-desktop/Wick-Windows.exe`, `atlas-desktop/Wick-Mac.dmg`, `atlas-android/Wick-Android.apk`.
+- **Fresh app downloads**: once CI has built them, put the latest builds in the folder's `downloads/` subfolder (it's already in `.gitignore`). `gh` isn't installed, so use `curl -L -o` with the public links: `https://github.com/Ninebolt-Studios/Wick-Browser/releases/download/<release>/<file>`, e.g. `atlas-latest/Wick.ipa`, `atlas-desktop/Wick-Windows.exe`, `atlas-desktop/Wick-Mac.dmg`, `atlas-android/Wick-Android.apk`.
 - **When you finish, say what changed** in plain language, and list every file you changed or added with its path, so the owner knows exactly which files to upload to GitHub.
 
 ## Rules for working in this repo

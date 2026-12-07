@@ -2454,7 +2454,7 @@ namespace Atlas
             if (mine.Length < 7) return;
             try
             {
-                var req = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/Ninebolt-Studios/Atlas-Browser/releases/tags/atlas-desktop");
+                var req = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/Ninebolt-Studios/Wick-Browser/releases/tags/atlas-desktop");
                 req.Headers.UserAgent.ParseAdd("Atlas");
                 using (var res = await Http.SendAsync(req))
                 {
