@@ -18,7 +18,7 @@ import java.io.File
 
 /** The frosted-glass look: soft wallpaper blobs behind milky, see-through panels. */
 object Look {
-    val wallpapers = listOf("wick", "live", "aurora", "dusk", "ember", "ocean", "forest", "sunset", "rose", "mint", "midnight", "black")
+    val wallpapers = listOf("wick", "flame", "live", "aurora", "dusk", "ember", "ocean", "forest", "sunset", "rose", "mint", "midnight", "black")
 
     private class Blob(val x: Float, val y: Float, val rx: Float, val ry: Float, val color: Int)
     private class Set(val bg: Int, val blobs: List<Blob>)
@@ -44,8 +44,9 @@ object Look {
     /** The live wallpaper only moves while the home page is showing. */
     @Volatile var animate = true
 
-    fun isDark(wp: String) = wp == "wick" || wp == "black" || wp == "photo" || wp == "midnight"
-    fun base(wp: String) = (sets[wp] ?: sets.getValue("aurora")).bg
+    fun isDark(wp: String) = wp == "wick" || wp == "flame" || wp == "black" || wp == "photo" || wp == "midnight"
+    fun base(wp: String) = set(wp).bg
+    private fun set(wp: String) = sets[if (wp == "flame") "wick" else wp] ?: sets.getValue("aurora")
 
     // Text and panel colors for the current wallpaper.
     fun fg(wp: String) = if (isDark(wp)) Color.WHITE else c("#1D1F23")
@@ -53,7 +54,10 @@ object Look {
     fun frost(wp: String) = if (isDark(wp)) Color.argb(46, 255, 255, 255) else Color.argb(64, 255, 255, 255)
     fun frost2(wp: String) = if (isDark(wp)) Color.argb(66, 255, 255, 255) else Color.argb(115, 255, 255, 255)
     fun rim(wp: String) = if (isDark(wp)) Color.argb(64, 255, 255, 255) else Color.argb(217, 255, 255, 255)
-    val accent = Color.parseColor("#F08C00")
+    /** Button and highlight color. The same keys as every other Wick; orange (the flame) is the default. */
+    val accents = linkedMapOf("orange" to "#F08C00", "blue" to "#2F6BFF", "purple" to "#8B6CF6", "green" to "#23A64A", "pink" to "#F0365A", "white" to "#1D1F23")
+    var accent = Color.parseColor("#F08C00")
+    fun setAccent(key: String?) { accent = Color.parseColor(accents[key] ?: accents.getValue("orange")) }
 
     fun glass(ctx: Context, wp: String, radius: Int, strong: Boolean = false) = GradientDrawable().apply {
         setColor(if (strong) frost2(wp) else frost(wp))
@@ -71,8 +75,8 @@ object Look {
      */
     fun drawable(ctx: Context, wp: String, w: Int, h: Int): Drawable {
         if (wp == "photo") photo(ctx, w, h)?.let { return it }
-        if (wp == "live") return Live(maxOf(64, w / 6), maxOf(64, h / 6))
-        val set = sets[wp] ?: sets.getValue("aurora")
+        if (wp == "live" || wp == "flame") return Live(maxOf(64, w / 6), maxOf(64, h / 6), wp == "flame")
+        val set = set(wp)
         val bw = maxOf(64, w / 4); val bh = maxOf(64, h / 4)
         val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
         paint(Canvas(bmp), set, bw.toFloat(), bh.toFloat())
@@ -82,21 +86,31 @@ object Look {
     /** A small preview tile of a wallpaper. */
     private val swatches = HashMap<String, Bitmap>()
     fun swatch(wp: String, size: Int): Bitmap = swatches.getOrPut("$wp/$size") {
-        val set = sets[wp] ?: sets.getValue("aurora")
+        val set = set(wp)
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         paint(Canvas(bmp), set, size.toFloat(), size.toFloat())
         bmp
     }
 
-    private fun paint(cv: Canvas, set: Set, w: Float, h: Float, t: Double = -1.0) {
+    private fun paint(cv: Canvas, set: Set, w: Float, h: Float, t: Double = -1.0, flicker: Boolean = false) {
         cv.drawColor(set.bg)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         for ((i, bl) in set.blobs.withIndex()) {
             // The live wallpaper drifts each light slowly around its spot.
             val dx = if (t < 0) 0f else (Math.sin(t + i * 1.3) * 0.08).toFloat()
             val dy = if (t < 0) 0f else (Math.cos(t * 0.8 + i * 1.3) * 0.06).toFloat()
-            val cx = (bl.x + dx) * w; val cy = (bl.y + dy) * h; val r = bl.rx * w
-            val col = bl.color
+            var cx = (bl.x + dx) * w; var cy = (bl.y + dy) * h; var r = bl.rx * w
+            var col = bl.color
+            if (flicker) {
+                // The Wick wallpaper: the lights barely drift, and the main glow flickers like a candle.
+                cx = (bl.x + dx * 0.4f) * w; cy = (bl.y + dy * 0.4f) * h
+                if (i == 0) {
+                    val f = 0.5 * Math.sin(t * 23.0) + 0.3 * Math.sin(t * 37.0 + 1.7) + 0.2 * Math.sin(t * 59.0 + 0.6)
+                    r *= (1.0 + 0.06 * f).toFloat()
+                    val a = (Color.alpha(col) * (0.86 + 0.14 * f)).toInt().coerceIn(0, 255)
+                    col = (a shl 24) or (col and 0x00FFFFFF)
+                }
+            }
             val clear = col and 0x00FFFFFF
             val mid = (((Color.alpha(col) * 0.45).toInt()) shl 24) or (col and 0x00FFFFFF)
             val g = RadialGradient(cx, cy, r, intArrayOf(col, mid, clear), floatArrayOf(0f, .4f, .7f), Shader.TileMode.CLAMP)
@@ -119,13 +133,13 @@ object Look {
     }
 
     /** The animated wallpaper: redraws a tiny bitmap ~12 times a second, only while it's on screen. */
-    private class Live(val bw: Int, val bh: Int) : Drawable(), Runnable {
+    private class Live(val bw: Int, val bh: Int, val flame: Boolean = false) : Drawable(), Runnable {
         private val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
         private val cv = Canvas(bmp)
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
         private val src = Rect(0, 0, bw, bh)
         override fun draw(canvas: Canvas) {
-            paint(cv, sets.getValue("aurora"), bw.toFloat(), bh.toFloat(), android.os.SystemClock.uptimeMillis() / 9000.0)
+            paint(cv, sets.getValue(if (flame) "wick" else "aurora"), bw.toFloat(), bh.toFloat(), android.os.SystemClock.uptimeMillis() / 9000.0, flame)
             canvas.drawBitmap(bmp, src, bounds, paint)
             if (isVisible && animate) scheduleSelf(this, android.os.SystemClock.uptimeMillis() + 83)
         }

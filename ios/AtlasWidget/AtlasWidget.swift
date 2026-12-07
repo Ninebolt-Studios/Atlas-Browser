@@ -30,7 +30,9 @@ struct Provider: TimelineProvider {
     }
 }
 
-private let blue = Color(red: 0.18, green: 0.42, blue: 1.0)
+private let flame = Color(red: 0.94, green: 0.55, blue: 0.0)
+private let ink = Color(red: 0.95, green: 0.92, blue: 0.89)
+private let field = Color(red: 1, green: 0.94, blue: 0.86).opacity(0.09)
 private let link = (search: URL(string: "atlas://search")!, new: URL(string: "atlas://new")!, priv: URL(string: "atlas://private")!)
 
 struct WidgetView: View {
@@ -39,8 +41,11 @@ struct WidgetView: View {
     var body: some View {
         content
             .containerBackground(for: .widget) {
-                LinearGradient(colors: [Color(red: 0.87, green: 0.91, blue: 0.95), Color(red: 0.72, green: 0.83, blue: 0.9)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                // The Wick wallpaper: near-black with a warm glow at the top.
+                ZStack {
+                    Color(red: 0.04, green: 0.03, blue: 0.03)
+                    RadialGradient(colors: [Color(red: 0.42, green: 0.21, blue: 0.06), .clear], center: .top, startRadius: 0, endRadius: 140)
+                }
             }
     }
 
@@ -69,11 +74,11 @@ struct WidgetView: View {
             .padding(2)
         default:
             VStack(alignment: .leading, spacing: 8) {
-                Image(systemName: "globe")
+                Image(systemName: "flame.fill")
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(blue)
+                    .foregroundStyle(LinearGradient(colors: [Color(red: 1, green: 0.95, blue: 0.75), flame], startPoint: .top, endPoint: .bottom))
                 Spacer()
-                Text("Wick").font(.headline).foregroundStyle(.primary)
+                Text("Wick").font(.headline).foregroundStyle(ink)
                 searchBar
             }
             .widgetURL(link.search)
@@ -82,22 +87,23 @@ struct WidgetView: View {
 
     private var searchBar: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            Text("Search").foregroundStyle(.secondary)
+            Image(systemName: "magnifyingglass").foregroundStyle(flame)
+            Text("Search").foregroundStyle(ink.opacity(0.7))
             Spacer(minLength: 0)
         }
         .font(.subheadline.weight(.medium))
         .padding(.horizontal, 12)
         .frame(height: 38)
-        .background(.white.opacity(0.75), in: Capsule())
+        .background(field, in: Capsule())
+        .overlay(Capsule().stroke(flame.opacity(0.35), lineWidth: 1))
     }
 
     private func pill(_ title: String, _ icon: String) -> some View {
         Label(title, systemImage: icon)
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(blue)
+            .foregroundStyle(ink)
             .frame(maxWidth: .infinity)
             .frame(height: 38)
-            .background(.white.opacity(0.75), in: Capsule())
+            .background(field, in: Capsule())
     }
 }

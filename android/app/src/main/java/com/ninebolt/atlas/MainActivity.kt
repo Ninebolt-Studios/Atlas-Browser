@@ -195,6 +195,9 @@ class MainActivity : ComponentActivity() {
     private var wp: String
         get() = prefs.getString("wp", "wick") ?: "wick"
         set(v) { prefs.edit().putString("wp", v).apply(); changed() }
+    private var accentKey: String
+        get() = prefs.getString("accent", "orange")?.takeIf { it in Look.accents } ?: "orange"
+        set(v) { prefs.edit().putString("accent", v).apply(); Look.setAccent(v); changed() }
     private var engineKey: String
         get() {
             val v = prefs.getString("engine", "ddg") ?: "ddg"
@@ -219,6 +222,7 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         CookieManager.getInstance().setAcceptCookie(true)
+        Look.setAccent(prefs.getString("accent", "orange"))
         setContentView(buildLayout())
         applyLook()
 
@@ -462,6 +466,13 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Recolors everything for the current wallpaper. */
+    /** Recolors the bits that use the accent and redraws the home page. */
+    private fun recreateAccent() {
+        progress.progressTintList = android.content.res.ColorStateList.valueOf(Look.accent)
+        refresher.setColorSchemeColors(Look.accent)
+        applyLook()
+    }
+
     private fun applyLook() {
         val w = wp
         paintWallpaper()
@@ -999,6 +1010,21 @@ class MainActivity : ComponentActivity() {
         }
         homeCol.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(swRow) })
 
+        homeCol.addView(header("Color"))
+        val acRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(2), 0, 0, 0) }
+        Look.accents.forEach { (k, hex) ->
+            acRow.addView(FrameLayout(this).apply {
+                setPadding(dp(3), dp(3), dp(3), dp(3))
+                if (k == accentKey) background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setStroke(dp(2), Look.fg(w)) }
+                addView(View(this@MainActivity).apply {
+                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor(hex)); if (k == "white") setStroke(dp(1), Look.rim(w)) }
+                }, FrameLayout.LayoutParams(dp(34), dp(34)))
+                contentDescription = k
+                setOnClickListener { accentKey = k; recreateAccent() }
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+        }
+        homeCol.addView(acRow)
+
         homeCol.addView(header("Auto-save"))
         renderSaves()
 
@@ -1252,7 +1278,7 @@ class MainActivity : ComponentActivity() {
         val d = JSONObject(base.toString())
         d.put("app", "atlas").put("v", 1).put("at", now)
         d.put("favs", JSONArray().apply { favs.forEach { put(JSONObject().put("name", it.first).put("url", it.second)) } })
-        d.put("tabs", tabsOut).put("engine", engineKey).put("wp", wp).put("groups", JSONArray(groups))
+        d.put("tabs", tabsOut).put("engine", engineKey).put("wp", wp).put("accent", accentKey).put("groups", JSONArray(groups))
         val f = Look.photoFile(this)
         if (wp == "photo" && f.exists() && f.length() < 650_000) d.put("wpimg", "data:image/jpeg;base64," + android.util.Base64.encodeToString(f.readBytes(), android.util.Base64.NO_WRAP))
         else if (wp != "photo") d.put("wpimg", "")
@@ -1274,6 +1300,7 @@ class MainActivity : ComponentActivity() {
             if (w == "photo" && img.startsWith("data:image")) {
                 runCatching { Look.photoFile(this).writeBytes(android.util.Base64.decode(img.substringAfter(','), android.util.Base64.DEFAULT)); wp = "photo" }
             } else if (w in Look.wallpapers) wp = w
+            d.optString("accent").takeIf { it in Look.accents && it != accentKey }?.let { accentKey = it; recreateAccent() }
             d.optJSONArray("groups")?.let { a ->
                 val list = (0 until a.length()).map { a.optString(it).trim() }.filter { it.isNotEmpty() }.distinct()
                 if (list != groups) {
@@ -1402,6 +1429,7 @@ class MainActivity : ComponentActivity() {
                 fun js(k: String) = o.optString(k).takeIf { it.isNotEmpty() }?.let { runCatching { JSONArray("[$it]").get(0) }.getOrNull() }
                 o.optString("favs").takeIf { it.startsWith("[") }?.let { e.putString("favs", it) }
                 o.optString("wp").takeIf { it in Look.wallpapers || it == "photo" }?.let { e.putString("wp", it) }
+                o.optString("accent").takeIf { it in Look.accents }?.let { e.putString("accent", it); Look.setAccent(it) }
                 o.optString("wpimg").takeIf { it.startsWith("data:image") }?.let { img ->
                     runCatching { Look.photoFile(this@MainActivity).writeBytes(android.util.Base64.decode(img.substringAfter(','), android.util.Base64.DEFAULT)) }
                 }

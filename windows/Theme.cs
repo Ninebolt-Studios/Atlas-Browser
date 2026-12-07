@@ -13,7 +13,7 @@ namespace Atlas
     /// The frosted-glass look: soft wallpaper blobs behind milky, see-through panels.
     static class Theme
     {
-        public static readonly string[] Wallpapers = { "wick", "live", "aurora", "dusk", "ember", "ocean", "forest", "sunset", "rose", "mint", "midnight", "black" };
+        public static readonly string[] Wallpapers = { "wick", "flame", "live", "aurora", "dusk", "ember", "ocean", "forest", "sunset", "rose", "mint", "midnight", "black" };
         public static readonly Dictionary<string, string> Accents = new Dictionary<string, string>
         {
             ["blue"] = "#2F6BFF", ["purple"] = "#8B6CF6", ["green"] = "#23A64A", ["orange"] = "#F08C00", ["pink"] = "#F0365A", ["white"] = "#1D1F23"
@@ -36,7 +36,7 @@ namespace Atlas
             ["black"] = ("#1F2227", new[] { (.20, .15, .40, .30, "#6B7280"), (.85, .60, .35, .28, "#4B5563"), (.30, .95, .50, .35, "#374151") })
         };
 
-        public static bool IsDark(string wp) => wp == "wick" || wp == "black" || wp == "midnight" || wp == "photo";
+        public static bool IsDark(string wp) => wp == "wick" || wp == "flame" || wp == "black" || wp == "midnight" || wp == "photo";
 
         public static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
         public static SolidColorBrush B(string hex) { var b = new SolidColorBrush(C(hex)); b.Freeze(); return b; }
@@ -62,6 +62,7 @@ namespace Atlas
                 catch { wp = "aurora"; }
             }
             if (wp == "live") { PaintLive(host); return; }
+            if (wp == "flame") { PaintFlame(host); return; }
             if (!Sets.TryGetValue(wp, out var set)) set = Sets["aurora"];
             host.Background = B(set.bg);
             foreach (var (x, y, rx, ry, c) in set.blobs) host.Children.Add(new Rectangle { Fill = Blob(x, y, rx, ry, c) });
@@ -95,9 +96,54 @@ namespace Atlas
             }
         }
 
+        /// The live Wick wallpaper: the dark Wick glow, flickering softly like a candle while the side lights drift.
+        static void PaintFlame(Grid host)
+        {
+            host.CacheMode = null;
+            var set = Sets["wick"];
+            host.Background = B(set.bg);
+            var rnd = new Random(3);
+            var first = true;
+            foreach (var (x, y, rx, ry, c) in set.blobs)
+            {
+                var col = C(c);
+                var b = new RadialGradientBrush { Center = new Point(x, y), GradientOrigin = new Point(x, y), RadiusX = rx, RadiusY = ry };
+                b.GradientStops.Add(new GradientStop(col, 0));
+                b.GradientStops.Add(new GradientStop(Color.FromArgb(115, col.R, col.G, col.B), .4));
+                b.GradientStops.Add(new GradientStop(Color.FromArgb(0, col.R, col.G, col.B), .7));
+                var rect = new Rectangle { Fill = b };
+                if (first)
+                {
+                    // Uneven flicker: a few short animations with different lengths, so it never looks like a loop.
+                    var flick = new System.Windows.Media.Animation.DoubleAnimationUsingKeyFrames { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever };
+                    double t = 0; foreach (var (v, d) in new[] { (.86, .35), (1.0, .25), (.92, .4), (.98, .3), (.84, .45), (1.0, .3), (.9, .35), (.97, .4) })
+                    { t += d; flick.KeyFrames.Add(new System.Windows.Media.Animation.EasingDoubleKeyFrame(v, System.Windows.Media.Animation.KeyTime.FromTimeSpan(TimeSpan.FromSeconds(t)), new System.Windows.Media.Animation.SineEase())); }
+                    System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(flick, 15);
+                    rect.BeginAnimation(UIElement.OpacityProperty, flick);
+                    var grow = new System.Windows.Media.Animation.DoubleAnimation(rx, rx * 1.06, TimeSpan.FromSeconds(1.7)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever, EasingFunction = new System.Windows.Media.Animation.SineEase() };
+                    System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(grow, 15);
+                    b.BeginAnimation(RadialGradientBrush.RadiusXProperty, grow);
+                    first = false;
+                }
+                else
+                {
+                    var to = new Point(Math.Max(0, Math.Min(1, x + (rnd.NextDouble() - .5) * .2)), Math.Max(0, Math.Min(1, y + (rnd.NextDouble() - .5) * .15)));
+                    foreach (var prop in new[] { RadialGradientBrush.CenterProperty, RadialGradientBrush.GradientOriginProperty })
+                    {
+                        var a = new System.Windows.Media.Animation.PointAnimation(new Point(x, y), to, TimeSpan.FromSeconds(16 + rnd.Next(8)))
+                        { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever, EasingFunction = new System.Windows.Media.Animation.SineEase() };
+                        System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(a, 15);
+                        b.BeginAnimation(prop, a);
+                    }
+                }
+                host.Children.Add(rect);
+            }
+        }
+
         public static Brush Swatch(string wp)
         {
             if (wp == "live") wp = "dusk";
+            if (wp == "flame") wp = "wick";
             if (!Sets.TryGetValue(wp, out var set)) return B("#888888");
             var g = new DrawingGroup();
             g.Children.Add(new GeometryDrawing(B(set.bg), null, new RectangleGeometry(new Rect(0, 0, 1, 1))));

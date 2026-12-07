@@ -95,16 +95,18 @@ jobs:
       - name: Make the .dmg
         run: |
           mkdir -p stage dist
-          cp -R build/Build/Products/Release-maccatalyst/Atlas.app stage/
+          # The app is called Wick on Macs now. Its bundle id is unchanged, so settings carry over.
+          cp -R build/Build/Products/Release-maccatalyst/Atlas.app stage/Wick.app
           ln -s /Applications stage/Applications
           for i in 1 2 3 4 5; do
-            hdiutil create -volname Atlas -srcfolder stage -ov -format ULMO dist/Atlas-Mac.dmg && break
+            hdiutil create -volname Wick -srcfolder stage -ov -format ULMO dist/Atlas-Mac.dmg && break
             echo "hdiutil busy, retrying"; sleep 10
           done
           test -f dist/Atlas-Mac.dmg
           # Older links on the website point at these names; it's the same universal app.
           cp dist/Atlas-Mac.dmg dist/Atlas-Mac-AppleSilicon.dmg
           cp dist/Atlas-Mac.dmg dist/Atlas-Mac-Intel.dmg
+          cp dist/Atlas-Mac.dmg dist/Wick-Mac.dmg
           ls -lh dist
       - uses: actions/upload-artifact@v4
         with: { name: atlas-mac, path: dist/*.dmg }
@@ -120,15 +122,15 @@ jobs:
       - name: Install from the .dmg and open it
         run: |
           uname -m; sw_vers
-          hdiutil attach dmg/Atlas-Mac.dmg -nobrowse -mountpoint /Volumes/Atlas
-          cp -R /Volumes/Atlas/Atlas.app /Applications/
-          hdiutil detach /Volumes/Atlas
+          hdiutil attach dmg/Atlas-Mac.dmg -nobrowse -mountpoint /Volumes/Wick
+          cp -R /Volumes/Wick/Wick.app /Applications/
+          hdiutil detach /Volumes/Wick
           # Like a download from the internet, then the command from the website.
-          xattr -w com.apple.quarantine "0081;00000000;Safari;" /Applications/Atlas.app
-          xattr -cr /Applications/Atlas.app
-          codesign --verify --deep --strict --verbose=2 /Applications/Atlas.app || true
-          codesign -d --entitlements - /Applications/Atlas.app 2>&1 | head -30 || true
-          codesign -d --entitlements - /Applications/Atlas.app/Contents/PlugIns/*.appex 2>&1 | head -30 || true
+          xattr -w com.apple.quarantine "0081;00000000;Safari;" /Applications/Wick.app
+          xattr -cr /Applications/Wick.app
+          codesign --verify --deep --strict --verbose=2 /Applications/Wick.app || true
+          codesign -d --entitlements - /Applications/Wick.app 2>&1 | head -30 || true
+          codesign -d --entitlements - /Applications/Wick.app/Contents/PlugIns/*.appex 2>&1 | head -30 || true
           try() {
             echo "======== $1"
             START=$(date '+%Y-%m-%d %H:%M:%S')
@@ -141,7 +143,7 @@ jobs:
             sudo log show --start "$START" --style compact --predicate 'process == "Atlas" OR eventMessage CONTAINS[c] "atlas" OR process == "amfid" OR process == "runningboardd" OR process == "launchd"' 2>/dev/null | grep -iv "^.*Df.*debug" | grep -i "atlas\|amfi\|kill\|exit\|termin\|deny\|crash\|error" | tail -80
             return 1
           }
-          try "open normally" "open -W /Applications/Atlas.app"
+          try "open normally" "open -W /Applications/Wick.app"
 
   release:
     needs: [windows, mac, mac-open-test]
@@ -161,8 +163,9 @@ jobs:
           ls -lh out || true
           [ "${{ needs.windows.result }}" = success ] || rm -f out/Atlas-Windows.exe
           [ "${{ needs.mac-open-test.result }}" = success ] || rm -f out/*.dmg
-          files=$(ls out/Atlas-Windows.exe out/Atlas-Mac.dmg out/Atlas-Mac-AppleSilicon.dmg out/Atlas-Mac-Intel.dmg 2>/dev/null || true)
-          NOTES="Wick, native for Windows and Mac. Windows: run Atlas-Windows.exe to install (no admin needed; if SmartScreen appears, choose More info > Run anyway). Mac: open Atlas-Mac.dmg and drag Wick to Applications (works on Apple Silicon and Intel). Built from ${GITHUB_SHA::7}."
+          if [ -f out/Atlas-Windows.exe ]; then cp out/Atlas-Windows.exe out/Wick-Windows.exe; fi
+          files=$(ls out/Wick-Windows.exe out/Wick-Mac.dmg out/Atlas-Windows.exe out/Atlas-Mac.dmg out/Atlas-Mac-AppleSilicon.dmg out/Atlas-Mac-Intel.dmg 2>/dev/null || true)
+          NOTES="Wick, native for Windows and Mac. Windows: run Wick-Windows.exe to install (no admin needed; if SmartScreen appears, choose More info > Run anyway). Mac: open Wick-Mac.dmg and drag Wick to Applications (works on Apple Silicon and Intel). The Atlas-* files are the same apps under their old names. Built from ${GITHUB_SHA::7}."
           # Replace files in place, so the download links never go missing if a step fails.
           if gh release view atlas-desktop >/dev/null 2>&1; then
             gh release upload atlas-desktop $files --clobber

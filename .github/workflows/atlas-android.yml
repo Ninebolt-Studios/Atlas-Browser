@@ -29,7 +29,7 @@ jobs:
       - name: Build APK
         run: gradle -p android assembleRelease --no-daemon --stacktrace
       - name: Rename
-        run: cp android/app/build/outputs/apk/release/app-release.apk Atlas-Android.apk && ls -lh Atlas-Android.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk Atlas-Android.apk && cp Atlas-Android.apk Wick-Android.apk && ls -lh Atlas-Android.apk
       - uses: actions/upload-artifact@v4
         with: { name: atlas-android, path: Atlas-Android.apk }
       - name: Publish to the "Atlas for Android" release
@@ -40,8 +40,8 @@ jobs:
           NOTES="Wick browser for Android phones and tablets (Samsung, Pixel, …). Download and open the APK to install. Built from ${GITHUB_SHA::7}."
           # Replace the file in place, so the download link never goes missing if a step fails.
           if gh release view atlas-android >/dev/null 2>&1; then
-            gh release upload atlas-android Atlas-Android.apk --clobber
+            gh release upload atlas-android Wick-Android.apk Atlas-Android.apk --clobber
             gh release edit atlas-android --notes "$NOTES" || true
           else
-            gh release create atlas-android Atlas-Android.apk --title "Atlas for Android" --target "$GITHUB_SHA" --notes "$NOTES"
+            gh release create atlas-android Wick-Android.apk Atlas-Android.apk --title "Atlas for Android" --target "$GITHUB_SHA" --notes "$NOTES"
           fi

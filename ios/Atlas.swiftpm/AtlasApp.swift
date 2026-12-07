@@ -4,6 +4,7 @@ import AVFoundation
 @main
 struct AtlasApp: App {
     @StateObject private var store = BrowserStore()
+    @AppStorage("accent") private var accent = "orange"
 
     init() {
         // Plays like a media app: audio keeps going in the background and in picture-in-picture.
@@ -14,7 +15,7 @@ struct AtlasApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(store)
-                .tint(.atlas)
+                .tint(Color.accent(accent))
                 .preferredColorScheme(.light)
                 .onAppear(perform: MacWindow.configure)
                 .onOpenURL { url in store.handle(url) }

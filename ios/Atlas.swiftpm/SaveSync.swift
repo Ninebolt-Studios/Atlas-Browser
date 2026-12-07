@@ -3,6 +3,7 @@ import CryptoKit
 import CommonCrypto
 import Security
 import UIKit
+import SwiftUI
 
 /// Auto-save: the same end-to-end encrypted saves the web, Android, Mac and Windows apps use.
 /// A save is unlocked by a save name + password. The server only ever sees a hash of them
@@ -161,7 +162,7 @@ final class SaveSync: ObservableObject {
         let tabs = store.tabs.filter { !$0.isPrivate }.compactMap { t in t.url.map { $0.absoluteString + "@" + t.group } }.sorted().joined(separator: ",")
             + "#" + store.groups.joined(separator: ",")
         let wp = defaults.string(forKey: "wallpaper") ?? "wick"
-        return [favs, store.engine.rawValue, wp, String(defaults.integer(forKey: "wallpaperVersion")), tabs].joined(separator: "\n")
+        return [favs, store.engine.rawValue, wp, String(defaults.integer(forKey: "wallpaperVersion")), defaults.string(forKey: "accent") ?? "orange", tabs].joined(separator: "\n")
     }
 
     private func openURLs(_ store: BrowserStore) -> [String] {
@@ -199,6 +200,7 @@ final class SaveSync: ObservableObject {
         d["engine"] = Self.engineKeys[store.engine] ?? "ddg"
         let wp = defaults.string(forKey: "wallpaper") ?? "wick"
         d["wp"] = wp
+        d["accent"] = defaults.string(forKey: "accent") ?? "orange"
         d["wpimg"] = ""
         if wp == "photo", let data = try? Data(contentsOf: Wallpaper.photoURL), let small = Self.shrink(data) {
             d["wpimg"] = "data:image/jpeg;base64," + small.base64EncodedString()
@@ -245,6 +247,9 @@ final class SaveSync: ObservableObject {
             } else if let preset = Wallpaper(rawValue: wp), preset != .photo {
                 defaults.set(preset.rawValue, forKey: "wallpaper")
             }
+        }
+        if let a = d["accent"] as? String, Color.accentKeys.contains(a) {
+            defaults.set(a, forKey: "accent")
         }
         if openTabs, let tabs = d["tabs"] as? [[String: Any]] {
             let have = Set(openURLs(store))

@@ -188,8 +188,19 @@ struct LetterIcon: View {
 }
 
 extension Color {
-    /// Wick's one accent colour: the orange of the flame.
-    static let atlas = Color(red: 0.94, green: 0.55, blue: 0.0)
+    /// The accent colour picked in Settings (orange, the flame, by default). Same keys and colours as the other apps.
+    static var atlas: Color { accent(UserDefaults.standard.string(forKey: "accent") ?? "orange") }
+    static let accentKeys = ["orange", "blue", "purple", "green", "pink", "white"]
+    static func accent(_ key: String) -> Color {
+        switch key {
+        case "blue": return Color(hex: 0x2F6BFF)
+        case "purple": return Color(hex: 0x8B6CF6)
+        case "green": return Color(hex: 0x23A64A)
+        case "pink": return Color(hex: 0xF0365A)
+        case "white": return Color(hex: 0x1D1F23)
+        default: return Color(hex: 0xF08C00)
+        }
+    }
 }
 
 struct AtlasMark: View {

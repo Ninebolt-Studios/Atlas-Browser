@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-**Wick** (formerly Atlas) is a small, private web browser by Ninebolt Studios. Only the names people see were changed to Wick. Internal names stay `atlas` on purpose: folders, bundle/package ids (`com.ninebolt.atlas`), file names (`Atlas.app`, `Atlas-Windows.exe`, `Atlas.mobileconfig`, `atlas-512.png`), localStorage keys, data folders, and every sync string (`atlas-vault:`, `atlas-sync-v1`, `app:'atlas'`, `ATLAS1:`). Changing those would break installs, links or sync. The app is built **four separate times** (iOS/Mac, Android, Windows, web app), with no shared code between them, plus a website and a sync server:
+**Wick** (formerly Atlas) is a small, private web browser by Ninebolt Studios. Only the names people see were changed to Wick. Internal names stay `atlas` on purpose: folders, bundle/package ids (`com.ninebolt.atlas`), build file names (`Atlas.app` inside the build, `Atlas.mobileconfig`, `atlas-512.png`), localStorage keys, data folders, and every sync string (`atlas-vault:`, `atlas-sync-v1`, `app:'atlas'`, `ATLAS1:`). Changing those would break installs, links or sync. Downloads are published under both names: `Wick.ipa`, `Wick-Android.apk`, `Wick-Windows.exe`, `Wick-Mac.dmg` (what the website links to) plus the old `Atlas*` names (old links, and the Windows update check). The Mac .dmg holds the app as `Wick.app` (same bundle id, the executable is still `Atlas`). The app is built **four separate times** (iOS/Mac, Android, Windows, web app), with no shared code between them, plus a website and a sync server:
 
 | Folder | Platform | Stack |
 |---|---|---|
@@ -73,11 +73,11 @@ Devices sync through end-to-end encrypted "vaults". The server only ever sees a 
 ### Shared constants
 - **Search engines**: `ddg, google, bing, brave, startpage, ecosia`.
 - **Shortcuts**: `w, yt, gh, r, a, m, g` + a space + query (the web app also has `img`).
-- **Wallpaper keys**: `wick` (the default: dark with a warm glow), `live` (animated), `aurora, dusk, ember, ocean, forest, sunset, rose, mint, midnight, black, photo`.
-  - Dark wallpapers (white text): `wick`, `black`, `midnight`, `photo`. In the web app these also switch the panels to warm dark cards (`body.dk`).
+- **Wallpaper keys**: `wick` (the default: dark with a warm glow), `flame` (the Wick wallpaper, live: the glow flickers like a candle), `live` (animated), `aurora, dusk, ember, ocean, forest, sunset, rose, mint, midnight, black, photo`.
+  - Dark wallpapers (white text): `wick`, `flame`, `black`, `midnight`, `photo`. In the web app these also switch the panels to warm dark cards (`body.dk`).
   - Each platform has its own copy of the blob colors. Keep them in sync: Swift `Wallpaper.swift`, Kotlin `Look.kt`, C# `Theme.cs` `Sets`, web `WP` map.
   - `wpimg` is a JPEG data URL, synced only when it's under ~900 KB.
-- **Accents**: `blue, purple, green, orange, pink, white`. Default is `orange` (the flame). iOS and Android have no accent setting; their fixed accent is the same orange.
+- **Accents**: `blue, purple, green, orange, pink, white`. Default is `orange` (the flame). Every app has a color picker, and the accent syncs.
 
 ### Page scripts
 `ios/Atlas.swiftpm/PageScripts.swift` is the **source of truth** for the JavaScript injected into pages: `darkMode`, `keepPlaying` (background audio), `extractArticle` (reader view), the reader page HTML, `ReaderTheme` (paper/white/sepia/night) and `ReaderFont` (serif/sans/rounded). `android/.../Scripts.kt` and `windows/Scripts.cs` were **generated from it** by a small Python script that pulls out each `static let name = #"""...""""#` block. The script isn't in the repo; it was a scratch file. When you change a script, copy it to every platform that has it. In C# verbatim strings, `"` is written `""`.
@@ -175,7 +175,7 @@ Fix these from a cloud session or a computer with the tools. Remove each line on
 - **DuckDuckGo site icons on Android and Windows** (`icons.duckduckgo.com/ip3/<host>.ico`) build fine in CI, but nobody has yet checked on a real phone or PC that the `.ico` files show up. If they don't decode, the app shows the first letter instead, so nothing breaks.
 - **The Python tools can't run here**: `tools/blocklist.py` (built-in ad block list) and `tools/make_atlas_profile.py` (`Atlas.mobileconfig`). Changes to `tools/blocklist.txt` need a cloud session to regenerate the lists in all three apps.
 - **Give results to the owner in the folder.** Anything made for them goes into the folder, and you tell them its exact path in plain words (e.g. "it's in Atlas Browser → downloads → Atlas-Windows.exe"). That includes notes, guides, exported files and fresh copies of the apps.
-- **Fresh app downloads**: once CI has built them, put the latest builds in the folder's `downloads/` subfolder (it's already in `.gitignore`). `gh` isn't installed, so use `curl -L -o` with the public links: `https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/<release>/<file>`, e.g. `atlas-latest/Atlas.ipa`, `atlas-desktop/Atlas-Windows.exe`, `atlas-desktop/Atlas-Mac.dmg`, `atlas-android/Atlas-Android.apk`.
+- **Fresh app downloads**: once CI has built them, put the latest builds in the folder's `downloads/` subfolder (it's already in `.gitignore`). `gh` isn't installed, so use `curl -L -o` with the public links: `https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/<release>/<file>`, e.g. `atlas-latest/Wick.ipa`, `atlas-desktop/Wick-Windows.exe`, `atlas-desktop/Wick-Mac.dmg`, `atlas-android/Wick-Android.apk`.
 - **When you finish, say what changed** in plain language, and list every file you changed or added with its path, so the owner knows exactly which files to upload to GitHub.
 
 ## Rules for working in this repo

@@ -1262,7 +1262,7 @@ namespace Atlas
             foreach (var w in Theme.Wallpapers)
             {
                 var key = w;
-                var dot = new Button { Style = Res<Style>("Btn"), Width = 34, Height = 34, MinWidth = 0, MinHeight = 0, Margin = new Thickness(3), Tag = "10", Background = Theme.Swatch(w), BorderThickness = new Thickness(S.Wp == key ? 2 : 1), ToolTip = key == "live" ? "live (animated)" : key };
+                var dot = new Button { Style = Res<Style>("Btn"), Width = 34, Height = 34, MinWidth = 0, MinHeight = 0, Margin = new Thickness(3), Tag = "10", Background = Theme.Swatch(w), BorderThickness = new Thickness(S.Wp == key ? 2 : 1), ToolTip = key == "live" ? "live (animated)" : key == "flame" ? "Wick, live (flickers)" : key };
                 dot.SetResourceReference(BorderBrushProperty, S.Wp == key ? "Fg" : "Rim");
                 dot.Click += (s, e) => { S.Wp = key; Changed(); ApplyLook(); RenderSettings(); };
                 wps.Children.Add(dot);

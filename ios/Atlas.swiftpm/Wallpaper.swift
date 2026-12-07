@@ -4,12 +4,12 @@ import UIKit
 
 /// The picture behind the new-tab page: a few dark gradients, or your own photo.
 enum Wallpaper: String, CaseIterable, Identifiable {
-    case wick, live, aurora, dusk, ember, ocean, forest, sunset, rose, mint, midnight, black, photo
+    case wick, flame, live, aurora, dusk, ember, ocean, forest, sunset, rose, mint, midnight, black, photo
 
     var id: String { rawValue }
     static var presets: [Wallpaper] { allCases.filter { $0 != .photo } }
     /// Dark wallpapers get white text on the new-tab page.
-    var isDark: Bool { self == .wick || self == .black || self == .midnight || self == .photo }
+    var isDark: Bool { self == .wick || self == .flame || self == .black || self == .midnight || self == .photo }
 
     static var photoURL: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -20,7 +20,7 @@ enum Wallpaper: String, CaseIterable, Identifiable {
     /// Soft shapes (sky, sunlight, leaves) that show through Atlas's frosted glass.
     @ViewBuilder var fill: some View {
         switch self {
-        case .wick:
+        case .wick, .flame:
             Self.scene(0x0A0807, [(0x6A3510, 0.5, 0.1, 0.6), (0x3A1D0C, 0.88, 0.65, 0.5), (0x2A160B, 0.15, 0.95, 0.6)])
         case .black:
             Self.scene(0x1F2227, [(0x6B7280, 0.2, 0.15, 0.55), (0x4B5563, 0.85, 0.6, 0.5), (0x374151, 0.3, 0.95, 0.6)])
@@ -101,6 +101,8 @@ struct WallpaperBackground: View {
                     .id(version)
             } else if wp == .live {
                 LiveWallpaper()
+            } else if wp == .flame {
+                FlameWallpaper()
             } else {
                 wp.fill
             }
@@ -134,6 +136,30 @@ struct LiveWallpaper: View {
     }
 }
 
+/// The live Wick wallpaper: the warm glow flickers gently like a candle. Same low frame rate as the live one.
+struct FlameWallpaper: View {
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 15)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            let flicker = 0.045 * sin(t * 2.1) + 0.025 * sin(t * 5.3 + 1) + 0.015 * sin(t * 9.7 + 2)
+            ZStack {
+                Color(hex: 0x0A0807)
+                EllipticalGradient(colors: [Color(hex: 0x6A3510), Color(hex: 0x6A3510).opacity(0)],
+                                   center: UnitPoint(x: 0.5 + CGFloat(sin(t * 0.7) * 0.02), y: 0.1),
+                                   startRadiusFraction: 0, endRadiusFraction: 0.6 + CGFloat(flicker))
+                    .opacity(0.88 + flicker * 2.2)
+                EllipticalGradient(colors: [Color(hex: 0x3A1D0C), Color(hex: 0x3A1D0C).opacity(0)],
+                                   center: UnitPoint(x: 0.88 + CGFloat(sin(t / 7) * 0.05), y: 0.65 + CGFloat(cos(t / 9) * 0.04)),
+                                   startRadiusFraction: 0, endRadiusFraction: 0.5)
+                EllipticalGradient(colors: [Color(hex: 0x2A160B), Color(hex: 0x2A160B).opacity(0)],
+                                   center: UnitPoint(x: 0.15 + CGFloat(cos(t / 8) * 0.05), y: 0.95),
+                                   startRadiusFraction: 0, endRadiusFraction: 0.6)
+            }
+            .drawingGroup()
+        }
+    }
+}
+
 /// The wallpaper picker shown in Settings.
 struct WallpaperPicker: View {
     @AppStorage("wallpaper") private var wallpaper = Wallpaper.wick.rawValue
@@ -149,7 +175,7 @@ struct WallpaperPicker: View {
                         Button { wallpaper = wp.rawValue; Haptics.select() } label: {
                             wp.fill
                                 .overlay {
-                                    if wp == .live {
+                                    if wp == .live || wp == .flame {
                                         Image(systemName: "sparkles").font(.caption.weight(.bold)).foregroundStyle(.white)
                                             .shadow(radius: 2)
                                     }

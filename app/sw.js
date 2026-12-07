@@ -1,5 +1,5 @@
 // Atlas: opens instantly, even offline. Serves the saved copy first, then quietly updates it.
-const CACHE = 'atlas-v30';
+const CACHE = 'atlas-v31';
 const SHELL = ['./', 'index.html', 'open.html', 'manifest.webmanifest', 'atlas-touch.png', 'atlas-192.png'];
 
 self.addEventListener('install', (e) => {

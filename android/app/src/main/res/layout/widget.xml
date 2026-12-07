@@ -15,7 +15,7 @@
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
         android:text="⌕  Search with Wick"
-        android:textColor="#5D636B"
+        android:textColor="#E6FFF4E6"
         android:textSize="15sp"
         android:background="@drawable/widget_pill" />
     <TextView

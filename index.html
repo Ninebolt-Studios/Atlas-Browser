@@ -178,6 +178,11 @@ section{padding:120px 0 0}
 .sub{color:var(--dim);max-width:620px;margin:0 0 36px}
 .dimmed{opacity:1}
 .hps{display:grid;gap:10px}
+.new{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px}
+.new .card{padding:24px}.new .card h3{font-size:19px;margin:0 0 6px}.new .card p{color:var(--dim);margin:0;font-size:15px}
+.new .card .tag{margin-bottom:8px}
+#new h2,#faq h2{font-size:clamp(32px,4.4vw,52px);letter-spacing:-.045em;line-height:1.05;margin:0 0 12px}
+.hp>p{color:var(--dim);margin:0;font-size:15.5px}
 .card.hp{padding:0 24px}.hp>summary{list-style:none;cursor:pointer;padding:20px 0;display:flex;align-items:center;gap:12px}
 .hp>summary::-webkit-details-marker{display:none}.hp>summary::after{content:'+';font-size:24px;color:var(--hi);line-height:1}
 .hp[open]>summary::after{content:'\2212'}.hp h3{margin:0!important;font-size:19px!important;flex:1;text-align:left}.hp[open]{padding-bottom:20px}
@@ -225,7 +230,7 @@ footer a{color:var(--dim)!important}
 <body>
 <nav><div class="wrap">
   <img src="atlas-192.png" alt=""><b>Wick</b><span class="sp"></span>
-  <a class="l" href="#phone">Overview</a><a class="l" href="#privacy">Privacy</a><a class="l" href="#features">Features</a><a class="l" href="#help">Help</a>
+  <a class="l" href="#phone">Overview</a><a class="l" href="#privacy">Privacy</a><a class="l" href="#features">Features</a><a class="l" href="#new">What's new</a><a class="l" href="#faq">FAQ</a>
   <a class="btn sm" href="#download">Download</a>
 </div></nav>
 
@@ -307,6 +312,19 @@ footer a{color:var(--dim)!important}
   </div>
 </div></section>
 
+<section class="s" id="new"><div class="wrap">
+  <h2 class="up">What's new.</h2>
+  <p class="sub up">The latest update, on every device.</p>
+  <div class="new">
+    <div class="card up"><span class="tag">New name</span><h3>Atlas is now Wick.</h3><p>Same app, new name. Nothing else to learn.</p></div>
+    <div class="card up"><span class="tag">New look</span><h3>Dark, with a warm glow.</h3><p>A new dark home screen in every app, with the flame orange for buttons.</p></div>
+    <div class="card up"><span class="tag">Wallpaper</span><h3>A wallpaper that flickers.</h3><p>Pick the live Wick wallpaper and the glow moves softly, like a candle.</p></div>
+    <div class="card up"><span class="tag">Color</span><h3>Pick your color on phones too.</h3><p>iPhone, iPad and Android now have the color picker that PCs had. It syncs with your save.</p></div>
+    <div class="card up"><span class="tag">Widgets</span><h3>Dark widgets.</h3><p>The iPhone and Android home screen widgets got the new Wick look.</p></div>
+    <div class="card up"><span class="tag">Mac</span><h3>It's called Wick on Macs.</h3><p>The Mac app now shows up as Wick in Applications and the Dock.</p></div>
+  </div>
+</div></section>
+
 <section class="s" id="download"><div class="wrap">
   <h2 class="hd up">Get Wick.<br>It's free.</h2>
   <p class="lead2 up">No App Store. No account. No admin password.</p>
@@ -369,7 +387,7 @@ footer a{color:var(--dim)!important}
       <li>Click <b>Install</b> (no admin password). Wick is in your Start menu.</li></ol></details>
     <details class="card hp"><summary><h3>Opening it on a Mac</h3></summary><ol class="steps">
       <li>Open the <b>.dmg</b> you downloaded (check your Downloads folder).</li>
-      <li>Drag the flame app (named <b>Atlas</b> on Macs) into the <b>Applications</b> folder.</li>
+      <li>Drag <b>Wick</b> into the <b>Applications</b> folder. Had the older app called Atlas? Move that one to the Trash; your stuff carries over.</li>
       <li>Double-click it in Applications. Done!</li></ol>
       <p class="if"><b>Didn't open?</b> If it asked for an admin password or wouldn't let you drag it in, make your own Applications folder instead (no password needed):</p>
       <details class="tut" id="own-apps-help"><summary>Quick tutorial: make your own Applications folder</summary><ol>
@@ -378,9 +396,22 @@ footer a{color:var(--dim)!important}
   <li>Name it <b>Applications</b> exactly, then press Return.</li>
   <li>Drag the flame app from the .dmg window into that new folder.</li></ol></details>
       <p class="if">Then open <b>Terminal</b> (press ⌘ + Space, type <b>Terminal</b>, press Return), paste this, and press Return:</p>
-      <span class="cmd"><code>xattr -cr ~/Applications/Atlas.app /Applications/Atlas.app 2&gt;/dev/null; open ~/Applications/Atlas.app 2&gt;/dev/null || open /Applications/Atlas.app</code><button type="button" class="cp">Copy</button></span></details>
+      <span class="cmd"><code>xattr -cr /Applications/Wick.app ~/Applications/Wick.app /Applications/Atlas.app 2&gt;/dev/null; open /Applications/Wick.app 2&gt;/dev/null || open ~/Applications/Wick.app 2&gt;/dev/null || open /Applications/Atlas.app</code><button type="button" class="cp">Copy</button></span></details>
   </div>
   <p class="small">Wick isn't signed with a paid Apple or Microsoft certificate yet, which is why your computer asks once. It doesn't come back after the first open.</p>
+</div></section>
+
+<section id="faq"><div class="wrap">
+  <h2>Questions.</h2>
+  <p class="sub">Short, honest answers.</p>
+  <div class="hps">
+    <details class="card hp"><summary><h3>Is it really free?</h3></summary><p>Yes. No ads, no paid version, no account needed. Auto-save between your devices is free too.</p></details>
+    <details class="card hp"><summary><h3>Is it safe?</h3></summary><p>Wick shows pages with the same engines your device already uses (WebKit on Apple devices, Android's WebView, and Microsoft Edge's on Windows). It doesn't track you, and your history stays on your device. Auto-save is encrypted on your device with your password, so even we can't read it. All the code is public on GitHub for anyone to check.</p></details>
+    <details class="card hp"><summary><h3>Why isn't it in the App Store?</h3></summary><p>Apple's App Store costs $99 a year to be in, and Wick is a free app from a tiny studio. So for now you install it straight from here. On iPhone you can also add the web app to your Home Screen with no install at all.</p></details>
+    <details class="card hp"><summary><h3>Does it work on school devices?</h3></summary><p>Usually not. School laptops and tablets normally only allow apps the school has approved, and Wick doesn't get around that (and won't skip school or parent filters). If you'd like to use it there, ask your school. It works great on your own devices.</p></details>
+    <details class="card hp"><summary><h3>How do I get my tabs on another device?</h3></summary><p>Turn on Auto-save, pick a name and password, then use the same name and password on your other device. Your tabs, favorites and settings follow you.</p></details>
+    <details class="card hp"><summary><h3>I already have Atlas. Do I need to do anything?</h3></summary><p>No. Atlas and Wick are the same app with a new name. Grab the newest version whenever you like. Turn on Auto-save first, so your tabs and favorites are backed up either way. On a Mac, move the old Atlas app to the Trash after adding Wick.</p></details>
+  </div>
 </div></section>
 
 <footer><div class="wrap">
@@ -391,7 +422,7 @@ footer a{color:var(--dim)!important}
 <dialog id="how"><button class="x" type="button" aria-label="Close">×</button><div class="in" id="howin"></div></dialog>
 <template id="t-mac"><h3>Your download started</h3><p class="lead">Wick for Mac · 3 quick steps</p><ol class="steps">
       <li>Open the <b>.dmg</b> you downloaded (check your Downloads folder).</li>
-      <li>Drag the flame app (named <b>Atlas</b> on Macs) into the <b>Applications</b> folder.</li>
+      <li>Drag <b>Wick</b> into the <b>Applications</b> folder. Had the older app called Atlas? Move that one to the Trash; your stuff carries over.</li>
       <li>Double-click it in Applications. Done!</li></ol>
       <p class="if"><b>Didn't open?</b> If it asked for an admin password or wouldn't let you drag it in, make your own Applications folder instead (no password needed):</p>
       <details class="tut" id="own-apps"><summary>Quick tutorial: make your own Applications folder</summary><ol>
@@ -400,7 +431,7 @@ footer a{color:var(--dim)!important}
   <li>Name it <b>Applications</b> exactly, then press Return.</li>
   <li>Drag the flame app from the .dmg window into that new folder.</li></ol></details>
       <p class="if">Then open <b>Terminal</b> (press ⌘ + Space, type <b>Terminal</b>, press Return), paste this, and press Return:</p>
-      <span class="cmd"><code>xattr -cr ~/Applications/Atlas.app /Applications/Atlas.app 2&gt;/dev/null; open ~/Applications/Atlas.app 2&gt;/dev/null || open /Applications/Atlas.app</code><button type="button" class="cp">Copy</button></span></template>
+      <span class="cmd"><code>xattr -cr /Applications/Wick.app ~/Applications/Wick.app /Applications/Atlas.app 2&gt;/dev/null; open /Applications/Wick.app 2&gt;/dev/null || open ~/Applications/Wick.app 2&gt;/dev/null || open /Applications/Atlas.app</code><button type="button" class="cp">Copy</button></span></template>
 <template id="t-win"><h3>Your download started</h3><p class="lead">Wick for Windows · a few seconds, no admin password</p><ol class="steps">
   <li>Open <b>Atlas-Windows.exe</b> from your Downloads (or click it at the top of your browser).</li>
   <li>If a blue <b>"Windows protected your PC"</b> box appears, click <b>More info</b>, then <b>Run anyway</b>.</li>

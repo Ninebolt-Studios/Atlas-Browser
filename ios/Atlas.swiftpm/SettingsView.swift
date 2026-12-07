@@ -58,6 +58,14 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    AccentPicker()
+                } header: {
+                    Text("Color")
+                } footer: {
+                    Text("Used for buttons and highlights. Syncs with your save.")
+                }
+
+                Section {
                     Toggle("Dark Websites", isOn: $store.darkWebsites)
                     Toggle("Haptics", isOn: $haptics)
                 } header: {
@@ -160,5 +168,26 @@ struct SettingsView: View {
                 Button("OK", role: .cancel) {}
             }
         }
+    }
+}
+
+
+/// Round color swatches for the accent color.
+struct AccentPicker: View {
+    @AppStorage("accent") private var accent = "orange"
+    var body: some View {
+        HStack(spacing: 14) {
+            ForEach(Color.accentKeys, id: \.self) { key in
+                Button { accent = key; Haptics.select() } label: {
+                    Circle().fill(Color.accent(key))
+                        .frame(width: 30, height: 30)
+                        .overlay(Circle().stroke(Color.primary, lineWidth: accent == key ? 2.5 : 0).padding(-4))
+                        .overlay(Circle().stroke(Color.black.opacity(0.1), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(key.capitalized)
+            }
+        }
+        .padding(.vertical, 6)
     }
 }
