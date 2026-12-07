@@ -1,18 +1,20 @@
-# Atlas
+# Wick Browser by Ninebolt Studios
 
-A small, fast, quiet browser for **iPhone, iPad, Android, Mac and Windows**, by Ninebolt Studios.
+**Wick Browser** is a free, small, fast, private web browser for **iPhone, iPad, Android, Mac and Windows**, made by **Ninebolt Studios**. It blocks ads and trackers, syncs your tabs with end-to-end encryption, and doesn't watch you. (Wick used to be called Atlas.)
 
-**Website:** https://ninebolt-studios.github.io/Atlas-Browser/
+**Website:** https://wick.browser-atlas.workers.dev
 
-## Get it
+## Get Wick Browser
 
 | Device | How |
 |---|---|
-| iPhone & iPad | Open [Atlas.mobileconfig](https://ninebolt-studios.github.io/Atlas-Browser/Atlas.mobileconfig) in Safari, then **Settings → Profile Downloaded → Install**. (Or open the [web app](https://ninebolt-studios.github.io/Atlas-Browser/app/) and tap **Share → Add to Home Screen**.) |
-| iPhone & iPad (full app) | Install [Atlas.ipa](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-latest/Atlas.ipa) with Sideloadly. Needs an Apple ID owned by someone 13 or older; reinstall every 7 days. |
-| Android (Samsung, Pixel, …) | [Atlas-Android.apk](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-android/Atlas-Android.apk): download on the phone and tap to install. |
-| Windows 10 & 11 | [Atlas-Windows.exe](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-desktop/Atlas-Windows.exe): a small installer, no admin password. |
-| Mac (Apple Silicon & Intel) | [Atlas-Mac.dmg](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-desktop/Atlas-Mac.dmg) |
+| iPhone & iPad (web app) | Open the [web app](https://wick.browser-atlas.workers.dev/app/) in Safari and tap **Share → Add to Home Screen**. |
+| iPhone & iPad (full app) | Install [Wick.ipa](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-latest/Wick.ipa) with Sideloadly. Needs an Apple ID owned by someone 13 or older; reinstall every 7 days. |
+| Android (Samsung, Pixel, …) | [Wick-Android.apk](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-android/Wick-Android.apk): download on the phone and tap to install. |
+| Windows 10 & 11 | [Wick-Windows.exe](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-desktop/Wick-Windows.exe): a small installer, no admin password. |
+| Mac (Apple Silicon & Intel) | [Wick-Mac.dmg](https://github.com/Ninebolt-Studios/Atlas-Browser/releases/download/atlas-desktop/Wick-Mac.dmg) |
+
+Inside the code, the app is still called `atlas` (folders, file names and ids), so older installs and links keep working.
 
 ## What's in this repo
 
